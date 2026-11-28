@@ -196,16 +196,16 @@ export function RentLedger({ leaseFilter = '', onLeaseFilter, fixedLease = false
   const allColumns: Column<LedgerRow>[] = [
     { id: 'lease', label: 'Bail', value: (r) => labelOfLease(r.lease_id), primary: true,
       render: (r) => <span title={labelOfLease(r.lease_id)}>{shortLease(r.lease_id)}</span> },
-    { id: 'period', label: 'Période', value: (r) => r.month, mobile: true,
+    { id: 'period', label: 'Période', value: (r) => r.month, mobile: true, summary: true,
       render: (r) => <>{monthLabel(`${r.month}-01`)}{r.loyer && !r.loyer.period_start.endsWith('-01') && <small className="muted block">à partir du {date(r.loyer.period_start)}</small>}
         {r.loyer?.cancelled_at && r.loyer.cancel_reason ? <small className="muted block">Annulé : {r.loyer.cancel_reason}</small> : null}</> },
-    { id: 'due', label: 'Dû', value: (r) => r.due, kind: 'money', align: 'right', mobile: true,
+    { id: 'due', label: 'Dû', value: (r) => r.due, kind: 'money', align: 'right', mobile: true, summary: true,
       render: (r) => <><strong>{money2(r.due)}</strong>{dueDetail(r).length > 1 && <span className="amount-detail">{dueDetail(r).map((l, i) => <span key={i} className="block">{i ? '+ ' : ''}{l}</span>)}</span>}</> },
     { id: 'paid', label: 'Réglé', value: (r) => r.paid, kind: 'money', align: 'right', mobile: true,
       render: (r) => <>{r.paid ? <strong>{money2(r.paid)}</strong> : <span className="muted">{money2(0)}</span>}{r.payments.length > 0 && <div className="pay-lines amount-detail">{r.payments.map(payLine)}</div>}</> },
     { id: 'gap', label: 'Reste dû', value: (r) => r.gap, kind: 'money', align: 'right', mobile: true,
       render: (r) => <><span className={r.gap < 0 && r.status !== 'reportee' && r.status !== 'a_venir' ? 'neg' : r.gap > 0 ? 'pos' : ''}>{r.gap > 0 ? '+' : ''}{money2(r.gap)}</span>{gapNote(r) && <small className="muted block">{gapNote(r)}</small>}</> },
-    { id: 'status', label: 'Statut', value: (r) => ROW_STATUS_LABELS[r.status], mobile: true,
+    { id: 'status', label: 'Statut', value: (r) => ROW_STATUS_LABELS[r.status], mobile: true, summary: true,
       render: (r) => <><RowBadge r={r} />{isDupRow(r) && <DupPill title="Paiement ou ligne en double possible" />}
         {r.toConfirm && <div><Button size="sm" variant="ghost" onClick={() => void confirmReceived([r])}>Confirmer la réception</Button></div>}</> },
     // quittance émise, ou la suite à donner (paiement reçu, émettre la quittance, qualifier l'écart) : une seule colonne
@@ -483,7 +483,7 @@ export function RentLedger({ leaseFilter = '', onLeaseFilter, fixedLease = false
                 {[...new Set(months.map((m) => m.slice(0, 4)))].map((y) => <option key={y} value={`annee:${y}`}>Année {y}</option>)}
                 <optgroup label="Un mois précis">{months.map((m) => <option key={m} value={m}>{monthLabel(`${m}-01`)}</option>)}</optgroup>
               </select></label>
-            <Button size="sm" onClick={() => setGrid(gridRows.length ? 'lignes' : 'paiements')} disabled={!gridRows.length && !scopePayments.length}>Modifier en grille</Button>
+            <Button size="sm" className="desktop-only" onClick={() => setGrid(gridRows.length ? 'lignes' : 'paiements')} disabled={!gridRows.length && !scopePayments.length}>Modifier en grille</Button>
             {toolbarExtra}
           </>}
           empty={<EmptyState title={filter === 'a_traiter' ? 'Rien à traiter' : filter === 'anomalies' ? 'Aucune anomalie' : filter === 'reste_du' ? 'Aucun reste dû' : 'Aucune ligne'}>

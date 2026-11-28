@@ -15,7 +15,7 @@ import { round2 } from '../../domain/simulator.ts';
 import { DataTable, type Column } from '../../ui/DataTable.tsx';
 import { GridEditor, type GridColumn } from '../../ui/GridEditor.tsx';
 import { expenseDuplicates, findDuplicates, sameExpense } from '../../domain/duplicates.ts';
-import { Button, EmptyState, Help, Modal, NumberInput, PageHeader, Select, TextArea, TextInput, useConfirm } from '../../ui/components.tsx';
+import { Button, EmptyState, Help, MobileFold, Modal, NumberInput, PageHeader, Select, TextArea, TextInput, useConfirm, useNarrow } from '../../ui/components.tsx';
 import { checkFile, openDocument, useUpload } from './Documents.tsx';
 
 const CATS = [...MAIN_EXPENSE_CATEGORIES, ...OTHER_EXPENSE_CATEGORIES].map((k) => [k, EXPENSE_CATEGORY_LABELS[k]] as [ExpenseCategory, string]);
@@ -36,6 +36,7 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
   const [edit, setEdit] = useState<Expense | 'new' | null>(() => (!propertyId && new URLSearchParams(location.hash.split('?')[1] ?? '').get('ajout') === 'depense' ? 'new' : null));
   const [importing, setImporting] = useState(false);
   // filtres de l'écran Dépenses retrouvés au prochain passage (pas dans la fiche d'un bien)
+  const narrow = useNarrow();
   const remember = propertyId ? null : 'depenses';
   const str = (v: unknown) => typeof v === 'string';
   const [property, setProperty] = usePersistentState<string>(remember && `${remember}-bien`, propertyId ?? '', str);
@@ -65,7 +66,7 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
 
   const columns: Column<Expense>[] = [
     { id: 'date', label: 'Date', value: (e) => e.expense_date, kind: 'date', render: (e) => date(e.expense_date), primary: true },
-    { id: 'property', label: 'Bien', value: (e) => titles.get(e.property_id) ?? '—', mobile: true },
+    { id: 'property', label: 'Bien', value: (e) => titles.get(e.property_id) ?? '—', mobile: true, summary: true },
     { id: 'category', label: 'Catégorie', value: (e) => EXPENSE_CATEGORY_LABELS[e.category], mobile: true },
     { id: 'nature', label: 'Nature', value: (e) => EXPENSE_NATURE_LABELS[e.nature] },
     { id: 'amort', label: 'Amortissement', value: (e) => (isDepreciable(e) ? expenseYears(e, data.settings?.tax_inputs?.params?.[e.property_id] ?? {}) : null),
@@ -74,7 +75,7 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
     { id: 'label', label: 'Libellé', value: (e) => e.label, defaultHidden: true },
     { id: 'dup', label: 'Doublon', value: (e) => (dups.ids.has(e.id) ? 'doublon possible' : null), mobile: true,
       render: (e) => (dups.ids.has(e.id) ? <span className="pill pill-warn dup-flag" title="Même bien, même montant, même date (ou même catégorie à quelques jours)">doublon possible</span> : '') },
-    { id: 'amount', label: 'Montant', value: (e) => (isIncome(e) ? e.amount : -e.amount), kind: 'money', align: 'right', mobile: true,
+    { id: 'amount', label: 'Montant', value: (e) => (isIncome(e) ? e.amount : -e.amount), kind: 'money', align: 'right', mobile: true, summary: true,
       render: (e) => (!isIncome(e) ? money2(e.amount) : covered.has(e.id)
         ? <span className="muted counted-elsewhere" title="Déjà comptée dans Loyers et paiements : non additionnée">+{money2(e.amount)} <span className="pill pill-neutral">déjà dans les loyers</span></span>
         : <span className="pos">+{money2(e.amount)}</span>) },
@@ -151,8 +152,9 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
         {(t.income > 0 || t.incomeCovered > 0) && <div className="figure"><span className="figure-label">Recettes importées</span><span className="figure-value pos">{money2(t.income)}</span>
           <span className="figure-hint">{t.incomeCovered > 0 ? `hors ${money2(t.incomeCovered)} déjà dans les loyers` : 'catégorie Loyer, hors dépenses'}</span></div>}
       </div>
-      {!grid && slices.length > 1 && <ExpensePie slices={slices} selected={category} othersHint={othersHint} onSelect={setCategory} />}
-      {owned.length > 0 && <QuickAdd owned={owned} defaultProperty={property || propertyId || (owned.length === 1 ? owned[0]!.id : '')} />}
+      {!grid && slices.length > 1 && <MobileFold title="Répartition par catégorie"><ExpensePie slices={slices} selected={category} othersHint={othersHint} onSelect={setCategory} /></MobileFold>}
+      {/* sur téléphone, l'ajout passe par « Ajouter une dépense » ou le bouton + */}
+      {owned.length > 0 && !narrow && <QuickAdd owned={owned} defaultProperty={property || propertyId || (owned.length === 1 ? owned[0]!.id : '')} />}
       {incomeDups.length > 0 && !grid && (
         <p className="note note-info income-dup-note">{incomeDups.length} recette{incomeDups.length > 1 ? 's' : ''} importée{incomeDups.length > 1 ? 's' : ''} d’un relevé {incomeDups.length > 1 ? 'sont' : 'est'} aussi saisie{incomeDups.length > 1 ? 's' : ''} en paiement{incomeDups.length > 1 ? 's' : ''} sur le bail : elles ne sont comptées qu’une fois, depuis Loyers et paiements.{' '}
           <button type="button" className="link" onClick={() => setCleanup(true)}>Voir et nettoyer ces doublons</button></p>
@@ -175,7 +177,7 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
           <label className="inline-select">Année<select value={year} onChange={(e) => setYear(e.target.value)}><option value="">Toutes</option>{years.map((y) => <option key={y} value={y}>{y}</option>)}</select></label>
           <label className="inline-select">Catégorie<select value={category} onChange={(e) => setCategory(e.target.value as '' | BreakdownKey)}><option value="">Toutes</option>{catFilter.map(([k, l]) => <option key={k} value={k}>{k === 'loyer' ? 'Loyer (anciennes recettes)' : l}</option>)}{slices.some((s) => s.key === OTHERS) && <option value={OTHERS}>Autres (regroupées)</option>}</select></label>
           <label className="inline-select">Afficher<select value={status} onChange={(e) => setStatus(e.target.value as '' | 'paye' | 'a_payer' | 'doublons')}><option value="">Toutes</option><option value="paye">Payées</option><option value="a_payer">À payer</option><option value="doublons">Doublons possibles ({dups.ids.size})</option></select></label>
-          <Button size="sm" onClick={() => setGrid(true)} disabled={!rows.length}>Modifier en grille</Button>
+          <Button size="sm" className="desktop-only" onClick={() => setGrid(true)} disabled={!rows.length}>Modifier en grille</Button>
         </>}
         rowActions={(e) => [
           { label: 'Modifier', onSelect: () => setEdit(e) },

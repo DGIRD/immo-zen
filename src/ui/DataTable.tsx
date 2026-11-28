@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from './components.tsx';
 
 export type CellKind = 'text' | 'money' | 'percent' | 'number' | 'date' | 'url';
@@ -16,6 +16,8 @@ export interface Column<T> {
   mobile?: boolean;
   /** Colonne titre de la carte mobile. */
   primary?: boolean;
+  /** Résumé de la carte mobile repliée (sous le titre) ; à défaut, les deux premières colonnes « mobile ». */
+  summary?: boolean;
   searchable?: boolean;
   sortable?: boolean;
 }
@@ -179,13 +181,41 @@ export function DataTable<T>({ id, rows, columns, rowKey, onOpen, rowActions, bu
 
   const cell = (c: Column<T>, r: T) => (c.render ? c.render(r) : (c.value(r) ?? '—'));
 
+  // téléphone : cartes repliées (titre + résumé), détail au toucher ; filtres dans un panneau
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const flip = (k: string) => setOpen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const primary = columns.find((c) => c.primary) ?? columns[0]!;
+  const mobileCols = visible.filter((c) => c.mobile && c.id !== primary.id);
+  const summaryCols = (() => { const marked = mobileCols.filter((c) => c.summary); return marked.length ? marked : mobileCols.slice(0, 2); })();
+  const detailCols = mobileCols.filter((c) => !summaryCols.includes(c));
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersRef = useRef<HTMLDivElement>(null);
+  const [activeFilters, setActiveFilters] = useState(0);
+  useLayoutEffect(() => {
+    const el = filtersRef.current;
+    if (!el) return;
+    const n = [...el.querySelectorAll('select')].filter((x) => x.selectedIndex > 0).length
+      + [...el.querySelectorAll<HTMLInputElement>('input[type="date"], input[type="month"]')].filter((x) => x.value).length;
+    if (n !== activeFilters) setActiveFilters(n);
+  });
+
   return (
     <div className="datatable">
       <div className="dt-toolbar">
         <input className="dt-search" type="search" aria-label="Rechercher dans le tableau" placeholder={searchPlaceholder} value={query} onChange={(e) => setQuery(e.target.value)} />
-        {toolbar}
+        {toolbar && (
+          <button type="button" className={`btn btn-secondary dt-filters-toggle${activeFilters ? ' active' : ''}`} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}>
+            Filtres{activeFilters ? ` (${activeFilters})` : ''}
+          </button>
+        )}
+        <div ref={filtersRef} className={`dt-filters${filtersOpen ? ' open' : ''}`} role={filtersOpen ? 'dialog' : undefined} aria-label={filtersOpen ? 'Filtres' : undefined}>
+          <div className="dt-filters-head"><strong>Filtres</strong><button type="button" className="icon-btn" aria-label="Fermer les filtres" onClick={() => setFiltersOpen(false)}>×</button></div>
+          {toolbar}
+          <button type="button" className="btn btn-primary dt-filters-done" onClick={() => setFiltersOpen(false)}>Voir {filtered.length} ligne{filtered.length > 1 ? 's' : ''}</button>
+        </div>
         <ColumnPicker columns={columns} hidden={hidden} setHidden={setHidden} />
       </div>
+      {filtersOpen && <div className="dt-filters-backdrop" onClick={() => setFiltersOpen(false)} />}
 
       {selectedRows.length > 0 && bulkActions && (
         <div className="dt-bulk" role="region" aria-label="Actions sur la sélection">
@@ -244,19 +274,31 @@ export function DataTable<T>({ id, rows, columns, rowKey, onOpen, rowActions, bu
               if (it.type === 'group') return <li key={`g:${it.key}${it.cont ? ':suite' : ''}`} className="dt-card-group">{groupBand(it)}</li>;
               const r = it.row;
               const k = rowKey(r);
-              const primary = columns.find((c) => c.primary) ?? columns[0]!;
+              const expanded = open.has(k);
               return (
-                <li key={k} className={`dt-card${selected.has(k) ? ' selected' : ''}`}>
+                <li key={k} className={`dt-card${selected.has(k) ? ' selected' : ''}${expanded ? ' expanded' : ''}`}>
                   <div className="dt-card-head">
                     {bulkActions && <input type="checkbox" aria-label="Sélectionner" checked={selected.has(k)} onChange={() => toggle(k)} />}
-                    {onOpen ? <button type="button" className="dt-open" onClick={() => onOpen(r)}>{cell(primary, r)}</button> : <strong>{cell(primary, r)}</strong>}
+                    <div className="dt-card-title">
+                      {onOpen ? <button type="button" className="dt-open" onClick={() => onOpen(r)}>{cell(primary, r)}</button> : <strong>{cell(primary, r)}</strong>}
+                      {summaryCols.length > 0 && (
+                        <div className="dt-card-summary">{summaryCols.map((c) => <span key={c.id} className={`dt-sum dt-sum-${c.id}`}>{cell(c, r)}</span>)}</div>
+                      )}
+                    </div>
+                    {detailCols.length > 0 && (
+                      <button type="button" className="dt-card-more" aria-expanded={expanded} aria-label={expanded ? 'Masquer le détail' : 'Voir le détail'} onClick={() => flip(k)}>
+                        <span aria-hidden="true">{expanded ? '▴' : '▾'}</span>
+                      </button>
+                    )}
                     {rowActions && <RowMenu actions={rowActions(r)} row={r} />}
                   </div>
-                  <dl>
-                    {visible.filter((c) => c.mobile && c.id !== primary.id).map((c) => (
-                      <div key={c.id}><dt>{c.label}</dt><dd>{cell(c, r)}</dd></div>
-                    ))}
-                  </dl>
+                  {expanded && (
+                    <dl>
+                      {detailCols.map((c) => (
+                        <div key={c.id}><dt>{c.label}</dt><dd>{cell(c, r)}</dd></div>
+                      ))}
+                    </dl>
+                  )}
                 </li>
               );
             })}

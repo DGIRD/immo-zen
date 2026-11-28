@@ -307,3 +307,24 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, st
 export function NotAvailable({ children }: { children: ReactNode }) {
   return <p className="not-available" role="note">{children}</p>;
 }
+
+/** Vrai sur un écran étroit (téléphone), suivi en direct. */
+export function useNarrow(max = 760): boolean {
+  const q = `(max-width: ${max}px)`;
+  const [n, setN] = useState(() => typeof matchMedia === 'function' && matchMedia(q).matches);
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const m = matchMedia(q);
+    const on = () => setN(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, [q]);
+  return n;
+}
+
+/** Bloc secondaire replié sur téléphone (titre cliquable), affiché tel quel sur ordinateur. */
+export function MobileFold({ title, children }: { title: ReactNode; children: ReactNode }) {
+  const narrow = useNarrow();
+  if (!narrow) return <>{children}</>;
+  return <details className="mobile-fold"><summary>{title}</summary>{children}</details>;
+}
