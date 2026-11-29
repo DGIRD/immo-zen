@@ -48,7 +48,8 @@ export function App() {
 
   let active = 'dashboard';
   let page: React.ReactNode;
-  const key = location.hash;
+  // clé de page tirée de la route (et non de location.hash) : une adresse remplacée sans navigation (enregistrement automatique) ne recharge pas l’écran
+  const key = `${route.path.join("/")}?${route.query.toString()}`;
 
   if (!a) page = <DashboardPage />;
   else if (a === 'prospection') { active = 'prospection'; page = <ProspectionPage key={key} />; }

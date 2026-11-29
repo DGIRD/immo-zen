@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../../data/store.tsx';
+import { AutosaveStatus, useAutosave } from '../../ui/autosave.tsx';
 import type { ContractKind, LeaseContract } from '../../data/types.ts';
 import { downloadBlob } from '../../domain/exporting.ts';
 import { todayParis } from '../../domain/format.ts';
@@ -40,6 +41,8 @@ export function LeaseContractPage({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const c = draft ?? (ctx ? defaultContract(ctx) : null);
   const doc = useMemo(() => (c && ctx ? buildContract(c, ctx) : null), [c, ctx]);
+  // informations du contrat enregistrées automatiquement après une pause de saisie
+  const auto = useAutosave({ dirty: draft !== null || leaseEdit !== null || propEdit !== null, ready: true, snapshot: [draft, leaseEdit, propEdit], save: () => save(true), disabled: !lease || !property || !ctx || !c || !doc });
   if (!lease || !property || !ctx || !c || !doc) return <EmptyState title="Bail introuvable" action={<Button onClick={() => navigate('/baux')}>Retour aux baux</Button>} />;
 
   const set = <K extends keyof LeaseContract>(k: K, v: LeaseContract[K]) => setDraft({ ...c, [k]: v });
@@ -51,13 +54,13 @@ export function LeaseContractPage({ id }: { id: string }) {
   const housing = c.kind === 'vide' || c.kind === 'meuble';
   const dirty = draft !== null || leaseEdit !== null || propEdit !== null;
 
-  async function save(): Promise<boolean> {
+  async function save(silent = false): Promise<boolean> {
     if (!dirty) return true;
     if (propEdit && !(await store.update('properties', savedProperty!, propEdit, `Le bien « ${savedProperty!.title} »`))) return false;
     setPropEdit(null);
     const patch = { contract: c, ...(leaseEdit ?? {}), ...(housing && savedLease!.furnished !== (c!.kind === 'meuble') ? { furnished: c!.kind === 'meuble' } : {}) };
     const row = await store.update('leases', savedLease!, patch, 'Le bail');
-    if (row) { setDraft(null); setLeaseEdit(null); notify('Informations du contrat enregistrées.'); }
+    if (row) { setDraft(null); setLeaseEdit(null); if (!silent) notify('Informations du contrat enregistrées.'); }
     return !!row;
   }
   async function pdfBytes() {
@@ -89,7 +92,7 @@ export function LeaseContractPage({ id }: { id: string }) {
           <Button variant="primary" onClick={() => void saveToDocuments()} disabled={busy || doc.errors.length > 0}>Enregistrer dans les documents</Button>
         </>} />
       <p className="note">Le contrat reprend les informations du bail (loyer, charges, dépôt, dates, révision), du bien et des locataires, complétées ci-dessous. Les baux vide et meublé suivent les contrats types officiels (décret n° 2015-587 du 29 mai 2015) ; le bail civil et la location de parking n’ont pas de modèle officiel. Relisez le contrat avant signature : il ne remplace pas le conseil d’un professionnel.</p>
-      {dirty && <p className="unsaved" role="status">Modifications non enregistrées.</p>}
+      <p className="autosave-line"><AutosaveStatus state={auto.state} savedAt={auto.savedAt} /></p>
       {doc.errors.length > 0 && (
         <div className="form-error" role="alert"><strong>À corriger avant d’éditer le contrat :</strong><ul>{doc.errors.map((e) => <li key={e}>{e}</li>)}</ul></div>
       )}

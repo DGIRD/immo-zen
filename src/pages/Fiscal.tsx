@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../data/store.tsx';
+import { AutosaveStatus, useAutosave } from '../ui/autosave.tsx';
 import type { BilanCorrection, MeubleKind, TaxInputs, TaxPropertyInputs, TaxRegime } from '../data/types.ts';
 import { downloadBlob, stamp, toXlsx } from '../domain/exporting.ts';
 import { money2, todayParis } from '../domain/format.ts';
@@ -40,6 +41,8 @@ export function FiscalPage() {
   const setTab = (t: TabKey) => { setTabState(t); try { localStorage.setItem('immozen:declaration-tab', t); } catch { /* préférence locale facultative */ } };
   const saved = (data.settings?.tax_inputs ?? {}) as TaxInputs;
   const [draft, setDraft] = useState<TaxInputs | null>(null);
+  // saisies fiscales enregistrées automatiquement après une pause
+  const auto = useAutosave({ dirty: draft !== null, ready: true, snapshot: draft, save: () => saveInputs(true) });
   const inputs = draft ?? saved;
   const get = (pid: string, y: number): TaxPropertyInputs => ({ ...(inputs[PARAMS]?.[pid] ?? {}), ...(inputs[String(y)]?.[pid] ?? {}) });
   const setInput = (scope: string, pid: string, k: NumKey | 'meuble_kind' | 'bilan_corrections', v: number | MeubleKind | BilanCorrection[] | null) => setDraft((d) => {
@@ -115,9 +118,13 @@ export function FiscalPage() {
     downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), `immo-zen-liasse-lmnp-${year}.pdf`);
   }
 
-  async function saveInputs() {
-    if (!draft) return;
-    if (await saveSettings({ tax_inputs: draft })) { setDraft(null); notify('Saisies enregistrées.'); }
+  async function saveInputs(silent = false): Promise<boolean> {
+    if (!draft) return true;
+    const sent = draft;
+    const ok = await saveSettings({ tax_inputs: sent });
+    // saisie poursuivie pendant l'enregistrement : on la garde
+    if (ok) { setDraft((d) => (d === sent ? null : d)); if (!silent) notify('Saisies enregistrées.'); }
+    return ok;
   }
   async function exportXlsx() {
     downloadBlob(await toXlsx([{ name: `Déclaration ${year}`, rows: boxes, columns: [
@@ -149,7 +156,7 @@ export function FiscalPage() {
           <Button onClick={() => void exportPdf()} disabled={!guide.length}>Dossier PDF</Button>
           <Button onClick={() => void exportXlsx()} disabled={!boxes.length}>Excel (.xlsx)</Button>
         </>} />
-      {draft && <p className="unsaved" role="status">Saisies non enregistrées. <Button size="sm" variant="primary" onClick={() => void saveInputs()}>Enregistrer les saisies</Button></p>}
+      {(draft || auto.state === 'saved') && <p className="autosave-line"><AutosaveStatus state={auto.state} savedAt={auto.savedAt} />{draft && <Button size="sm" onClick={() => void saveInputs()}>Enregistrer les saisies</Button>}</p>}
 
       {owned.length === 0 ? <EmptyState title="Aucun bien détenu">Ajoutez vos logements dans <a href={href('/biens')}>Mes biens</a> et indiquez leur régime fiscal.</EmptyState> : (
         <>

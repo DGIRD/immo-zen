@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../data/store.tsx';
+import { AutosaveStatus, useAutosave } from '../ui/autosave.tsx';
 import { money, todayParis } from '../domain/format.ts';
 import { patrimonyLines } from '../domain/patrimony.ts';
 import {
@@ -96,15 +97,19 @@ export function PersonalInfoPage() {
   const weight = info.rent_weight != null && !Number.isNaN(info.rent_weight) && info.rent_weight >= 0 && info.rent_weight <= 100 ? info.rent_weight : RENT_WEIGHT * 100;
   const otherMonthly = activeOtherLoans(sanitizeInfo(info), today).reduce((s, l) => s + (l.monthly ?? 0), 0);
 
-  async function save() {
+  async function save(silent = false): Promise<boolean> {
     setBusy(true);
     try {
-      if (await saveSettings({ personal_info: sanitizeInfo(info) })) notify('Informations personnelles enregistrées.');
+      const ok = await saveSettings({ personal_info: sanitizeInfo(info) });
+      if (ok && !silent) notify('Informations personnelles enregistrées.');
+      return !!ok;
     } finally { setBusy(false); }
   }
+  const auto = useAutosave({ dirty, ready: true, snapshot: info, save: () => save(true) });
 
   const saveBar = (
     <div className="row">
+      <AutosaveStatus state={auto.state} savedAt={auto.savedAt} />
       <Button variant="primary" disabled={busy || !dirty} onClick={() => void save()}>{busy ? 'Enregistrement…' : dirty ? 'Enregistrer' : 'Enregistré'}</Button>
     </div>
   );

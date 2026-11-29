@@ -254,6 +254,8 @@ async function main() {
     assert.match((await page.getByLabel('Taxe foncière', { exact: true }).inputValue()).replace(/\s/g, ''), /^1100/);
     assert.match(await page.getByLabel('Commentaires').inputValue(), /2 chambres, 3e étage/);
     await page.screenshot({ path: join(out, '37-annonce.png'), fullPage: true });
+    // enregistrement automatique : le bien est créé sans clic dès qu'il a un titre
+    await page.locator('.autosave', { hasText: /Enregistré à/ }).first().waitFor();
   });
 
   await step('une seule simulation par bien, modifiable depuis la fiche', async () => {
@@ -448,6 +450,8 @@ async function main() {
     await page.getByRole('heading', { name: 'T3 test balcon (copie)' }).waitFor();
     await page.goto(url + '#/prospection');
     await page.getByLabel('Tout sélectionner sur cette page').check();
+    // le bien de l'étape « annonce » (enregistré automatiquement) n'entre pas dans la comparaison (4 biens au plus)
+    await page.locator('tbody tr', { hasText: 'Appartement 3 pièces' }).getByRole('checkbox').uncheck();
     await page.getByRole('button', { name: 'Comparer' }).click();
     await page.getByRole('heading', { name: 'Comparer les biens' }).waitFor();
     await page.screenshot({ path: join(out, '04-comparaison.png') });
@@ -1519,7 +1523,7 @@ async function main() {
     await page.getByLabel('Ville *', { exact: true }).fill('NANTES');
     await page.getByRole('button', { name: 'Enregistrer l’identité fiscale' }).click();
     await page.getByText('Identité fiscale enregistrée.').last().waitFor();
-    await page.getByText('Enregistrée.', { exact: true }).waitFor();
+    await page.locator('.autosave', { hasText: /Enregistré/ }).first().waitFor();
     // mandat : acceptation obligatoire, signature horodatée, révocation conservée
     const signBtn = page.getByRole('button', { name: 'Signer le mandat' });
     assert.ok(await signBtn.isDisabled(), 'signature après acceptation');

@@ -1072,3 +1072,11 @@ h1 .info-tip, h2 .info-tip, h3 .info-tip { margin-left: .5rem; }
 .sensitivity table { width: 100%; table-layout: fixed; font-size: .88rem; }
 .sensitivity th, .sensitivity td { padding: .4rem .35rem; white-space: normal; }
 .sensitivity th:first-child, .sensitivity td:first-child { width: 44%; }
+/* enregistrement automatique */
+.autosave { display: inline-flex; align-items: center; gap: .4rem; font-size: .82rem; color: var(--ink-soft); white-space: nowrap; }
+.autosave-dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--line-strong); flex: none; }
+.autosave-saved .autosave-dot { background: var(--vert); }
+.autosave-pending .autosave-dot, .autosave-saving .autosave-dot { background: var(--ocre); }
+.autosave-invalid, .autosave-error { color: var(--brique); white-space: normal; }
+.autosave-invalid .autosave-dot, .autosave-error .autosave-dot { background: var(--brique); }
+.autosave-line { margin: -.4rem 0 .8rem; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }

@@ -1,4 +1,5 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { AutosaveStatus, useAutosave, useSerial } from '../ui/autosave.tsx';
 import { useStore } from '../data/store.tsx';
 import type { AcquisitionBreakdown, Contact, Insert, OccupationStatus, OwnershipMode, Property, PropertyStatus, PropertyType, PropertyUsage, TaxRegime } from '../data/types.ts';
 import { acquisitionComponents, breakdownTotal, DEFAULT_TAX_INPUTS } from '../domain/fiscal.ts';
@@ -18,7 +19,11 @@ const entries = <K extends string>(o: Record<K, string>) => Object.entries(o) as
 
 export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' | 'owned' }) {
   const { data, create, update } = useStore();
-  const existing = id ? data.properties.find((p) => p.id === id) : undefined;
+  // bien créé ici par l'enregistrement automatique : les enregistrements suivants le mettent à jour
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const serial = useSerial();
+  const persistRef = useRef(persistNow); persistRef.current = persistNow;
+  const existing = (id ?? createdId) ? data.properties.find((p) => p.id === (id ?? createdId)) : undefined;
   const [draft, setDraft] = useState<Draft>(() => {
     if (existing) return { ...existing };
     // « Ajouter ma résidence » (Mes biens) : …?mode=owned&usage=residence_principale
@@ -38,6 +43,34 @@ export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' |
   const agents = useMemo(() => data.contacts.filter((c) => c.kind === 'agent' && !c.archived_at && (!agencyChoice || agencyChoice === NEW || !c.organization_id || c.organization_id === agencyChoice))
     .sort((a, b) => a.name.localeCompare(b.name, 'fr')), [data.contacts, agencyChoice]);
 
+  // erreurs de saisie (sans effet) : sert à la validation et à l'enregistrement automatique
+  const errorsOf = (d: Draft): Record<string, string> => {
+    const e: Record<string, string> = {};
+    if (!d.title.trim()) e.title = 'Le titre est obligatoire.';
+    for (const k of ['surface', 'asking_price', 'offer_price', 'works_budget', 'estimated_rent', 'charges_provision', 'acquisition_cost', 'rooms', ...ANNUAL_CHARGE_FIELDS.map(([f]) => f), 'loan_amount', 'loan_rate', 'loan_years', 'loan_insurance_monthly', 'loan_monthly_payment'] as const) {
+      const v = d[k];
+      if (v !== null && v !== undefined && (!Number.isFinite(v) || v < 0)) e[k] = 'Nombre positif attendu.';
+    }
+    if (d.loan_years === 0) e.loan_years = 'Durée supérieure à zéro.';
+    if ((d.loan_rate ?? 0) > 30) e.loan_rate = 'Taux annuel en %, 30 au plus.';
+    if ((d.loan_years ?? 0) > 40) e.loan_years = 'Durée de 40 ans au plus.';
+    if (d.loan_amount && !d.loan_years && d.loan_monthly_payment == null) e.loan_years = 'Indiquez la durée, ou la mensualité si vous la connaissez.';
+    if (d.estimate_low != null && d.estimate_high != null && d.estimate_low > d.estimate_high) e.estimate = 'La fourchette basse dépasse la fourchette haute.';
+    if (d.surface === 0) e.surface = 'La surface doit être supérieure à zéro.';
+    if (d.status !== 'acquis' && d.listing_url && !/^https?:\/\//i.test(d.listing_url)) e.listing_url = 'Adresse web commençant par http:// ou https://';
+    if (agencyChoice === NEW && !newAgency.trim()) e.agency = 'Nom de l’agence à créer.';
+    if (agentChoice === NEW && !newAgent.trim()) e.agent = 'Nom de l’agent à créer.';
+    return e;
+  };
+  // enregistrement automatique : fiche existante mise à jour, nouveau bien créé dès qu'il a un titre
+  const [baseline] = useState(() => JSON.stringify([draft, agencyChoice, agentChoice]));
+  const formKey = [draft, agencyChoice, agentChoice, newAgency, newAgent];
+  const autoErrors = errorsOf(draft);
+  const auto = useAutosave({
+    dirty: JSON.stringify([draft, agencyChoice, agentChoice]) !== baseline || !!newAgency || !!newAgent,
+    ready: Object.keys(autoErrors).length === 0, snapshot: formKey, save: async () => (await persist(true)) !== false, disabled: !!id && !existing,
+  });
+
   if (id && !existing) return <PageHeader title="Bien introuvable" subtitle="Il a peut-être été supprimé." />;
   const owned = draft.status === 'acquis';
   /** Résidence principale ou secondaire : pas de loyer, de charges locatives, de régime fiscal ni de bail. */
@@ -45,21 +78,7 @@ export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' |
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
 
   function validate(): boolean {
-    const e: Record<string, string> = {};
-    if (!draft.title.trim()) e.title = 'Le titre est obligatoire.';
-    for (const k of ['surface', 'asking_price', 'offer_price', 'works_budget', 'estimated_rent', 'charges_provision', 'acquisition_cost', 'rooms', ...ANNUAL_CHARGE_FIELDS.map(([f]) => f), 'loan_amount', 'loan_rate', 'loan_years', 'loan_insurance_monthly', 'loan_monthly_payment'] as const) {
-      const v = draft[k];
-      if (v !== null && v !== undefined && (!Number.isFinite(v) || v < 0)) e[k] = 'Nombre positif attendu.';
-    }
-    if (draft.loan_years === 0) e.loan_years = 'Durée supérieure à zéro.';
-    if ((draft.loan_rate ?? 0) > 30) e.loan_rate = 'Taux annuel en %, 30 au plus.';
-    if ((draft.loan_years ?? 0) > 40) e.loan_years = 'Durée de 40 ans au plus.';
-    if (draft.loan_amount && !draft.loan_years && draft.loan_monthly_payment == null) e.loan_years = 'Indiquez la durée, ou la mensualité si vous la connaissez.';
-    if (draft.estimate_low != null && draft.estimate_high != null && draft.estimate_low > draft.estimate_high) e.estimate = 'La fourchette basse dépasse la fourchette haute.';
-    if (draft.surface === 0) e.surface = 'La surface doit être supérieure à zéro.';
-    if (!owned && draft.listing_url && !/^https?:\/\//i.test(draft.listing_url)) e.listing_url = 'Adresse web commençant par http:// ou https://';
-    if (agencyChoice === NEW && !newAgency.trim()) e.agency = 'Nom de l’agence à créer.';
-    if (agentChoice === NEW && !newAgent.trim()) e.agent = 'Nom de l’agent à créer.';
+    const e = errorsOf(draft);
     setErrors(e);
     return Object.keys(e).length === 0;
   }
@@ -74,15 +93,25 @@ export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' |
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!validate()) return;
+    const row = await persist(false);
+    if (row) navigate(`/bien/${row}`);
+  }
+
+  /** Enregistre la fiche ; silencieux pour l'enregistrement automatique. Renvoie l'identifiant du bien (ou false). */
+  function persist(silent: boolean): Promise<string | false> { return serial(() => persistRef.current(silent)); }
+  async function persistNow(silent: boolean): Promise<string | false> {
+    if (Object.keys(errorsOf(draft)).length) return false;
     setBusy(true);
     try {
       const agencyId = await ensureContact(agencyChoice, newAgency, 'agence', null);
-      if (agencyId === false) return;
+      if (agencyId === false) return false;
       const agentId = await ensureContact(agentChoice, newAgent, 'agent', agencyId);
-      if (agentId === false) return;
+      if (agentId === false) return false;
+      if (agencyChoice === NEW && agencyId) { setAgencyChoice(agencyId); setNewAgency(''); }
+      if (agentChoice === NEW && agentId) { setAgentChoice(agentId); setNewAgent(''); }
       const { id: _i, user_id: _u, version: _v, created_at: _c, updated_at: _up, ...rest } = draft as Partial<Property>;
       const payload: Insert<Property> = { ...rest, title: draft.title.trim(), agency_id: agencyId, agent_id: agentId };
-      if (!owned) { payload.occupation_status = null; }
+      if (draft.status !== 'acquis') { payload.occupation_status = null; }
       // usage : envoyé seulement s'il n'est pas « locatif » ou s'il change (compatibilité avec une base pas encore migrée)
       if (!payload.usage || (payload.usage === 'locatif' && !existing?.usage)) delete payload.usage;
       // N'envoyer la provision que si elle est renseignée (compatibilité avec une base pas encore migrée)
@@ -91,11 +120,14 @@ export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' |
       if (payload.loan_schedule == null && !existing?.loan_schedule) delete payload.loan_schedule;
       if (existing) {
         const row = await update('properties', existing, payload, `Le bien « ${existing.title} »`);
-        if (row) navigate(`/bien/${row.id}`);
-      } else {
-        const row = await create('properties', payload);
-        if (row) navigate(`/bien/${row.id}`);
+        return row ? row.id : false;
       }
+      const row = await create('properties', payload);
+      if (!row) return false;
+      // nouveau bien créé par l'enregistrement automatique : on continue la saisie, adresse mise à jour sans recharger l'écran
+      setCreatedId(row.id);
+      if (silent) history.replaceState(null, '', `#/bien/${row.id}/modifier`);
+      return row.id;
     } finally {
       setBusy(false);
     }
@@ -111,6 +143,7 @@ export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' |
           <Button onClick={() => (existing ? navigate(`/bien/${existing.id}`) : history.back())}>Annuler</Button>
           <Button type="submit" variant="primary" disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer'}</Button>
         </>} />
+      <p className="autosave-line"><AutosaveStatus state={auto.state} savedAt={auto.savedAt} /></p>
       {Object.keys(errors).length > 0 && <p className="form-error" role="alert">Corrigez les champs signalés.</p>}
 
       <Section title="Le bien">
