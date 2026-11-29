@@ -1979,7 +1979,7 @@ async function main() {
   });
 
   await step('rendu mobile (390 px) sans défilement horizontal', async () => {
-    const m = await browser.newContext({ locale: 'fr-FR', timezoneId: 'Europe/Paris', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const m = await browser.newContext({ locale: 'fr-FR', timezoneId: 'Europe/Paris', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, acceptDownloads: true });
     const mp = await m.newPage();
     await mp.goto(url);
     await mp.evaluate((s) => localStorage.setItem('immozen:demo:v1', s), await page.evaluate(() => localStorage.getItem('immozen:demo:v1')!));
@@ -1994,6 +1994,16 @@ async function main() {
     await mp.goto(url + '#/prospection');
     await mp.locator('.prop-card, .dt-card').first().waitFor();
     assert.ok(await mp.locator('.prop-card, .dt-card').count() > 0, 'cartes affichées sur mobile');
+    // dossier banque depuis le menu « … » : la fenêtre s'affiche et le PDF se télécharge
+    await mp.goto(url + `#/bien/${propertyId}/simulation`);
+    await mp.reload();
+    await mp.getByRole('button', { name: 'Autres actions' }).click();
+    await mp.getByRole('button', { name: 'Dossier banque (PDF)' }).click();
+    const mBank = mp.getByRole('dialog', { name: 'Dossier de financement pour la banque' });
+    await mBank.getByRole('button', { name: 'Télécharger le PDF' }).waitFor({ state: 'visible' });
+    await mBank.getByLabel('Revenus nets mensuels du foyer').fill('4000');
+    const [mPdf] = await Promise.all([mp.waitForEvent('download'), mBank.getByRole('button', { name: 'Télécharger le PDF' }).click()]);
+    assert.match(mPdf.suggestedFilename(), /^dossier-financement-.*\.pdf$/);
     await mp.getByRole('button', { name: 'Menu' }).click();
     await mp.locator('#main-nav.open').waitFor();
     await mp.screenshot({ path: join(out, '11-mobile-menu.png') });
