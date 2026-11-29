@@ -9,6 +9,7 @@ import { money, money2, pct, date } from './format.ts';
 import { estimateTaeg } from './loanRates.ts';
 import { round2, type SimulationInputs, type SimulationResult } from './simulator.ts';
 import { patrimonyTotals, type PatrimonyLine } from './patrimony.ts';
+import { breakEvenOccupancy, debtServiceCoverage, IS_DEFAULTS, IS_REDUCED_CEILING, IS_REDUCED_RATE, IS_NORMAL_RATE, sciIsProjection, type IsOptions } from './sciIs.ts';
 
 const USAGE_SHORT: Record<PatrimonyLine['usage'], string> = { locatif: 'Locatif', residence_principale: 'Résidence principale', residence_secondaire: 'Résidence secondaire' };
 
@@ -89,18 +90,42 @@ export interface DossierCover {
 }
 export interface BankDossier extends PdfDoc { cover: DossierCover }
 
-export function bankDossierDoc(o: { property: DossierProperty; inputs: SimulationInputs; result: SimulationResult; borrower?: Borrower; editedOn: string; withSchedule?: boolean; patrimony?: PatrimonyLine[] }): BankDossier {
+/** Société emprunteuse (mode professionnel : SCI à l'IS, la personne physique se portant caution). */
+export interface CompanyInfo {
+  name: string;
+  form?: string;
+  capital?: number | null;
+  siren?: string;
+  address?: string;
+  createdOn?: string | null;
+  manager?: string;
+  partners?: string;
+  activity?: string;
+}
+
+export function bankDossierDoc(o: { property: DossierProperty; inputs: SimulationInputs; result: SimulationResult; borrower?: Borrower; editedOn: string; withSchedule?: boolean; patrimony?: PatrimonyLine[];
+  /** Mode professionnel : la société emprunte, la personne (borrower) se porte caution ; pas de taux d'endettement, priorité au cash-flow. */
+  company?: CompanyInfo; isOptions?: Partial<IsOptions> }): BankDossier {
   const { property: p, inputs: i, result: r, borrower: b = {} } = o;
+  const co = o.company?.name?.trim() ? o.company : null;
+  const isOpts = { ...IS_DEFAULTS, ...o.isOptions };
+  const proj = co ? sciIsProjection(i, r, isOpts, Math.min(10, Math.max(1, i.loanYears || 10))) : [];
+  const dscr = debtServiceCoverage(r);
+  const breakEven = breakEvenOccupancy(r);
   const where = [p.address, [p.zip, p.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const fees = r.financingFees;
   const taeg = r.loanAmount > 0 ? estimateTaeg({ amount: r.loanAmount, rate: i.interestRate, years: i.loanYears, insuranceRate: i.insuranceRate, fees }) : null;
-  const ratio = debtRatio(b, r.monthlyPaymentWithInsurance, r.monthlyRent);
+  const ratio = co ? null : debtRatio(b, r.monthlyPaymentWithInsurance, r.monthlyRent);
   const sections: PdfSection[] = [];
 
   // 1. page de garde : le projet en bref et les chiffres clés
   const pitch = [
     `Acquisition ${p.property_type ? `d’un ${(TYPE[p.property_type] ?? p.property_type).toLowerCase()}` : 'd’un bien'}${p.rooms ? ` de ${p.rooms} pièce${p.rooms > 1 ? 's' : ''}` : ''}${i.surface ? ` (${String(i.surface).replace('.', ',')} m2)` : ''}${p.city ? ` à ${p.city}` : ''}${p.furnished ? ', destiné à la location meublée' : p.furnished === false ? ', destiné à la location nue' : ', destiné à la location'}.`,
     `Coût total du projet ${money(r.totalCost)}, financé par ${r.equity > 0 ? `un apport de ${money(r.equity)} et ` : ''}un prêt de ${money(r.loanAmount)} sur ${i.loanYears} ans.`,
+    ...(co ? [
+      `Emprunteur : ${co.form?.trim() || 'SCI'} ${co.name.trim()}, soumise à l’impôt sur les sociétés${b.names ? ` ; ${b.names} se porte${/ et /.test(b.names) ? 'nt' : ''} caution personnelle` : ''}.`,
+      `${r.cashflowMonthlySteady >= 0 ? `Le projet s’autofinance et dégage ${money2(r.cashflowMonthlySteady)} de cash-flow mensuel avant impôt` : `Le projet demande un effort de ${money2(-r.cashflowMonthlySteady)} par mois avant impôt`}${dscr ? `, avec un taux de couverture de la dette de ${String(dscr).replace('.', ',')}` : ''}${proj.length ? `. Cash-flow cumulé après impôt sur ${proj.length} ans : ${money(round2(proj.reduce((s2, y) => s2 + y.cashflowAfterTax, 0)))}` : ''}.`,
+    ] : []),
     ...(o.patrimony?.length ? (() => { const t = patrimonyTotals(o.patrimony); return [`Patrimoine immobilier actuel : ${t.count} bien${t.count > 1 ? 's' : ''} estimé${t.count > 1 ? 's' : ''} ${money(t.value)}, dont ${money(t.remaining)} de capital restant dû, soit ${money(t.net)} de patrimoine net.`]; })() : []),
     ...(b.presentation?.trim() ? [b.presentation.trim()] : []),
   ];
@@ -114,23 +139,69 @@ export function bankDossierDoc(o: { property: DossierProperty; inputs: Simulatio
     { label: 'Cash-flow mensuel', value: money2(cf), sub: 'avant impôt', tone: cf >= 0 ? 'pos' : 'neg' },
     { label: 'Rendement brut', value: pct(r.grossYield) },
     { label: 'Rendement net de charges', value: pct(r.netYield) },
-    ratio ? { label: 'Endettement après projet', value: pct(ratio.after), sub: `plafond recommandé ${HCSF_MAX} %`, tone: ratio.after > HCSF_MAX ? 'neg' : 'pos' }
+    co ? { label: 'Couverture de la dette', value: dscr == null ? '—' : String(dscr).replace('.', ','), sub: 'revenu net / annuité de crédit', tone: dscr != null && dscr >= 1 ? 'pos' : 'neg' }
+    : ratio ? { label: 'Endettement après projet', value: pct(ratio.after), sub: `plafond recommandé ${HCSF_MAX} %`, tone: ratio.after > HCSF_MAX ? 'neg' : 'pos' }
       : { label: 'Coût total du crédit', value: money(r.financingCost), sub: 'intérêts, assurance, frais' },
   ];
+  // mode société : le cash-flow après IS remplace le rendement net (9 chiffres clés, une page de garde)
+  if (co && proj[0]) kpis.splice(kpis.findIndex((k) => k.label === 'Rendement net de charges'), 1, { label: 'Cash-flow après IS', value: money2(round2(proj[0].cashflowAfterTax / 12)), sub: 'par mois, année 1', tone: proj[0].cashflowAfterTax >= 0 ? 'pos' : 'neg' });
   const cover: DossierCover = {
-    label: 'Dossier de financement', title: p.title,
-    subtitle: [where, `Projet d’investissement locatif · établi le ${date(o.editedOn)}`].filter(Boolean).join('\n'),
+    label: co ? `Dossier de financement · ${co.form?.trim() || 'SCI'} à l’IS` : 'Dossier de financement', title: p.title,
+    subtitle: [where, co ? `Emprunteur : ${co.form?.trim() || 'SCI'} ${co.name.trim()}${b.names ? ` · caution : ${b.names}` : ''}` : '', `Projet d’investissement locatif · établi le ${date(o.editedOn)}`].filter(Boolean).join('\n'),
     pitch, kpis, financing: { equity: r.equity, loan: r.loanAmount },
     debt: ratio ? { before: ratio.before, after: ratio.after, max: HCSF_MAX } : null,
   };
 
-  // 2. emprunteur
+  // 2 (mode société). cash-flow prévisionnel en tête, puis la société emprunteuse
+  if (co) {
+    const cum = (k: 'cashflowBeforeTax' | 'cashflowAfterTax') => money(round2(proj.reduce((s2, y) => s2 + y[k], 0)));
+    sections.push({ title: 'Cash-flow prévisionnel de la société', blocks: [
+      { t: 'p', text: `Le crédit est remboursé par les loyers encaissés par la société. Le tableau suit chaque année les loyers, les charges, le crédit et l’impôt sur les sociétés, jusqu’au cash-flow disponible.` },
+      { t: 'table', head: ['Année', 'Loyers', 'Charges', 'Crédit', 'Cash-flow avant IS', 'IS', 'Cash-flow après IS'], widths: [0.7, 1.2, 1.1, 1.2, 1.4, 1, 1.4], align: ['l', 'r', 'r', 'r', 'r', 'r', 'r'], total: true,
+        rows: [...proj.map((y) => [String(y.year), money(y.rent), money(-y.charges), money(-(y.interest + y.principal + y.insurance)), money(y.cashflowBeforeTax), y.tax ? money(-y.tax) : money(0), money(y.cashflowAfterTax)]),
+          [`Cumul ${proj.length} ans`, money(round2(proj.reduce((s2, y) => s2 + y.rent, 0))), money(-round2(proj.reduce((s2, y) => s2 + y.charges, 0))), money(-round2(proj.reduce((s2, y) => s2 + y.interest + y.principal + y.insurance, 0))), cum('cashflowBeforeTax'), money(proj.some((y) => y.tax) ? -round2(proj.reduce((s2, y) => s2 + y.tax, 0)) : 0), cum('cashflowAfterTax')]] } as PdfBlock,
+      kv([
+        ['Cash-flow mensuel avant impôt', money2(r.cashflowMonthlySteady)],
+        ['Cash-flow mensuel après IS (année 1)', proj[0] ? money2(round2(proj[0].cashflowAfterTax / 12)) : ''],
+        ['Taux de couverture de la dette', dscr == null ? '' : `${String(dscr).replace('.', ',')} (revenu net d’exploitation ${money(r.annualNetOperatingIncome)} / annuité ${money(round2(r.monthlyPaymentWithInsurance * 12))})`],
+        ['Point mort locatif', breakEven == null ? '' : `${pct(breakEven)} d’occupation suffit à payer charges et crédit`],
+        ['Capital remboursé sur la période', money(round2(proj.reduce((s2, y) => s2 + y.principal, 0)))],
+      ]),
+      { t: 'table', head: ['Résultat fiscal (IS)', ...proj.slice(0, 5).map((y) => `Année ${y.year}`)], widths: [2.4, ...proj.slice(0, 5).map(() => 1)], align: ['l', ...proj.slice(0, 5).map(() => 'r' as const)],
+        rows: [
+          ['Loyers nets de charges', ...proj.slice(0, 5).map((y) => money(round2(y.rent - y.charges)))],
+          ['Intérêts et assurance', ...proj.slice(0, 5).map((y) => money(-round2(y.interest + y.insurance)))],
+          ['Amortissements', ...proj.slice(0, 5).map((y) => money(-y.depreciation))],
+          ['Frais d’acquisition et de crédit', ...proj.slice(0, 5).map((y) => (y.fees ? money(-y.fees) : '—'))],
+          ['Résultat de l’année', ...proj.slice(0, 5).map((y) => money(y.result))],
+          ['Déficit reporté', ...proj.slice(0, 5).map((y) => (y.carryForward ? money(y.carryForward) : '—'))],
+          ['Impôt sur les sociétés', ...proj.slice(0, 5).map((y) => money(y.tax))],
+        ] } as PdfBlock,
+      { t: 'p', text: `Hypothèses : terrain ${pct(isOpts.landShare)} du prix (non amortissable), bâti amorti sur ${isOpts.buildingYears} ans, travaux sur ${isOpts.worksYears} ans${i.furniture ? `, mobilier sur ${isOpts.furnitureYears} ans` : ''} ; frais de notaire, d’agence et de crédit en charge la première année ; déficits reportés. IS à ${IS_REDUCED_RATE} % jusqu’à ${money(IS_REDUCED_CEILING)} de bénéfice, ${IS_NORMAL_RATE} % au-delà. Loyers et charges constants. Estimation à faire valider par l’expert-comptable de la société.` },
+    ] });
+    sections.push({ title: 'Société emprunteuse', blocks: [
+      kv([
+        ['Dénomination', `${co.form?.trim() || 'SCI'} ${co.name.trim()}`],
+        ['Régime fiscal', 'Impôt sur les sociétés'],
+        ['Capital social', co.capital ? money(co.capital) : ''],
+        ['SIREN', co.siren?.trim() ?? ''],
+        ['Siège social', co.address?.trim() ?? ''],
+        ['Date de création', co.createdOn ? date(co.createdOn) : 'en cours de constitution'],
+        ['Gérance', co.manager?.trim() ?? ''],
+        ['Associés', co.partners?.trim() ?? ''],
+        ['Objet', co.activity?.trim() || 'Acquisition, gestion et location de biens immobiliers'],
+      ]),
+    ] });
+  }
+
+  // 2. emprunteur (ou caution personnelle en mode société)
   if (b.names || b.situation || ratio || b.people?.length) {
-    sections.push({ title: b.people && b.people.length > 1 ? 'Emprunteurs' : 'Emprunteur', blocks: [
+    sections.push({ title: co ? 'Caution personnelle' : b.people && b.people.length > 1 ? 'Emprunteurs' : 'Emprunteur', blocks: [
+      ...(co ? [{ t: 'p', text: `${b.names || 'La personne ci-dessous'} se porte${b.names && / et /.test(b.names) ? 'nt' : ''} caution personnelle et solidaire du prêt accordé à la société. Revenus, patrimoine et engagements en cours :` } as PdfBlock] : []),
       ...(b.people?.length ? [{ t: 'table', head: ['Emprunteur', 'Âge', 'Profession', 'Contrat, ancienneté', 'Revenus nets / mois'], widths: [1.8, 0.6, 2, 2, 1.3], align: ['l', 'r', 'l', 'l', 'r'],
         rows: b.people.map((x) => [x.name || '—', x.age != null ? `${x.age} ans` : '', x.job, x.contract, x.income ? money(x.income) : '']) } as PdfBlock] : []),
       kv([
-        ['Emprunteur(s)', b.people?.length ? '' : b.names?.trim() ?? ''],
+        [co ? 'Caution(s)' : 'Emprunteur(s)', b.people?.length ? '' : b.names?.trim() ?? ''],
         ['Situation', b.situation?.trim() ?? ''],
         ['Adresse', b.address ?? ''],
         ['Contact', b.contact ?? ''],
@@ -173,7 +244,7 @@ export function bankDossierDoc(o: { property: DossierProperty; inputs: Simulatio
       lines.some((l) => l.remainingSource === 'initial') ? '(3) Date de début du crédit inconnue : montant emprunté à l’origine.' : '',
       t.missingValue ? `${t.missingValue} bien${t.missingValue > 1 ? 's' : ''} sans valeur connue, non compté${t.missingValue > 1 ? 's' : ''} dans le total.` : '',
     ].filter(Boolean);
-    sections.push({ title: 'Bilan patrimonial immobilier', blocks: [
+    sections.push({ title: co ? 'Bilan patrimonial immobilier de la caution' : 'Bilan patrimonial immobilier', blocks: [
       { t: 'table', head: ['Bien', 'Usage', 'Valeur estimée', 'Capital restant dû', 'Patrimoine net'], widths: [3, 1.6, 1.4, 1.4, 1.4], align: ['l', 'l', 'r', 'r', 'r'], total: true, rows: [
         ...lines.map((l) => [
           `${l.title}${l.city && !l.title.includes(l.city) ? ` (${l.city})` : ''}`, USAGE_SHORT[l.usage],
@@ -194,7 +265,7 @@ export function bankDossierDoc(o: { property: DossierProperty; inputs: Simulatio
           ['Patrimoine total (immobilier net + épargne)', money(round2(t.net + b.savings)), money(round2(afterValue - afterDebt + (b.savingsAfter ?? Math.max(0, round2(b.savings - r.equity)))))],
         ] : []),
       ] },
-      { t: 'p', text: [`Valeurs : prix médian de l’estimation de chaque bien (ventes DVF comparables ou saisie du propriétaire). Capital restant dû calculé au ${date(o.editedOn)} d’après les caractéristiques des crédits. « Après le projet » ajoute ${est != null ? `la valeur médiane estimée du bien visé (${money(projectValue)})` : `le prix d’acquisition du bien visé (${money(projectValue)}), faute d’estimation`} et le prêt demandé (${money(projectDebt)}).`, ...notes].join(' ') },
+      { t: 'p', text: [`Valeurs : prix médian de l’estimation de chaque bien (ventes DVF comparables ou saisie du propriétaire). Capital restant dû calculé au ${date(o.editedOn)} d’après les caractéristiques des crédits. « Après le projet » ajoute${co ? ', pour une vue d’ensemble avec la société,' : ''} ${est != null ? `la valeur médiane estimée du bien visé (${money(projectValue)})` : `le prix d’acquisition du bien visé (${money(projectValue)}), faute d’estimation`} et le prêt demandé (${money(projectDebt)}).`, ...notes].join(' ') },
     ] });
   }
 
@@ -274,13 +345,13 @@ export function bankDossierDoc(o: { property: DossierProperty; inputs: Simulatio
     ] });
   }
 
-  sections.push({ title: 'Avertissement', blocks: [{ t: 'p', text: 'Simulation indicative établie avec Immo-Zen à partir des hypothèses saisies par l’emprunteur, hors fiscalité. Ce document n’est ni une offre de prêt ni un conseil en financement : seules l’offre de prêt et la fiche d’information standardisée de la banque font foi.' }] });
+  sections.push({ title: 'Avertissement', blocks: [{ t: 'p', text: (co ? 'Simulation indicative établie avec Immo-Zen à partir des hypothèses saisies ; l’impôt sur les sociétés est une estimation simplifiée.' : 'Simulation indicative établie avec Immo-Zen à partir des hypothèses saisies par l’emprunteur, hors fiscalité.') + ' Ce document n’est ni une offre de prêt ni un conseil en financement : seules l’offre de prêt et la fiche d’information standardisée de la banque font foi.' }] });
 
   return {
     cover,
-    title: `Dossier de financement — ${p.title}`,
+    title: `Dossier de financement${co ? ` — ${co.form?.trim() || 'SCI'} ${co.name.trim()}` : ''} — ${p.title}`,
     subtitle: `Projet d’investissement locatif${where ? ` · ${where}` : ''} · établi le ${date(o.editedOn)}`,
     sections,
-    footer: 'Simulation indicative Immo-Zen, hors fiscalité',
+    footer: co ? 'Simulation indicative Immo-Zen, IS estimé' : 'Simulation indicative Immo-Zen, hors fiscalité',
   };
 }

@@ -1061,3 +1061,14 @@ h1 .info-tip, h2 .info-tip, h3 .info-tip { margin-left: .5rem; }
 @media (max-width: 1000px) { .sim-layout { grid-template-columns: minmax(0, 1fr); } .sim-layout > * { min-width: 0; } }
 @media (max-width: 760px) { .sensitivity { overflow-x: auto; } .sensitivity table { font-size: .85rem; } .sensitivity th, .sensitivity td { padding: .4rem .35rem; } }
 @media (max-width: 760px) { .dt-filters.open select, .dt-filters.open input { flex: none; height: auto; } .dt-card-summary .dt-sum:not(:last-child)::after { content: none; } .dt-card-summary { gap: .2rem .7rem; } }
+.seg button.on { background: var(--sapin); color: #fff; }
+.dossier-mode { display: flex; flex-wrap: wrap; margin-bottom: .8rem; }
+.dossier-mode button { padding: .45rem .8rem; font-size: .9rem; }
+.dossier-is { margin: .5rem 0 .8rem; }
+.dossier-is > summary { cursor: pointer; color: var(--ink-soft); font-size: .9rem; }
+/* simulation : tableau des scénarios dans le panneau des résultats */
+.sim-results { min-width: 0; }
+.sensitivity { overflow-x: auto; }
+.sensitivity table { width: 100%; table-layout: fixed; font-size: .88rem; }
+.sensitivity th, .sensitivity td { padding: .4rem .35rem; white-space: normal; }
+.sensitivity th:first-child, .sensitivity td:first-child { width: 44%; }
