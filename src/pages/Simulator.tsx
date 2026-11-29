@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AutosaveStatus, useAutosave, useSerial } from '../ui/autosave.tsx';
 import { useStore } from '../data/store.tsx';
 import type { Property, PropertyStatus, PropertyType, Scenario } from '../data/types.ts';
 import { DPE_VALUES, STATUS_LABELS, STATUS_ORDER, TYPE_LABELS } from '../domain/labels.ts';
@@ -149,49 +150,73 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
   const dirty = JSON.stringify(inputs) !== JSON.stringify(initial) || linked !== initialProperty || sansMarche(bien) !== sansMarche(bienBase);
 
   const linkedProp = linked ? data.properties.find((p) => p.id === linked) : undefined;
-  async function save() {
-    if (!outcome.ok) { notify('Corrigez les valeurs signalées avant d’enregistrer.', 'error'); return; }
+  // enregistrement automatique : bien et simulation enregistrés après une pause de saisie (un nouveau bien est créé dès qu'il a un titre)
+  const auto = useAutosave({ dirty, ready: blockerLite(), snapshot: [inputs, bien, newAgency, newAgent, linked], save: () => save(true) });
+  function blockerLite() { return blocker() === null; }
+  /** Ce qui empêche d'enregistrer (null : prêt). */
+  function blocker(): string | null {
+    if (!outcome.ok) return 'Corrigez les valeurs signalées avant d’enregistrer.';
     const editable = !linkedProp || isProspect(linkedProp);
-    if (editable && !bien.title.trim()) { notify('Donnez un titre au bien.', 'error'); return; }
-    if (editable && bien.listing_url && !/^https?:\/\//i.test(bien.listing_url)) { notify('Le lien de l’annonce doit commencer par http:// ou https://', 'error'); return; }
-    if (bien.agency_id === NEW && !newAgency.trim()) { notify('Indiquez le nom de la nouvelle agence.', 'error'); return; }
-    if (bien.agent_id === NEW && !newAgent.trim()) { notify('Indiquez le nom du nouvel agent.', 'error'); return; }
+    if (editable && !bien.title.trim()) return 'Donnez un titre au bien.';
+    if (editable && bien.listing_url && !/^https?:\/\//i.test(bien.listing_url)) return 'Le lien de l’annonce doit commencer par http:// ou https://';
+    if (bien.agency_id === NEW && !newAgency.trim()) return 'Indiquez le nom de la nouvelle agence.';
+    if (bien.agent_id === NEW && !newAgent.trim()) return 'Indiquez le nom du nouvel agent.';
+    return null;
+  }
+  const serial = useSerial();
+  const lastScenario = useRef<Scenario | null>(null);
+  const lastProp = useRef<Property | null>(null);
+  const saveNowRef = useRef(saveNow); saveNowRef.current = saveNow;
+  function save(silent = false): Promise<boolean> { return serial(() => saveNowRef.current(silent)); }
+  async function saveNow(silent: boolean): Promise<boolean> {
+    const why = blocker();
+    if (why || !outcome.ok) { if (!silent && why) notify(why, 'error'); return false; }
     setBusy(true);
     try {
       const fields = prospectFieldsFromSimulation(inputs, outcome.result);
       // contacts créés depuis la fiche
       let agencyId = bien.agency_id, agentId = bien.agent_id;
-      if (agencyId === NEW) { const c = await create('pro_contacts', { kind: 'agence', name: newAgency.trim() } as never); if (!c) return; agencyId = (c as { id: string }).id; setNewAgency(''); }
-      if (agentId === NEW) { const c = await create('pro_contacts', { kind: 'agent', name: newAgent.trim(), organization_id: agencyId } as never); if (!c) return; agentId = (c as { id: string }).id; setNewAgent(''); }
+      if (agencyId === NEW) { const c = await create('pro_contacts', { kind: 'agence', name: newAgency.trim() } as never); if (!c) return false; agencyId = (c as { id: string }).id; setNewAgency(''); }
+      if (agentId === NEW) { const c = await create('pro_contacts', { kind: 'agent', name: newAgent.trim(), organization_id: agencyId } as never); if (!c) return false; agentId = (c as { id: string }).id; setNewAgent(''); }
       const bienOut: Partial<Property> = { ...bien, agency_id: agencyId, agent_id: agentId, title: bien.title.trim().slice(0, 200) };
       // estimation : envoyée seulement si renseignée (base pas encore migrée)
       for (const k of ['estimate_low', 'estimate_high', 'estimate_median', 'estimate_on', 'estimate_source', 'estimate_details', 'furnished', 'construction_year', 'rent_zone', 'market_rent'] as const) if (bienOut[k] == null) delete bienOut[k];
       let prop: Property | null | undefined = linkedProp;
+      // bien créé ou modifié par l'enregistrement précédent : sa dernière version
+      const lp = lastProp.current;
+      if (lp && (!prop || (lp.id === prop.id && lp.version >= prop.version))) prop = lp;
       let created = false;
       if (!prop) {
         // Le simulateur alimente la prospection : nouveau bien « Repéré » avec les valeurs simulées
         prop = await create('properties', { ...bienOut, ...fields } as never);
-        if (!prop) return;
+        if (!prop) return false;
         created = true;
+        lastProp.current = prop;
         setLinked(prop.id);
       }
       // une seule simulation par bien : elle est mise à jour, ou créée au premier enregistrement
       const payload = { inputs, results: summarize(outcome.result), engine_version: ENGINE_VERSION, property_id: prop.id };
-      const saved: Scenario | null = scenario && !created
-        ? await update('scenarios', scenario, payload, 'La simulation')
+      // dernière version connue de la simulation du bien (celle que l'enregistrement précédent vient d'écrire, au besoin)
+      const last = lastScenario.current?.property_id === prop.id ? lastScenario.current : null;
+      const sc = last && (!scenario || last.version >= scenario.version) ? last : scenario;
+      const saved: Scenario | null = sc && !created
+        ? await update('scenarios', sc, payload, 'La simulation')
         : await create('scenarios', { ...payload, name: 'Simulation' });
-      if (!saved) return;
+      if (!saved) return false;
+      lastScenario.current = saved;
       const patch: Partial<Property> = {};
       if (prop.primary_scenario_id !== saved.id) patch.primary_scenario_id = saved.id;
       // la simulation met à jour la fiche du bien en prospection (titre, adresse, statut… et prix, surface, travaux, loyer)
       if (isProspect(prop) && !created) {
         for (const [k, v] of Object.entries({ ...bienOut, ...fields }) as [keyof Property, never][]) if (prop[k] !== v) (patch as Record<string, unknown>)[k] = v;
       }
-      if (Object.keys(patch).length) await update('properties', prop, patch, `Le bien « ${prop.title} »`);
+      if (Object.keys(patch).length) { const up = await update('properties', prop, patch, `Le bien « ${prop.title} »`); if (up) lastProp.current = up; }
       const saved2 = { ...bien, agency_id: agencyId, agent_id: agentId };
       setBien(saved2); setBienBase(saved2);
-      notify(created ? `Bien « ${prop.title} » ajouté à la prospection avec sa simulation.` : 'Bien et simulation enregistrés.');
-      if (created) navigate(`/bien/${prop.id}/modifier`);
+      if (!silent || created) notify(created ? `Bien « ${prop.title} » ajouté à la prospection avec sa simulation.` : 'Bien et simulation enregistrés.');
+      // création par l'enregistrement automatique : on reste sur la même saisie (adresse mise à jour sans recharger l'écran)
+      if (created) { if (silent) history.replaceState(null, '', `#/bien/${prop.id}/modifier`); else navigate(`/bien/${prop.id}/modifier`); }
+      return true;
     } finally {
       setBusy(false);
     }
@@ -236,7 +261,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
           )}
           <Button variant="primary" onClick={() => void save()} disabled={busy || !outcome.ok}>{busy ? 'Enregistrement…' : 'Enregistrer'}</Button>
         </>} />
-      {dirty && <p className="unsaved" role="status">Modifications non enregistrées.</p>}
+      <p className="autosave-line"><AutosaveStatus state={auto.state} savedAt={auto.savedAt} /></p>
       {scenario?.engine_version === 'legacy-idf-invest' && (
         <p className="note">Simulation reprise de l’ancienne version. Les frais de notaire saisis à l’époque sont conservés en montant. Les résultats sont recalculés avec les formules actuelles : le cash-flow peut différer de l’ancienne version, qui mélangeait deux méthodes (« mode simplifié »).</p>
       )}

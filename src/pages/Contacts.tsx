@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { AutosaveStatus, useAutosave, useSerial } from '../ui/autosave.tsx';
 import { usePlan, useStore } from '../data/store.tsx';
 import { PlanLock } from '../ui/PlanLock.tsx';
 import type { Channel, Contact, ContactKind, Insert } from '../data/types.ts';
@@ -98,13 +99,26 @@ export function ContactsPage() {
 
 export function ContactDetailPage({ id }: { id: string }) {
   const { data, create, update, notify } = useStore();
-  const isNew = id === 'nouveau';
-  const existing = data.contacts.find((c) => c.id === id);
+  // contact créé ici par l'enregistrement automatique : les enregistrements suivants le mettent à jour
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const serial = useSerial();
+  const saveNowRef = useRef(saveNow); saveNowRef.current = saveNow;
+  const isNew = id === 'nouveau' && !createdId;
+  const existing = data.contacts.find((c) => c.id === (createdId ?? id));
   const [draft, setDraft] = useState<Insert<Contact> & { name: string; kind: ContactKind }>(() => existing ? { ...existing } : { name: '', kind: 'agence' });
-  const [edit, setEdit] = useState(isNew);
+  // « ?modifier=1 » : contact tout juste créé par l'enregistrement automatique, on reste en saisie
+  const [edit, setEdit] = useState(id === 'nouveau');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [summary, setSummary] = useState('');
   const [channel, setChannel] = useState<Channel>('telephone');
+  const contactErrors = (d: typeof draft) => {
+    const e: Record<string, string> = {};
+    if (!d.name.trim()) e.name = 'Le nom est obligatoire.';
+    if (d.email && !EMAIL.test(d.email.trim())) e.email = 'Adresse e-mail invalide.';
+    return e;
+  };
+  const base = existing ? JSON.stringify({ ...existing }) : JSON.stringify({ name: '', kind: 'agence' });
+  const auto = useAutosave({ dirty: edit && JSON.stringify(draft) !== base, ready: Object.keys(contactErrors(draft)).length === 0, snapshot: draft, save: () => save(true), disabled: id !== 'nouveau' && !existing });
 
   if (!isNew && !existing) return <EmptyState title="Contact introuvable" action={<Button onClick={() => navigate('/contacts')}>Retour aux contacts</Button>} />;
   const set = <K extends keyof typeof draft>(k: K, v: (typeof draft)[K]) => setDraft((d) => ({ ...d, [k]: v }));
@@ -113,21 +127,22 @@ export function ContactDetailPage({ id }: { id: string }) {
   const members = existing ? data.contacts.filter((c) => c.organization_id === existing.id) : [];
   const exchanges = existing ? data.events.filter((e) => e.contact_id === existing.id).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)) : [];
 
-  async function save() {
-    const e: Record<string, string> = {};
-    if (!draft.name.trim()) e.name = 'Le nom est obligatoire.';
-    if (draft.email && !EMAIL.test(draft.email.trim())) e.email = 'Adresse e-mail invalide.';
-    setErrors(e);
-    if (Object.keys(e).length) return;
+  function save(silent = false): Promise<boolean> { return serial(() => saveNowRef.current(silent)); }
+  async function saveNow(silent: boolean): Promise<boolean> {
+    const e = contactErrors(draft);
+    if (!silent) setErrors(e);
+    if (Object.keys(e).length) return false;
     const { id: _i, user_id: _u, version: _v, created_at: _c, updated_at: _up, ...rest } = draft as Partial<Contact>;
     const payload: Insert<Contact> = { ...rest, name: draft.name.trim(), email: draft.email?.trim().toLowerCase() || null, organization_id: draft.kind === 'agence' ? null : draft.organization_id ?? null };
     if (existing) {
       const row = await update('pro_contacts', existing, payload, `Le contact « ${existing.name} »`);
-      if (row) { setEdit(false); setDraft({ ...row }); notify('Contact enregistré.'); }
-    } else {
-      const row = await create('pro_contacts', payload);
-      if (row) { notify('Contact ajouté.'); navigate(`/contacts/${row.id}`); }
+      if (row && !silent) { setEdit(false); setDraft({ ...row }); notify('Contact enregistré.'); }
+      return !!row;
     }
+    const row = await create('pro_contacts', payload);
+    if (row && silent) { setCreatedId(row.id); history.replaceState(null, '', `#/contacts/${row.id}`); }
+    else if (row) { notify('Contact ajouté.'); navigate(`/contacts/${row.id}`); }
+    return !!row;
   }
 
   async function addExchange() {
@@ -141,7 +156,8 @@ export function ContactDetailPage({ id }: { id: string }) {
       <PageHeader title={isNew ? 'Nouveau contact' : existing!.name} subtitle={existing ? CONTACT_KIND_LABELS[existing.kind] : undefined}
         actions={edit ? <>
           <Button onClick={() => (isNew ? navigate('/contacts') : (setEdit(false), setDraft({ ...existing! })))}>Annuler</Button>
-          <Button variant="primary" onClick={() => void save()}>Enregistrer</Button>
+          <AutosaveStatus state={auto.state} savedAt={auto.savedAt} />
+          <Button variant="primary" onClick={() => void save()}>{existing ? 'Terminer' : 'Enregistrer'}</Button>
         </> : <>
           <Button onClick={() => setEdit(true)}>Modifier</Button>
           <Button onClick={async () => { await update('pro_contacts', existing!, { archived_at: existing!.archived_at ? null : new Date().toISOString() }, 'Le contact'); }}>{existing!.archived_at ? 'Désarchiver' : 'Archiver'}</Button>

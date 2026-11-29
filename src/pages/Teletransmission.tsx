@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../data/store.tsx';
+import { AutosaveStatus, useAutosave } from '../ui/autosave.tsx';
 import {
   MANDATE_VERSION, SUBMISSION_STATUS, TdfcBlocked, TdfcUnavailable, declarantErrors,
   type Preview, type TdfcDeclarant, type TdfcMandate, type TdfcSubmission,
@@ -84,6 +85,8 @@ export function TeletransmissionPage() {
   const decl = { ...form, home: homeDiffers ? (form.home ?? { street: '', zip: '', city: '' }) : null };
   const errors = declarantErrors(decl);
   const dirty = JSON.stringify(decl) !== JSON.stringify(saved ?? null);
+  // identité fiscale enregistrée automatiquement dès qu'elle est complète et valide
+  const auto = useAutosave({ dirty: ready === true && dirty, ready: Object.keys(errors).length === 0, snapshot: decl, save: () => save(true) });
   const mandate = mandates.find((m) => !m.revoked_at) ?? null;
   const userChecks = preview?.preview.checks.filter((c) => c.scope !== 'partenaire') ?? [];
   const partnerChecks = preview?.preview.checks.filter((c) => c.scope === 'partenaire') ?? [];
@@ -99,12 +102,12 @@ export function TeletransmissionPage() {
   const setAddr = (k: 'address' | 'home', patch: Partial<TdfcDeclarant['address']>) =>
     setForm((f) => ({ ...f, [k]: { ...(f[k] ?? { street: '', zip: '', city: '' }), ...patch } }));
 
-  async function save() {
-    setTried(true);
-    if (Object.keys(errors).length) return;
+  async function save(silent = false): Promise<boolean> {
+    if (!silent) setTried(true);
+    if (Object.keys(errors).length) return false;
     setBusy('save');
-    try { await api.saveDeclarant(decl); notify('Identité fiscale enregistrée.', 'ok'); setTried(false); setPreview(null); await load(); }
-    catch (e) { notify((e as Error).message, 'error'); }
+    try { await api.saveDeclarant(decl); if (!silent) notify('Identité fiscale enregistrée.', 'ok'); setTried(false); setPreview(null); if (silent) setSaved(decl); else await load(); return true; }
+    catch (e) { notify((e as Error).message, 'error'); return false; }
     finally { setBusy(''); }
   }
   async function sign() {
@@ -185,8 +188,7 @@ export function TeletransmissionPage() {
         )}
         <div className="tdfc-actions">
           <Button variant="primary" onClick={() => void save()} disabled={busy !== '' || !dirty}>{busy === 'save' ? 'Enregistrement…' : 'Enregistrer l’identité fiscale'}</Button>
-          {saved && !dirty && <span className="muted small">Enregistrée.</span>}
-          {dirty && saved && <span className="muted small">Modifications non enregistrées.</span>}
+          <AutosaveStatus state={auto.state} savedAt={auto.savedAt} invalidText="Complétez les champs obligatoires pour enregistrer" />
         </div>
       </Section>
 

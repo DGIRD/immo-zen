@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { resetDemo } from '../data/demoRepo.ts';
 import { useStore } from '../data/store.tsx';
+import { AutosaveStatus, useAutosave } from '../ui/autosave.tsx';
 import type { Contact, Insert } from '../data/types.ts';
 import { buildBackup, materialize, parseBackup, planImport, type ImportPlan } from '../domain/backup.ts';
 import { downloadBlob, stamp } from '../domain/exporting.ts';
@@ -235,16 +236,25 @@ function RentalSettingsSection() {
   const [receiptsFrom, setReceiptsFrom] = useState(rs.receipts_from ?? '');
   const setTpl = (i: number, k: keyof ReminderTemplate, v: string) => setTpls((x) => x.map((t, j) => (j === i ? { ...t, [k]: v } : t)));
   const LEVELS = ['Niveau 1 – rappel', 'Niveau 2 – second rappel', 'Niveau 3 – dernier rappel amiable'];
+  const rentalBlocker = () => tpls.some((t) => !t.subject.trim() || !t.body.trim()) ? 'Chaque modèle doit avoir un objet et un message.'
+    : startMode === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(startDate) ? 'Indiquez la date à partir de laquelle les lignes mensuelles sont créées.' : null;
+  const next = () => ({ ...rs, landlord_name: name.trim(), landlord_address: address.trim(), reminder_templates: tpls,
+    received_mode: receivedMode, ledger_start_mode: startMode, ledger_start_date: startMode === 'date' ? startDate : null,
+    receipts_from: /^\d{4}-\d{2}$/.test(receiptsFrom) ? receiptsFrom : null });
+  const [base] = useState(() => JSON.stringify(next()));
+  async function saveRental(silent: boolean): Promise<boolean> {
+    const why = rentalBlocker();
+    if (why) { if (!silent) notify(why, 'error'); return false; }
+    const ok = await saveSettings({ rental_settings: next() });
+    if (ok && !silent) notify('Paramètres de gestion locative enregistrés.');
+    return ok;
+  }
+  const auto = useAutosave({ dirty: JSON.stringify(next()) !== base, ready: rentalBlocker() === null, snapshot: next(), save: () => saveRental(true) });
   return (
     <Section collapsible defaultOpen={false} title="Gestion locative" actions={<>
       <Button size="sm" onClick={() => setTpls(DEFAULT_REMINDER_TEMPLATES.map((t) => ({ ...t })))}>Modèles d’origine</Button>
-      <Button size="sm" variant="primary" onClick={async () => {
-        if (tpls.some((t) => !t.subject.trim() || !t.body.trim())) { notify('Chaque modèle doit avoir un objet et un message.', 'error'); return; }
-        if (startMode === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) { notify('Indiquez la date à partir de laquelle les lignes mensuelles sont créées.', 'error'); return; }
-        if (await saveSettings({ rental_settings: { ...rs, landlord_name: name.trim(), landlord_address: address.trim(), reminder_templates: tpls,
-          received_mode: receivedMode, ledger_start_mode: startMode, ledger_start_date: startMode === 'date' ? startDate : null,
-          receipts_from: /^\d{4}-\d{2}$/.test(receiptsFrom) ? receiptsFrom : null } })) notify('Paramètres de gestion locative enregistrés.');
-      }}>Enregistrer</Button>
+      <AutosaveStatus state={auto.state} savedAt={auto.savedAt} invalidText={rentalBlocker() ?? undefined} />
+      <Button size="sm" variant="primary" onClick={() => void saveRental(false)}>Enregistrer</Button>
     </>}>
       <p className="muted small">Identité du bailleur proposée pour chaque nouveau bail (elle figure sur les quittances).</p>
       <div className="grid">
