@@ -1,4 +1,5 @@
 import { Children, Fragment, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { PropertyStatus } from '../data/types.ts';
 import { STATUS_LABELS, statusTone } from '../domain/labels.ts';
 
@@ -252,7 +253,8 @@ export function Modal({ open, title, onClose, children, footer, wide }: { open: 
     if (open && !d.open) d.showModal();
     if (!open && d.open) d.close();
   }, [open]);
-  return (
+  // rendue dans <body> : une fenêtre ouverte depuis le menu « … » (masqué sur téléphone une fois refermé) reste visible
+  return createPortal(
     <dialog ref={ref} aria-labelledby={titleId} className={`modal${wide ? ' modal-wide' : ''}`} onClose={onClose} onCancel={(e) => { e.preventDefault(); onClose(); }}>
       {open && (
         <>
@@ -264,7 +266,8 @@ export function Modal({ open, title, onClose, children, footer, wide }: { open: 
           {footer && <div className="modal-foot">{footer}</div>}
         </>
       )}
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
 

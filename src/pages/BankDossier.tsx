@@ -56,6 +56,9 @@ export function BankDossierButton({ property, inputs, result, notify, propertyId
       downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), `dossier-financement-${slug || 'projet'}.pdf`);
       notify('Dossier de financement téléchargé.');
       setOpen(false);
+    } catch (e) {
+      console.error(e);
+      notify('Le PDF n’a pas pu être généré. Réessayez ; si le problème persiste, contactez le support.');
     } finally {
       setBusy(false);
     }
