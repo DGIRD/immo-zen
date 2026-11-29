@@ -80,6 +80,11 @@ export interface PersonalInfo {
   presentation?: string;
   /** Part des loyers retenue par la banque, en % (70 par défaut). */
   rent_weight?: number | null;
+  /** Société qui emprunte (SCI à l'IS) : dossier banque en mode professionnel, vous en caution. */
+  company?: {
+    name?: string; form?: string; capital?: number | null; siren?: string; address?: string; created_on?: string | null;
+    manager?: string; partners?: string; activity?: string;
+  } | null;
 }
 
 const clean = (s?: string | null) => (s ?? '').trim();
@@ -201,9 +206,18 @@ export function sanitizeInfo(i: PersonalInfo): PersonalInfo {
     co_borrower: person(i.co_borrower),
     children: num(i.children), housing_rent: i.housing === 'locataire' ? num(i.housing_rent) : null,
     other_income: num(i.other_income), savings: num(i.savings),
+    company: i.company ? { ...i.company, capital: num(i.company.capital) } : i.company,
     rent_weight: num(i.rent_weight) != null && num(i.rent_weight)! >= 0 && num(i.rent_weight)! <= 100 ? num(i.rent_weight) : null,
     other_loans: (i.other_loans ?? []).map((l) => ({ ...l, monthly: num(l.monthly), remaining: num(l.remaining), end_date: l.end_date || null }))
       .filter((l) => l.monthly || l.remaining || l.label?.trim()),
   };
 }
 
+
+/** Société enregistrée dans Mon compte, au format du dossier banque (null si aucune dénomination). */
+export function companyFromProfile(info: PersonalInfo): import('./bankDossier.ts').CompanyInfo | null {
+  const c = info.company;
+  if (!c?.name?.trim()) return null;
+  return { name: c.name.trim(), form: c.form?.trim() || 'SCI', capital: c.capital ?? null, siren: c.siren?.trim(), address: c.address?.trim(),
+    createdOn: c.created_on || null, manager: c.manager?.trim(), partners: c.partners?.trim(), activity: c.activity?.trim() };
+}

@@ -193,6 +193,19 @@ export function PersonalInfoPage() {
         </div>
       </Section>
 
+      <Section title="Ma société (emprunt en SCI à l’IS)" info="Si vous achetez via une société soumise à l’impôt sur les sociétés, le dossier banque peut être établi au nom de la société, vous en caution personnelle, avec un cash-flow après impôt sur les sociétés.">
+        <div className="grid">
+          <TextInput label="Forme" value={info.company?.form ?? ''} placeholder="SCI" onChange={(v) => set('company', { ...info.company, form: v })} />
+          <TextInput label="Dénomination" value={info.company?.name ?? ''} onChange={(v) => set('company', { ...info.company, name: v })} hint="Vide : pas de société" />
+          <NumberInput label="Capital social" suffix="€" value={info.company?.capital ?? null} onChange={(v) => set('company', { ...info.company, capital: v })} />
+          <TextInput label="SIREN" value={info.company?.siren ?? ''} onChange={(v) => set('company', { ...info.company, siren: v })} hint="Vide si en cours de constitution" />
+          <TextInput label="Date de création" type="date" value={info.company?.created_on ?? ''} onChange={(v) => set('company', { ...info.company, created_on: v || null })} />
+          <TextInput label="Siège social" wide value={info.company?.address ?? ''} onChange={(v) => set('company', { ...info.company, address: v })} />
+          <TextInput label="Gérance" value={info.company?.manager ?? ''} onChange={(v) => set('company', { ...info.company, manager: v })} />
+          <TextInput label="Associés" wide value={info.company?.partners ?? ''} onChange={(v) => set('company', { ...info.company, partners: v })} hint="Ex. : Holding 99 %, Alex Exemple 1 %" />
+        </div>
+      </Section>
+
       <Section title="Présentation pour la banque">
         <TextArea label="Texte de présentation (facultatif)" value={info.presentation} onChange={(v) => set('presentation', v)} rows={3}
           hint="Repris en page de garde du dossier banque, modifiable à chaque dossier. Ex. : investisseurs depuis 2019, deux biens loués sans impayé" />
