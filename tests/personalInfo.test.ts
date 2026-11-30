@@ -106,3 +106,13 @@ test('part des loyers retenue paramétrable', async () => {
   assert.match(JSON.stringify(doc.sections), /loyers à 80 %/);
   assert.match(JSON.stringify(doc.sections), /pratique courante : 70 %/);
 });
+
+test('méthode d’endettement enregistrée : aucune par défaut, pondérée si un pourcentage est déjà saisi', async () => {
+  const { rentModeFromProfile } = await import('../src/domain/personalInfo.ts');
+  assert.equal(rentModeFromProfile({}), 'aucun');
+  assert.equal(rentModeFromProfile({ rent_weight: 80 }), 'ponderation');
+  assert.equal(rentModeFromProfile({ rent_mode: 'differentiel', rent_weight: 80 }), 'differentiel');
+  const b = borrowerFromProfile({ rent_mode: 'differentiel' }, { patrimony: [line({})], equity: 0, today });
+  assert.equal(b.rentMode, 'differentiel');
+  assert.equal(b.rentalLoans, line({}).usage === 'locatif' && line({}).monthlyLoan > 0 ? line({}).monthlyLoan : null);
+});

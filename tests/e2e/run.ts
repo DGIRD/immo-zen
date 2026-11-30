@@ -325,18 +325,28 @@ async function main() {
     assert.equal(await val('Provision sur charges', '50'), '50', 'valeur modifiée à la main conservée');
     await page.screenshot({ path: join(out, '19-simulateur-loyer-m2.png'), fullPage: true });
     // dossier de financement pour la banque : endettement calculé, PDF téléchargé
-    await page.getByRole('button', { name: 'Dossier banque (PDF)' }).click();
-    const bank = page.getByRole('dialog', { name: 'Dossier de financement pour la banque' });
+    await page.getByRole('button', { name: 'Dossier banque particulier' }).click();
+    const bank = page.getByRole('dialog', { name: 'Dossier de financement · particulier' });
     await bank.getByLabel('Emprunteur(s)').fill('Alex Test');
+    await bank.getByText('Pas de taux d’endettement dans le dossier').waitFor(); // par défaut : pas de taux
+    await bank.getByLabel('Taux d’endettement', { exact: true }).selectOption({ label: 'Loyers pondérés (pourcentage retenu par la banque)' });
     await bank.getByLabel('Revenus nets mensuels du foyer').fill('5000');
     await bank.getByLabel('Crédits en cours').fill('500');
     await bank.getByText(/Taux d’endettement après le projet/).waitFor();
     await page.screenshot({ path: join(out, '19b-dossier-banque.png'), fullPage: false });
     const [bankPdf] = await Promise.all([page.waitForEvent('download'), bank.getByRole('button', { name: 'Télécharger le PDF' }).click()]);
-    assert.match(bankPdf.suggestedFilename(), /^dossier-financement-.*\.pdf$/);
+    assert.match(bankPdf.suggestedFilename(), /^dossier-particulier-.*\.pdf$/);
     const bankFile = join(out, 'dossier-financement.pdf');
     await bankPdf.saveAs(bankFile);
     assert.equal((await readFile(bankFile)).subarray(0, 5).toString(), '%PDF-');
+    // dossier SCI à l'IS : bouton et document distincts
+    await page.getByRole('button', { name: 'Dossier banque SCI à l’IS' }).click();
+    const sci = page.getByRole('dialog', { name: 'Dossier de financement · SCI à l’IS' });
+    await sci.getByLabel('Dénomination').fill('Exemple Invest');
+    await sci.getByLabel('Privilège de prêteur de deniers (hypothèque légale spéciale) sur le bien').check();
+    await sci.getByText(/Couverture de la dette/).waitFor();
+    const [sciPdf] = await Promise.all([page.waitForEvent('download'), sci.getByRole('button', { name: 'Télécharger le PDF' }).click()]);
+    assert.match(sciPdf.suggestedFilename(), /^dossier-sci-.*\.pdf$/);
     // la simulation alimente la prospection
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await page.getByText('Donnez un titre au bien').last().waitFor();
@@ -1998,12 +2008,12 @@ async function main() {
     await mp.goto(url + `#/bien/${propertyId}/simulation`);
     await mp.reload();
     await mp.getByRole('button', { name: 'Autres actions' }).click();
-    await mp.getByRole('button', { name: 'Dossier banque (PDF)' }).click();
-    const mBank = mp.getByRole('dialog', { name: 'Dossier de financement pour la banque' });
+    await mp.getByRole('button', { name: 'Dossier banque particulier' }).click();
+    const mBank = mp.getByRole('dialog', { name: 'Dossier de financement · particulier' });
     await mBank.getByRole('button', { name: 'Télécharger le PDF' }).waitFor({ state: 'visible' });
     await mBank.getByLabel('Revenus nets mensuels du foyer').fill('4000');
     const [mPdf] = await Promise.all([mp.waitForEvent('download'), mBank.getByRole('button', { name: 'Télécharger le PDF' }).click()]);
-    assert.match(mPdf.suggestedFilename(), /^dossier-financement-.*\.pdf$/);
+    assert.match(mPdf.suggestedFilename(), /^dossier-particulier-.*\.pdf$/);
     await mp.getByRole('button', { name: 'Menu' }).click();
     await mp.locator('#main-nav.open').waitFor();
     await mp.screenshot({ path: join(out, '11-mobile-menu.png') });

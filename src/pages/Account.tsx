@@ -11,8 +11,8 @@ import { Button, Checkbox, KeyValue, NumberInput, PageHeader, Section, Select, T
 import { navigate } from '../ui/router.ts';
 import { AddressFields } from '../ui/AddressFields.tsx';
 import { round2 } from '../domain/simulator.ts';
-import { RENT_WEIGHT } from '../domain/bankDossier.ts';
-import type { IncomePeriod } from '../domain/personalInfo.ts';
+import { GUARANTEE_LABELS, RENT_MODE_LABELS, RENT_WEIGHT, type Guarantee, type RentMode } from '../domain/bankDossier.ts';
+import { rentModeFromProfile, type IncomePeriod } from '../domain/personalInfo.ts';
 
 type AccountTab = 'infos' | 'abonnement';
 
@@ -95,6 +95,8 @@ export function PersonalInfoPage() {
   const income = householdIncome(sanitizeInfo(info));
   const rents = round2(owned.reduce((s, l) => s + l.monthlyRent, 0));
   const weight = info.rent_weight != null && !Number.isNaN(info.rent_weight) && info.rent_weight >= 0 && info.rent_weight <= 100 ? info.rent_weight : RENT_WEIGHT * 100;
+  const rentMode = rentModeFromProfile(info);
+  const rentalLoans = round2(owned.filter((l) => l.usage === 'locatif').reduce((s, l) => s + l.monthlyLoan, 0));
   const otherMonthly = activeOtherLoans(sanitizeInfo(info), today).reduce((s, l) => s + (l.monthly ?? 0), 0);
 
   async function save(silent = false): Promise<boolean> {
@@ -152,14 +154,20 @@ export function PersonalInfoPage() {
           <IncomeInput label="Autres revenus réguliers" monthly={info.other_income} period={info.other_income_period}
             onChange={(m, p) => setInfo((x) => ({ ...x, other_income: m, other_income_period: p }))}
             hint="Pensions, allocations, revenus de capitaux… hors loyers de vos biens (repris ci-dessous)" />
-          <NumberInput label="Part des loyers retenue par la banque" suffix="%" value={info.rent_weight ?? null} onChange={(v) => set('rent_weight', v)}
+          <Select<RentMode> label="Taux d’endettement dans le dossier banque" wide value={rentMode} onChange={(v) => set('rent_mode', v ?? 'aucun')}
+            options={Object.entries(RENT_MODE_LABELS) as [RentMode, string][]}
+            hint={rentMode === 'aucun' ? 'Le dossier particulier présente vos revenus, crédits et loyers bruts, sans calcul de taux d’endettement'
+              : rentMode === 'differentiel' ? 'Pour vos biens loués : loyer moins mensualité ; le solde positif s’ajoute aux revenus, le solde négatif aux charges'
+                : 'Les loyers s’ajoutent aux revenus, pour le pourcentage retenu par votre banque'} />
+          {rentMode === 'ponderation' && <NumberInput label="Part des loyers retenue par la banque" suffix="%" value={info.rent_weight ?? null} onChange={(v) => set('rent_weight', v)}
             error={info.rent_weight != null && (Number.isNaN(info.rent_weight) || info.rent_weight < 0 || info.rent_weight > 100) ? 'Entre 0 et 100 %' : undefined}
-            hint={`Vide : ${RENT_WEIGHT * 100} %, la pratique la plus courante. Certaines banques retiennent 60 %, 80 % ou les loyers nets de charges`} />
+            hint={`Vide : ${RENT_WEIGHT * 100} %, la pratique la plus courante. Certaines banques retiennent 60 % ou 80 %`} />}
           {!!info.other_income && <TextInput label="Nature de ces revenus" value={info.other_income_label} onChange={(v) => set('other_income_label', v)} hint="Ex. : pension alimentaire" />}
 </div>
         <KeyValue items={[
           ['Loyers de vos biens loués', rents > 0 ? `${money(rents)} par mois, soit ${money(rents * 12)} par an (repris de « Mes biens »)` : 'aucun bien loué dans « Mes biens »'],
-          ...(rents > 0 ? [[`Loyers retenus par la banque (${weight} %)`, `${money(round2(rents * weight / 100))} par mois`] as [string, string]] : []) as [string, string][],
+          ...(rents > 0 && rentMode === 'ponderation' ? [[`Loyers retenus par la banque (${weight} %)`, `${money(round2(rents * weight / 100))} par mois`] as [string, string]] : []) as [string, string][],
+          ...(rents > 0 && rentMode === 'differentiel' ? [['Différentiel locatif (loyers − mensualités des biens loués)', `${money(round2(rents - rentalLoans))} par mois`] as [string, string]] : []) as [string, string][],
           ['Revenus du foyer', `${money(income)} par mois hors loyers ; ${money(round2(income + rents))} loyers compris`],
         ]} />
       </Section>
@@ -208,7 +216,16 @@ export function PersonalInfoPage() {
           <TextInput label="Siège social" wide value={info.company?.address ?? ''} onChange={(v) => set('company', { ...info.company, address: v })} />
           <TextInput label="Gérance" value={info.company?.manager ?? ''} onChange={(v) => set('company', { ...info.company, manager: v })} />
           <TextInput label="Associés" wide value={info.company?.partners ?? ''} onChange={(v) => set('company', { ...info.company, partners: v })} hint="Ex. : Holding 99 %, Alex Exemple 1 %" />
+          <TextArea label="Situation des associés personnes morales" value={info.company?.partners_detail ?? ''} onChange={(v) => set('company', { ...info.company, partners_detail: v })} rows={2}
+            hint="Holding : capital, trésorerie disponible, comptes courants, derniers résultats" />
         </div>
+        <h3>Garanties proposées à la banque</h3>
+        <p className="muted small">Votre caution personnelle et solidaire figure toujours dans le dossier SCI. Cochez ce que vous êtes prêt à proposer en plus.</p>
+        <Checkbox label="Bloquer l’apport en compte courant d’associé pendant la durée du prêt" checked={!!info.company?.blocked_account} onChange={(v) => set('company', { ...info.company, blocked_account: v })} />
+        {(Object.entries(GUARANTEE_LABELS) as [Guarantee, string][]).map(([g, label]) => (
+          <Checkbox key={g} label={label} checked={!!info.company?.guarantees?.includes(g)}
+            onChange={(v) => set('company', { ...info.company, guarantees: v ? [...(info.company?.guarantees ?? []).filter((x) => x !== g), g] : (info.company?.guarantees ?? []).filter((x) => x !== g) })} />
+        ))}
       </Section>
 
       <Section title="Présentation pour la banque">

@@ -55,9 +55,9 @@ export function pdfSafe(s: string): string {
     .replace(/[\u202f\u00a0\u2009]/g, ' ')
     .replace(/[‘’ʼ]/g, "'")
     .replace(/[“”]/g, '"')
-    .replace(/[–—]/g, '-')
+    .replace(/[–—\u2212]/g, '-')
     .replace(/…/g, '...')
-    .replace(/[^\x20-\x7e\u00a0-\u00ff\u20ac\u0152\u0153\u0160\u0161\u0178\u017d\u017e]/g, '?');
+    .replace(/[^\x20-\x7e\u00a0-\u00ff\u20ac\u0152\u0153\u0160\u0161\u0178\u017d\u017e\u2022]/g, '?');
 }
 
 /** Lignes de texte du document (testables indépendamment du rendu). */

@@ -359,9 +359,10 @@ async function main() {
     await page.getByLabel('Prix proposé', { exact: true }).fill('220000');
     await page.getByLabel('Loyer au m² bas').fill('20');
     await page.getByLabel('Loyer au m² haut').fill('25');
-    await page.getByRole('button', { name: 'Dossier banque (PDF)' }).click();
-    const bank = page.getByRole('dialog', { name: 'Dossier de financement pour la banque' });
+    await page.getByRole('button', { name: 'Dossier banque particulier' }).click();
+    const bank = page.getByRole('dialog', { name: 'Dossier de financement · particulier' });
     await bank.getByLabel('Emprunteur(s)').fill('Alex Recette');
+    await bank.getByLabel('Taux d’endettement', { exact: true }).selectOption({ label: 'Loyers pondérés (pourcentage retenu par la banque)' });
     await bank.getByLabel('Revenus nets mensuels du foyer').fill('5000');
     await bank.getByLabel('Crédits en cours').fill('500');
     const status = T(await bank.getByText(/Taux d’endettement après le projet/).innerText());
