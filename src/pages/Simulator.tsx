@@ -253,7 +253,9 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
           : isProspect(linkedProperty) ? 'Fiche du bien et sa simulation : une seule simulation par bien, modifiable à tout moment.' : 'Hypothèses d’achat du bien. Sa fiche se modifie dans Mes biens.'}
         actions={<>
           {linkedProperty && <Button onClick={() => navigate(`/bien/${linkedProperty.id}`)}>Voir la fiche</Button>}
-          <BankDossierButton property={{ ...bien, title: bien.title || linkedProperty?.title || 'Projet', property_type: bien.property_type, furnished: bien.furnished ?? linkedProperty?.furnished ?? null }}
+          <BankDossierButton kind="particulier" property={{ ...bien, title: bien.title || linkedProperty?.title || 'Projet', property_type: bien.property_type, furnished: bien.furnished ?? linkedProperty?.furnished ?? null }}
+            inputs={inputs} result={r} notify={notify} propertyId={linkedProperty?.id} />
+          <BankDossierButton kind="societe" property={{ ...bien, title: bien.title || linkedProperty?.title || 'Projet', property_type: bien.property_type, furnished: bien.furnished ?? linkedProperty?.furnished ?? null }}
             inputs={inputs} result={r} notify={notify} propertyId={linkedProperty?.id} />
           {linkedProperty?.status !== 'acquis' && (
             <PurchaseOfferButton property={{ ...bien, title: bien.title || linkedProperty?.title || 'Bien', property_type: bien.property_type }} inputs={inputs} result={r} notify={notify}

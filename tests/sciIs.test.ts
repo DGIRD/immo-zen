@@ -37,15 +37,21 @@ test('projection SCI à l’IS : déficit de la 1re année (frais), amortissemen
 
 test('dossier banque en mode société : cash-flow en tête, caution, pas de taux d’endettement', async () => {
   const out = simulate(inputs); assert.ok(out.ok);
-  const company = companyFromProfile({ company: { name: 'DG Invest', capital: 1000, partners: 'DG Holding 99 %, Alex Exemple 1 %' } })!;
+  const company = companyFromProfile({ company: { name: 'Exemple Invest', capital: 1000, partners: 'Holding Exemple 99 %, Alex Exemple 1 %', partners_detail: 'Holding : 40 000 € de trésorerie', blocked_account: true, guarantees: ['ppd'] } })!;
+  assert.equal(company.blockedAccount, true); assert.deepEqual(company.guarantees, ['ppd']);
   assert.equal(company.form, 'SCI');
   assert.equal(companyFromProfile({ company: { name: ' ' } }), null);
   const borrower = { names: 'Alex Exemple', income: 5000, currentLoans: 2500, currentRents: 1000 };
   const doc = bankDossierDoc({ property: { title: 'T2 Lille' }, inputs, result: out.result, borrower, editedOn: '2026-11-29', company });
   const titles = doc.sections.map((s) => s.title);
-  assert.equal(titles[0], 'Cash-flow prévisionnel de la société');
-  assert.equal(titles[1], 'Société emprunteuse');
-  assert.ok(titles.includes('Caution personnelle'));
+  assert.equal(titles[0], 'Points forts du dossier');
+  assert.equal(titles[1], 'Cash-flow prévisionnel de la société');
+  assert.equal(titles[2], 'Société emprunteuse et associés');
+  assert.ok(titles.indexOf('Garanties proposées') < titles.indexOf('Caution personnelle'));
+  assert.ok(titles.includes('Pièces justificatives'));
+  assert.match(all0(doc), /Privilège de prêteur de deniers/);
+  assert.match(all0(doc), /compte courant d’associé, bloqué|Blocage des comptes courants/);
+  assert.match(all0(doc), /40 000 € de trésorerie/);
   const all = JSON.stringify(doc);
   assert.doesNotMatch(all, /Taux d’endettement|Endettement après projet/);
   assert.match(all, /caution personnelle et solidaire/);
@@ -56,7 +62,13 @@ test('dossier banque en mode société : cash-flow en tête, caution, pas de tau
   const bytes = await buildBankDossierPdf({ PDFDocument, StandardFonts, rgb } as never, doc);
   assert.ok((await PDFDocument.load(bytes)).getPageCount() >= 2);
   if (process.env.DOSSIER_OUT) writeFileSync(process.env.DOSSIER_OUT, bytes);
-  // mode particulier inchangé
+  // dossier particulier : taux d'endettement (loyers pondérés par défaut dans le moteur)
   const perso = bankDossierDoc({ property: { title: 'T2 Lille' }, inputs, result: out.result, borrower, editedOn: '2026-11-29' });
   assert.match(JSON.stringify(perso), /Taux d’endettement/);
+  // caution : situation actuelle seulement, si une méthode est choisie
+  const caution = bankDossierDoc({ property: { title: 'T2 Lille' }, inputs, result: out.result, borrower: { ...borrower, rentMode: 'ponderation' }, editedOn: '2026-11-29', company });
+  const t = caution.sections.find((x) => x.title === 'Caution personnelle')!.blocks.find((x) => x.t === 'table' && x.head[0]!.startsWith('Endettement')) as { head: string[] };
+  assert.deepEqual(t.head, ['Endettement de la caution', 'Aujourd’hui']);
 });
+
+function all0(d: unknown) { return JSON.stringify(d); }

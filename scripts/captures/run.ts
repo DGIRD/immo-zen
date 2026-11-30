@@ -35,9 +35,10 @@ const SCENES: Scene[] = [
   { name: 'dossier-banque', title: 'Un dossier prêt pour votre banque', subtitle: 'Chiffres clés, financement et taux d’endettement en PDF',
     go: async (p, ids) => {
       await p.goto(`#/bien/${ids.prospect}/modifier`);
-      await p.getByRole('button', { name: 'Dossier banque (PDF)' }).click();
-      const d = p.getByRole('dialog', { name: 'Dossier de financement pour la banque' });
+      await p.getByRole('button', { name: 'Dossier banque particulier' }).click();
+      const d = p.getByRole('dialog', { name: 'Dossier de financement · particulier' });
       await d.getByLabel('Emprunteur(s)').fill('Alex et Sam Exemple');
+      await d.getByLabel('Taux d’endettement', { exact: true }).selectOption({ label: 'Loyers pondérés (pourcentage retenu par la banque)' });
       await d.getByLabel('Revenus nets mensuels du foyer').fill('6200');
       await d.getByLabel('Crédits en cours').fill('0');
       const [dl] = await Promise.all([p.waitForEvent('download'), d.getByRole('button', { name: 'Télécharger le PDF' }).click()]);

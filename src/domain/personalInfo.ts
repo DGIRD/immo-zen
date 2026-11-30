@@ -3,7 +3,7 @@
  * épargne et crédits hors biens immobiliers. Elles pré-remplissent le dossier banque et l'offre d'achat.
  * Les crédits immobiliers des biens détenus viennent de « Mes biens » : ici, seulement les autres crédits.
  */
-import type { Borrower, BorrowerLoan, BorrowerPerson } from './bankDossier.ts';
+import type { Borrower, BorrowerLoan, BorrowerPerson, CompanyInfo, Guarantee, RentMode } from './bankDossier.ts';
 import { money } from './format.ts';
 import { round2 } from './simulator.ts';
 import type { PatrimonyLine } from './patrimony.ts';
@@ -78,12 +78,19 @@ export interface PersonalInfo {
   other_loans?: OtherLoan[];
   /** Présentation reprise en page de garde du dossier banque. */
   presentation?: string;
-  /** Part des loyers retenue par la banque, en % (70 par défaut). */
+  /** Part des loyers retenue par la banque, en % (70 par défaut), en méthode « loyers pondérés ». */
   rent_weight?: number | null;
+  /** Taux d'endettement du dossier banque : aucun (par défaut), loyers pondérés ou méthode différentielle. */
+  rent_mode?: RentMode | null;
   /** Société qui emprunte (SCI à l'IS) : dossier banque en mode professionnel, vous en caution. */
   company?: {
     name?: string; form?: string; capital?: number | null; siren?: string; address?: string; created_on?: string | null;
     manager?: string; partners?: string; activity?: string;
+    /** Situation des associés personnes morales (holding). */
+    partners_detail?: string;
+    /** Apport en compte courant d'associé bloqué pendant la durée du prêt. */
+    blocked_account?: boolean;
+    guarantees?: Guarantee[];
   } | null;
 }
 
@@ -153,6 +160,7 @@ export function borrowerFromProfile(info: PersonalInfo, o: { patrimony: Patrimon
   const propertyLoans = round2(o.patrimony.reduce((s, l) => s + l.monthlyLoan, 0));
   const otherMonthly = round2(others.reduce((s, l) => s + (l.monthly ?? 0), 0));
   const rents = round2(o.patrimony.reduce((s, l) => s + l.monthlyRent, 0));
+  const rentalLoans = round2(o.patrimony.filter((l) => l.usage === 'locatif').reduce((s, l) => s + l.monthlyLoan, 0));
   const income = householdIncome(info);
   const people = [info.borrower, info.co_borrower].filter((p): p is PersonInfo => !!p && !!(personName(p) || p.income)).map((p) => personLine(p, o.today));
   const loans: BorrowerLoan[] = [
@@ -173,6 +181,8 @@ export function borrowerFromProfile(info: PersonalInfo, o: { patrimony: Patrimon
     savingsAfter: info.savings != null && info.savings > 0 ? Math.max(0, round2(info.savings - Math.max(0, o.equity))) : null,
     presentation: clean(info.presentation) || undefined,
     rentWeight: info.rent_weight ?? null,
+    rentMode: rentModeFromProfile(info),
+    rentalLoans: rentalLoans > 0 ? rentalLoans : null,
     people: people.length ? people : undefined,
     address: fullAddress(info) || undefined,
     contact: [clean(info.phone), clean(info.email)].filter(Boolean).join(' · ') || undefined,
@@ -180,6 +190,12 @@ export function borrowerFromProfile(info: PersonalInfo, o: { patrimony: Patrimon
     otherIncome: info.other_income ? { amount: info.other_income, label: clean(info.other_income_label) || 'Autres revenus' } : undefined,
     loans: loans.length ? loans : undefined,
   };
+}
+
+/** Méthode d'endettement enregistrée ; à défaut, pas de taux (sauf pourcentage déjà personnalisé : loyers pondérés). */
+export function rentModeFromProfile(info: PersonalInfo): RentMode {
+  if (info.rent_mode === 'aucun' || info.rent_mode === 'ponderation' || info.rent_mode === 'differentiel') return info.rent_mode;
+  return info.rent_weight != null ? 'ponderation' : 'aucun';
 }
 
 /** Champs manquants pour un dossier complet (affichés dans Mon compte). */
@@ -215,9 +231,10 @@ export function sanitizeInfo(i: PersonalInfo): PersonalInfo {
 
 
 /** Société enregistrée dans Mon compte, au format du dossier banque (null si aucune dénomination). */
-export function companyFromProfile(info: PersonalInfo): import('./bankDossier.ts').CompanyInfo | null {
+export function companyFromProfile(info: PersonalInfo): CompanyInfo | null {
   const c = info.company;
   if (!c?.name?.trim()) return null;
   return { name: c.name.trim(), form: c.form?.trim() || 'SCI', capital: c.capital ?? null, siren: c.siren?.trim(), address: c.address?.trim(),
-    createdOn: c.created_on || null, manager: c.manager?.trim(), partners: c.partners?.trim(), activity: c.activity?.trim() };
+    createdOn: c.created_on || null, manager: c.manager?.trim(), partners: c.partners?.trim(), activity: c.activity?.trim(),
+    partnersDetail: c.partners_detail?.trim() || undefined, blockedAccount: !!c.blocked_account, guarantees: c.guarantees?.length ? [...c.guarantees] : undefined };
 }
