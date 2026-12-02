@@ -162,7 +162,7 @@ function demoSeed(today: string): DemoMarket {
   const cap = (territory: string, insee: string, zone: string, base: number) => {
     for (const rooms of [1, 2, 3, 4]) for (const [ymin, ymax, k] of [[null, 1945, 1], [1946, 1970, 0.95], [1971, 1990, 0.9], [1991, null, 0.97]] as const) for (const furnished of [false, true]) {
       const ref = Math.round(base * k * (1.25 - rooms * 0.07) * (furnished ? 1.14 : 1) * 10) / 10;
-      caps.push({ id: id++, territory, insee, zone, rooms, year_min: ymin, year_max: ymax, furnished, ref, max: Math.round(ref * 12) / 10, min: Math.round(ref * 7) / 10, valid_from: '2026-06-01', valid_to: '2026-11-23' });
+      caps.push({ id: id++, territory, insee, zone, rooms, year_min: ymin, year_max: ymax, furnished, ref, max: Math.round(ref * 12) / 10, min: Math.round(ref * 7) / 10, valid_from: '2026-06-01', valid_to: '2027-06-30' });
     }
   };
   cap('Est Ensemble (démonstration)', '93048', '1', 21); cap('Est Ensemble (démonstration)', '93048', '2', 19.5); cap('Paris (démonstration)', '75111', '5', 29);

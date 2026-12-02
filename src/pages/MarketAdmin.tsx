@@ -135,7 +135,7 @@ function RentCaps({ caps, run, onDone }: { caps: StoredCap[] | null; run: Run; o
   return (
     <Section title="Plafonds d’encadrement des loyers" actions={<Button size="sm" onClick={() => downloadBlob(new Blob([`${CAPS_HEADER}\nEst Ensemble;93048;1;2;;1945;non;20,5;24,6;14,35;2026-06-01;${ENCADREMENT_END}\n`], { type: 'text/csv' }), 'plafonds-encadrement-modele.csv')}>Modèle CSV</Button>}>
       <p className="small">Loyers de référence, majorés et minorés (€/m² hors charges) fixés chaque année par arrêté préfectoral dans les 9 territoires encadrés : Paris, Lille-Hellemmes-Lomme, Plaine Commune, Est Ensemble, Lyon et Villeurbanne, Montpellier, Bordeaux, Pays basque, Grenoble-Alpes Métropole. Le loyer majoré × surface devient le loyer haut.</p>
-      <p className="note-warn note small">L’expérimentation prend fin le {date(ENCADREMENT_END)} sauf nouvelle loi (prolongation jusqu’en 2028 votée par le Sénat le 21/10/2026, en attente de l’Assemblée nationale). À la fin de validité, le loyer haut revient automatiquement à la Carte des loyers : prolongez la validité si la loi est adoptée.</p>
+      <p className="note-warn note small">L’expérimentation, prolongée par la loi n° 2026-1072 du 21 novembre 2026, prend fin le {date(ENCADREMENT_END)} sauf nouvelle loi. À la fin de validité, le loyer haut revient automatiquement à la Carte des loyers.</p>
       {territories.length > 0 && (
         <div className="dt-scroll"><table className="dt-table compact">
           <thead><tr><th>Territoire</th><th className="num">Communes</th><th className="num">Lignes</th><th>Validité</th><th>Prolonger jusqu’au</th><th /></tr></thead>
