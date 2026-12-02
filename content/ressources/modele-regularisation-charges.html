@@ -1,0 +1,62 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Modèle de décompte de régularisation des charges — Immo-Zen</title><link rel="stylesheet" href="_style.css">
+<style>
+table.f { width: 100%; border-collapse: collapse; margin: 1.5mm 0 3mm; font-size: 9.6pt; }
+table.f th, table.f td { border: 1px solid #b9c7bf; padding: 1.1mm 2mm; text-align: left; vertical-align: top; }
+table.f th { background: #e3ebe5; font-weight: 600; }
+table.f td.n { width: 26mm; } table.f td.h { height: 5.6mm; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm 8mm; margin-bottom: 2mm; }
+.line { border-bottom: 1px dotted #7d8f8a; min-height: 5mm; padding-top: 1mm; }
+.lbl { font-size: 8.6pt; color: #4a5a57; }
+.tot td { font-weight: 600; }
+.brand{margin-bottom:5mm} h2{margin-top:4mm} .box{margin-top:4mm} .foot{margin-top:4mm}
+</style></head><body>
+<div class="brand"><svg viewBox="0 0 32 32"><path d="M4 17 16 6l12 11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 26h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="16" cy="19" r="2.4" fill="currentColor"/></svg>Immo-Zen</div>
+<h1>Décompte de régularisation des charges locatives</h1>
+<p class="lead">Modèle vierge à compléter, à adresser au locataire au moins un mois avant la régularisation, avec le décompte par nature de charges.</p>
+
+<div class="grid">
+  <div><div class="lbl">Bailleur (nom et adresse)</div><div class="line"></div><div class="line"></div></div>
+  <div><div class="lbl">Locataire (nom)</div><div class="line"></div><div class="lbl">Logement (adresse, lot)</div><div class="line"></div></div>
+  <div><div class="lbl">Période régularisée : du</div><div class="line"></div></div>
+  <div><div class="lbl">au</div><div class="line"></div></div>
+  <div><div class="lbl">Clé de répartition (tantièmes, surface, compteur…)</div><div class="line"></div></div>
+  <div><div class="lbl">Date d'envoi du décompte</div><div class="line"></div></div>
+</div>
+
+<h2>Charges récupérables de la période</h2>
+<table class="f">
+  <thead><tr><th>Nature des charges (décret n° 87-713)</th><th>Dépense totale (immeuble)</th><th>Quote-part du logement</th><th>Montant récupérable</th></tr></thead>
+  <tbody>
+    <tr><td class="h">Eau froide et eau chaude</td><td class="n"></td><td class="n"></td><td class="n"></td></tr>
+    <tr><td class="h">Chauffage collectif</td><td></td><td></td><td></td></tr>
+    <tr><td class="h">Ascenseur (électricité, entretien courant)</td><td></td><td></td><td></td></tr>
+    <tr><td class="h">Entretien et électricité des parties communes</td><td></td><td></td><td></td></tr>
+    <tr><td class="h">Espaces verts</td><td></td><td></td><td></td></tr>
+    <tr><td class="h">Gardiennage ou personnel d'entretien (part récupérable)</td><td></td><td></td><td></td></tr>
+    <tr><td class="h">Taxe d'enlèvement des ordures ménagères</td><td></td><td></td><td></td></tr>
+    <tr><td class="h">Autres (préciser)</td><td></td><td></td><td></td></tr>
+    <tr class="tot"><td colspan="3">A. Total des charges récupérables</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2>Calcul du solde</h2>
+<table class="f">
+  <tbody>
+    <tr><td class="h">B. Provisions versées par le locataire sur la période (nombre de mois × montant mensuel)</td><td class="n"></td></tr>
+    <tr class="tot"><td class="h">Solde = A − B</td><td></td></tr>
+    <tr><td class="h">☐ Solde en faveur du bailleur : complément de charges à régler par le locataire</td><td></td></tr>
+    <tr><td class="h">☐ Solde en faveur du locataire : trop-perçu remboursé ou déduit de la prochaine échéance</td><td></td></tr>
+    <tr><td class="h">Nouvelle provision mensuelle à compter du</td><td></td></tr>
+  </tbody>
+</table>
+
+<div class="block">
+<h2>Modalités</h2>
+<p>Les pièces justificatives (décompte du syndic, factures, contrats, avis de taxe foncière pour la taxe d'enlèvement des ordures ménagères) sont tenues à la disposition du locataire pendant six mois à compter de l'envoi du présent décompte.</p>
+<p>Si la régularisation n'a pas été faite dans l'année qui suit l'exigibilité des charges, le locataire peut demander que le complément soit réglé en douze mensualités.</p>
+<div class="grid" style="margin-top:5mm"><div><div class="lbl">Fait à</div><div class="line"></div></div><div><div class="lbl">Le</div><div class="line"></div></div><div><div class="lbl">Signature du bailleur</div><div class="line" style="min-height:14mm"></div></div></div>
+</div>
+
+<div class="box"><strong>Immo-Zen fait ce calcul pour vous</strong> : provisions encaissées, quote-part, solde et courrier au locataire, à partir des loyers déjà suivis dans l'application. Essai gratuit 30 jours, sans carte bancaire, sur immo-zen.fr.</div>
+<p class="foot">Modèle à jour en décembre 2026, pour une location vide (ou meublée avec provisions) à titre de résidence principale. Seules les charges listées par le décret n° 87-713 du 26 août 1987 sont récupérables. Ce document n'est pas un conseil juridique. © 2026 Immo-Zen — immo-zen.fr</p>
+</body></html>

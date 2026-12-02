@@ -228,7 +228,7 @@ ${faq([
   {
     slug: 'revision-loyer-irl',
     short: 'Révision de loyer (IRL)',
-    title: 'Calcul de la révision de loyer avec l’IRL 2026 : nouveau loyer et lettre type',
+    title: 'Calcul de révision de loyer (IRL 2026) : nouveau loyer et lettre type',
     h1: 'Calcul de la révision de loyer (IRL)',
     description: 'Calculez le nouveau loyer après révision annuelle selon l’indice de référence des loyers (IRL) de l’INSEE, avec le dernier indice publié et une lettre type à envoyer au locataire.',
     pitch: 'Le nouveau loyer selon le dernier indice publié par l’INSEE, avec la lettre à envoyer à votre locataire.',
