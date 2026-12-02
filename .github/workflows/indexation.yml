@@ -1,0 +1,29 @@
+# Vérification quotidienne de l'indexation Google des pages du site (scripts/indexation-google.mjs).
+# Prérequis : secret GSC_SERVICE_ACCOUNT (clé JSON d'un compte de service ajouté avec l'autorisation
+# « Complète » dans Search Console → Paramètres → Utilisateurs et autorisations).
+# Variable facultative GSC_SITE (sc-domain:immo-zen.fr ou https://immo-zen.fr/) si la détection automatique échoue.
+# Lancement manuel : Actions → « Indexation Google » → Run workflow.
+name: Indexation Google
+on:
+  schedule:
+    - cron: '17 5 * * *' # chaque jour vers 6 h 17 (heure de Paris en hiver)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Inspection des pages et renvoi du plan du site
+        env:
+          GSC_SERVICE_ACCOUNT: ${{ secrets.GSC_SERVICE_ACCOUNT }}
+          GSC_SITE: ${{ vars.GSC_SITE }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/indexation-google.mjs
