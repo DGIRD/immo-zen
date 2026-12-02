@@ -39,8 +39,8 @@ export interface RentCap {
   valid_to: string | null;
 }
 
-/** Fin de l'expérimentation de l'encadrement (loi ELAN, art. 140, prolongée par la loi 3DS), sauf nouvelle loi. */
-export const ENCADREMENT_END = '2026-11-23';
+/** Fin de l'expérimentation de l'encadrement (loi ELAN, art. 140, prolongée par la loi 3DS puis par la loi n° 2026-1072 du 21 novembre 2026), sauf nouvelle loi. */
+export const ENCADREMENT_END = '2028-11-23';
 
 // --------------------------------------------------------------------------- lecture des fichiers
 

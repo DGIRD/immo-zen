@@ -47,7 +47,7 @@ begin;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"f9900000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 select tests.ok((select version from public.market_sync where source = 'paris:2026') = '2026', 'état des chargements lisible par l''administrateur');
-select tests.ok((select encadrement_end from public.market_config) = '2026-11-23', 'fin de l''encadrement : 23/11/2026 par défaut');
+select tests.ok((select encadrement_end from public.market_config) = '2028-11-23', 'fin de l''encadrement : 23/11/2028 par défaut (loi du 21/11/2026)');
 update public.market_config set encadrement_end = '2028-11-23';
 select tests.ok((select encadrement_end from public.market_config) = '2028-11-23', 'fin de l''encadrement modifiable par l''administrateur');
 commit;

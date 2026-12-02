@@ -197,7 +197,7 @@ ${faq([
             ${row('Loyer de référence × surface', 'pl-ref')}
             ${row('Loyer minoré × surface', 'pl-min')}
           </dl>
-          <p class="tool-note">Barème de l’arrêté préfectoral du 12 juin 2026, applicable aux baux signés ou renouvelés du 1er juillet au 24 novembre 2026. Le Parlement examine une prolongation de deux ans de l’encadrement : cette page sera mise à jour dès sa publication.</p>
+          <p class="tool-note">Barème de l’arrêté préfectoral du 12 juin 2026, prorogé par l’arrêté du 23 novembre 2026 : il s’applique aux baux signés ou renouvelés depuis le 1er juillet 2026, jusqu’à la publication de la grille suivante. L’encadrement est prolongé jusqu’au 23 novembre 2028.</p>
           <div class="calc-cta">
             <p>Immo-Zen vérifie le plafond pour chaque bien en zone encadrée, à côté du loyer de marché et de la simulation de rentabilité.</p>
             <a class="btn btn-main" href="../app/">Essayer Immo-Zen gratuitement 30 jours</a>
@@ -216,13 +216,13 @@ ${faq([
 <p class="formula">Loyer maximum = loyer de référence majoré (€/m²) × surface habitable (m²)</p>
 <p>Le loyer de référence majoré vaut 120 % du loyer de référence, le loyer minoré 70 %. Le bail doit mentionner le loyer de référence et le loyer de référence majoré.</p>
 <h2 id="complement">Le complément de loyer</h2>
-<p>Un loyer au-dessus du plafond n’est possible qu’avec un complément de loyer, justifié par des caractéristiques de localisation ou de confort exceptionnelles par rapport aux logements comparables du quartier. Il doit être mentionné et justifié dans le bail, et le locataire peut le contester.</p>
+<p>Un loyer au-dessus du plafond n’est possible qu’avec un complément de loyer, justifié par des caractéristiques de localisation ou de confort exceptionnelles par rapport aux logements comparables du quartier. Il doit être mentionné et justifié dans le bail, et le locataire peut le contester dans un délai d’un an après la signature (trois mois auparavant).</p>
 <h2 id="faq">Questions fréquentes</h2>
 ${faq([
-  ['L’encadrement des loyers continue-t-il après le 24 novembre 2026 ?', 'L’expérimentation prévue par la loi arrive à son terme le 24 novembre 2026. Une proposition de loi qui la prolonge de deux ans a été votée par le Sénat en octobre 2026 et doit être adoptée définitivement. Nous mettrons cette page à jour dès que le texte sera publié.'],
+  ['L’encadrement des loyers continue-t-il après le 24 novembre 2026 ?', 'Oui. La loi du 21 novembre 2026 prolonge l’expérimentation de deux ans, jusqu’au 23 novembre 2028. À Paris, un arrêté du 23 novembre 2026 proroge les loyers de référence du 12 juin 2026, sans changer les montants.'],
   ['Comment connaître le quartier de mon logement ?', 'Le quartier administratif figure sur l’avis de taxe foncière. La Ville de Paris propose aussi une carte des loyers de référence où l’on peut saisir l’adresse.'],
   ['Le plafond s’applique-t-il aux charges ?', 'Non : le plafond porte sur le loyer hors charges. Les charges récupérables ou le forfait de charges s’ajoutent.'],
-  ['Que risque un bailleur qui dépasse le plafond ?', 'Le locataire peut demander la mise en conformité et le remboursement du trop-perçu, et le préfet peut prononcer une amende administrative.'],
+  ['Que risque un bailleur qui dépasse le plafond ?', 'Le locataire peut demander la mise en conformité et le remboursement du trop-perçu, dans un délai d’un an depuis la loi du 21 novembre 2026. Le préfet peut aussi prononcer une amende administrative, jusqu’à 5 000 € pour un particulier et 15 000 € pour une société.'],
 ])}`,
   },
   {

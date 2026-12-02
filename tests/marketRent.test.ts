@@ -148,15 +148,15 @@ test('plafonds : lecture du modèle, contrôles par ligne', () => {
   const csv = [
     'territoire;code_insee;zone;pieces;annee_min;annee_max;meuble;loyer_reference;loyer_majore;loyer_minore;debut;fin',
     'Est Ensemble;93048;1;2;;1945;non;20,5;24,6;14,35;2026-06-01;',
-    'Est Ensemble;93048;1;2;;1945;oui;23;27,6;16,1;2026-06-01;2028-11-23',
+    'Est Ensemble;93048;1;2;;1945;oui;23;27,6;16,1;2026-06-01;2027-06-30',
   ].join('\n');
   const caps = parseRentCapsCsv(csv);
   assert.equal(caps.length, 2);
-  assert.equal(caps[0]!.valid_to, '2026-11-23'); // fin de l'expérimentation par défaut
+  assert.equal(caps[0]!.valid_to, '2028-11-23'); // fin de l'expérimentation par défaut (prolongée par la loi du 21/11/2026)
   assert.equal(caps[0]!.year_min, null);
   assert.equal(caps[0]!.max, 24.6);
   assert.equal(caps[1]!.furnished, true);
-  assert.equal(caps[1]!.valid_to, '2028-11-23');
+  assert.equal(caps[1]!.valid_to, '2027-06-30');
   assert.throws(() => parseRentCapsCsv(csv.replace('20,5', '30')), /Ligne 2 : loyers minoré/);
   assert.throws(() => parseRentCapsCsv('territoire;code_insee\nx;1'), /Colonnes manquantes/);
 });

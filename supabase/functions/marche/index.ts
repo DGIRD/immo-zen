@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
             usuryQuarters: [...new Set((check(u, 'Taux d’usure') as { quarter: string }[]).map((x) => x.quarter))],
             vintages: [...new Set((check(v, 'Carte des loyers') as { vintage: number }[]).map((x) => Number(x.vintage)))],
             caps: check(c, 'Plafonds') as { territory: string; valid_from: string; valid_to: string | null }[],
-            encadrementEnd: (cfg.data as { encadrement_end?: string | null } | null)?.encadrement_end ?? '2026-11-23',
+            encadrementEnd: (cfg.data as { encadrement_end?: string | null } | null)?.encadrement_end ?? '2028-11-23',
           };
         },
         async replaceIndicators(vintage: number, segment: RentSegment, rows: RentIndicator[]) {
