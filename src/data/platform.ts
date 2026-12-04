@@ -10,6 +10,7 @@ import { demoPlan, type PlanInfo, type TierCode } from '../domain/plans.ts';
 import { createDemoMarket, createSupabaseMarket, type MarketApi } from './market.ts';
 import { todayParis } from '../domain/format.ts';
 import { createDemoTdfc, createSupabaseTdfc, type TdfcApi } from './tdfc.ts';
+import { createDemoManagement, createSupabaseManagement, type ManagementApi } from './management.ts';
 
 export type SubscriptionStatus = 'none' | 'trialing' | 'active' | 'past_due' | 'unpaid' | 'canceled' | 'incomplete' | 'incomplete_expired' | 'paused';
 
@@ -88,6 +89,8 @@ export interface PlatformApi {
   market: MarketApi;
   /** Télétransmission EDI-TDFC de la liasse LMNP. */
   tdfc: TdfcApi;
+  /** Gestion déléguée (administrateur seul, en attendant la carte professionnelle). */
+  management: ManagementApi;
   admin: {
     users(): Promise<AdminUser[]>;
     setManualAccess(userId: string, until: string | null, note: string, tier?: TierCode): Promise<void>;
@@ -210,6 +213,7 @@ export function createSupabasePlatform(sb: SupabaseClient): PlatformApi {
     },
     market: createSupabaseMarket(sb),
     tdfc: createSupabaseTdfc(sb),
+    management: createSupabaseManagement(sb),
     admin: {
       async users() { return check(await sb.rpc('iz_admin_users')) as AdminUser[]; },
       async setManualAccess(userId, until, note, tier = 'pro') { check(await sb.rpc('iz_admin_set_manual_access', { p_user: userId, p_until: until, p_note: note, p_tier: tier })); },
@@ -283,6 +287,7 @@ export function createDemoPlatform(storage: Storage, userId: () => string | null
     async setSupportAccess(until) { const d = read(); d.supportUntil = until; write(d); },
     market: createDemoMarket(storage, () => todayParis()),
     tdfc: createDemoTdfc(storage),
+    management: createDemoManagement(storage, userId),
     admin: {
       async users() {
         const id = userId() ?? 'demo';

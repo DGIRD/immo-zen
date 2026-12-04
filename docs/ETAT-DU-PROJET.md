@@ -270,6 +270,23 @@ Tout le périmètre du cahier des charges est livré. Reste **à configurer** : 
 | Déclaration LMNP : construction, frais de notaire, frais d'agence et mobilier amortis séparément (frais amortis en totalité, durée propre ou celle de la construction), terrain de la décomposition ; frais en immobilisations incorporelles dans la liasse PDF (2033-A 014/016, 2033-C 410/500) ; reproduit les dotations de la liasse decla.fr 2025 (F3 Paris 18) | Implémenté et testé | unitaires |
 | Télétransmission EDI : frais d'acquisition rattachés aux constructions (codes des immobilisations incorporelles non repris) | Limite connue | — |
 
+## Gestion déléguée, administrateur seul (5 décembre 2026)
+
+Rubrique « Gestion déléguée » du menu Administration, réservée à l'administrateur tant que la carte professionnelle G, la garantie financière et le compte séquestre ne sont pas obtenus. Absente du site vitrine et invisible des abonnés : la base refuse ces données à tout compte non administrateur. Détail : [GESTION-DELEGUEE](GESTION-DELEGUEE.md).
+
+| Fonction | État | Preuve |
+|---|---|---|
+| Registre des mandats : numéro chronologique attribué par le serveur, non modifiable ; mandat sorti du brouillon non supprimable (résiliation datée) ; export CSV | Implémenté et testé | SQL + navigateur (captures) |
+| Mandat : missions location, gestion, GLI ; offres standard et premium ; honoraires TTC et TVA ; seuil de travaux sans accord ; versement sous n jours ouvrés ; exclusivité ; reconduction tacite limitée ; aide fiscale incluse | Implémenté et testé | unitaires + SQL |
+| Mandat PDF sans champ à compléter (identité du mandataire « en cours » tant que la carte n'est pas délivrée) | Implémenté et testé | unitaires |
+| Espace bailleur : versement du mois, versé depuis janvier, vacance et manque à gagner, rendement brut et net, cash-flow après crédit, suivi des versements, statut du logement, dossier, derniers événements | Implémenté | navigateur (captures bureau et 390 px) |
+| Relevés de gestion : appelé, encaissé, honoraires de gestion (minimum mensuel), GLI, mise en location le mois d'entrée, travaux terminés ; solde débiteur reporté sur le mois suivant ; arrêté dans l'ordre, versement définitif ; PDF et Excel ; vue de tous les mandats par mois | Implémenté et testé | unitaires (reproduit 1 050 € → 972,30 €) + SQL |
+| Candidatures : entonnoir de l'annonce, grille de sélection affichée (taux d'effort, garanties, dossier complet), motif de refus obligatoire | Implémenté et testé | unitaires + SQL |
+| Demandes : documents et paiements, administratif, technique ; catégories ; devis comparés ; commande automatique sous le seuil du mandat, accord du propriétaire au-dessus ; coût final repris sur le relevé | Implémenté et testé | unitaires + SQL |
+| Échéances : dénonciation du mandat, exclusivité, révision IRL (gel F/G), assurance du locataire, régularisation des charges, congé du bail, dépôt de garantie, interdiction de location (DPE), versements en retard | Implémenté et testé | unitaires |
+
+Migration à exécuter : `20261205000100_gestion_deleguee.sql`.
+
 ## Limites connues
 
 ### Lot 2
