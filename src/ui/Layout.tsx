@@ -33,6 +33,8 @@ export const NAV: NavItem[] = [
   { key: 'compte', label: 'Mon compte', path: '/compte', group: 'compte' },
   { key: 'parametres', label: 'Paramètres', path: '/parametres', group: 'compte' },
   { key: 'admin', label: 'Administration', path: '/admin', adminOnly: true, group: 'compte' },
+  // gestion déléguée : administrateur seul tant que la carte professionnelle G n'est pas délivrée (rien sur le site vitrine)
+  { key: 'gestion', label: 'Gestion déléguée', path: '/gestion', adminOnly: true, group: 'compte' },
 ];
 
 export function Layout({ active, children }: { active: string; children: ReactNode }) {
