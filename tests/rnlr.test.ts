@@ -144,3 +144,40 @@ test('synchronisation : plafonds des villes encadrées et contours chargés depu
   await syncMarket(deps);
   assert.deepEqual(caps, {});
 });
+
+test('Paris depuis le jeu ouvert : un plafond par quartier, noms de la Ville, arrondissement', () => {
+  const rows = parseRnlrCaps(CAPS + "\nparis,Paris,2026,2026-07-01,2027-06-30,paris,6,Secteur 6,60,Javel,tous,2,2 pièces,avant 1946,,1945,false,30,36,21,2026-06-12,,https://x", parseRnlrZones(ZONES), { today: '2026-12-04', paris: true }).get('Paris')!;
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows.map((c) => [c.insee, c.zone, c.zone_code]), [['75101', "St-Germain-l'Auxerrois", '1'], ['75115', 'Javel 15Art', '60']]);
+  assert.equal(rows[0]!.furnished, true);
+});
+
+test('synchronisation : Paris depuis le jeu ouvert seulement s’il est plus récent que les données de la Ville', async () => {
+  const parisRows = Array.from({ length: 2100 }, (_, i) => `paris,Paris,2026,2026-07-01,2027-06-30,paris,2,Secteur 2,${1 + (i % 80)},Q${1 + (i % 80)},tous,${1 + (i % 4)},x,avant 1946,,1945,false,30,36,21,,,https://x`);
+  const bx = Array.from({ length: 2100 }, (_, i) => `bordeaux,Bordeaux,2026,2026-07-15,2026-11-24,bordeaux,1,Zone 1,,,tous,${1 + (i % 4)},x,avant 1946,,1945,false,19.2,23,13.4,,,https://x`);
+  const files: Record<string, string> = { 'loyers-reference.csv': [CAPS_HEAD, ...bx, ...parisRows].join('\n'), 'zones.csv': ZONES, 'communes.csv': COMMUNES, 'zonages.geojson': JSON.stringify(GEO) };
+  const run = async (state: Record<string, { version: string }>) => {
+    const caps: Record<string, number> = {};
+    const r = await syncMarket({
+      fetch: (async (u: string | URL | Request) => {
+        const url = String(u);
+        if (url.includes('encadrement-des-loyers-loyers-de-reference')) return Response.json({ resources: [] });
+        const f = Object.keys(files).find((k) => url.endsWith(`/${k}`));
+        return f ? new Response(files[f]) : new Response('[]', { status: 200 });
+      }) as typeof fetch,
+      today: '2026-12-04', elapsed: () => 0, budgetMs: 1e6,
+      db: {
+        state: async () => state, setState: async (s, v) => { state[s] = { version: v }; },
+        status: async () => ({ benchmarkOn: null, usuryQuarters: ['2026-Q4', '2027-Q1'], vintages: [2026], caps: [], encadrementEnd: '2028-11-23' }),
+        replaceIndicators: async () => 0, insertUsury: async () => {}, replaceCaps: async (t, rows) => { caps[t] = rows.length; return rows.length; },
+        replaceZones: async (_t, rows) => rows.length, queueReminder: async () => true,
+      },
+    });
+    return { caps, r };
+  };
+  const a = await run({ 'paris:2025': { version: '2025' }, 'carte:2026:appart': { version: 'x' } });
+  assert.equal(a.caps.Paris, 2100, 'Ville : 2025 seulement ; jeu ouvert : 2026');
+  assert.ok(a.r.loaded.some((l) => /Plafonds de Paris 2026 : 2100 plafonds \(arrêté préfectoral/.test(l)));
+  const b = await run({ 'paris:2026': { version: '2026' }, 'carte:2026:appart': { version: 'x' } });
+  assert.equal(b.caps.Paris, undefined, 'Ville à jour : priorité à la Ville');
+});
