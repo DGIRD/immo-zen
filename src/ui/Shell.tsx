@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../data/store.tsx';
 import { date, dateTime, money } from '../domain/format.ts';
 import { href, navigate } from './router.ts';
+import { sectionOf } from './nav.ts';
 
 /* ---------- thème ---------- */
 export type ThemeChoice = 'auto' | 'clair' | 'sombre';
@@ -75,7 +76,8 @@ export function AddMenu({ compact = false }: { compact?: boolean }) {
 }
 
 export function AccountMenu() {
-  const { session, signOut, sync, refresh, repo } = useStore();
+  const { session, signOut, sync, refresh, repo, platform } = useStore();
+  const isAdmin = !!platform?.access.is_admin;
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, () => setOpen(false));
   const [theme, setTheme] = useTheme();
@@ -107,6 +109,8 @@ export function AccountMenu() {
           <button type="button" role="menuitem" onClick={() => go('/compte')}>Mon compte</button>
           <button type="button" role="menuitem" onClick={() => go('/abonnement')}>Abonnement</button>
           <button type="button" role="menuitem" onClick={() => go('/parametres')}>Paramètres</button>
+          <button type="button" role="menuitem" onClick={() => go('/')}>Tableau de bord</button>
+          {isAdmin && <button type="button" role="menuitem" onClick={() => go('/admin')}>Administration</button>}
           <div className="account-theme" role="group" aria-label="Thème">
             <span className="muted small">Thème</span>
             <span className="period-toggle">
@@ -129,17 +133,19 @@ export function AccountMenu() {
 }
 
 /* ---------- barre d'onglets (téléphone) ---------- */
+/** Barre du bas (téléphone) : les menus, rubrique active d'après la page. */
 const TABS: [string, string, string, ReactNode][] = [
-  ['dashboard', 'Accueil', '/', <path key="a" d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" />],
+  ['prospection', 'Prospection', '/prospection', <path key="a" d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5 20 20" />],
   ['biens', 'Biens', '/biens', <path key="b" d="M4 20V9l8-5 8 5v11M9 20v-6h6v6" />],
   ['loyers', 'Loyers', '/loyers', <path key="c" d="M4 7h16v10H4zM4 10h16M8 14h3" />],
-  ['depenses', 'Dépenses', '/depenses', <path key="d" d="M7 4h10v16l-2.5-1.5L12 20l-2.5-1.5L7 20zM9.5 9h5M9.5 12.5h5" />],
+  ['impots', 'Impôts', '/declaration', <path key="d" d="M7 4h10v16l-2.5-1.5L12 20l-2.5-1.5L7 20zM9.5 9h5M9.5 12.5h5" />],
 ];
 export function BottomTabs({ active }: { active: string }) {
   const [adding, setAdding] = useState(false);
   const ref = useDismiss(adding, () => setAdding(false));
+  const section = sectionOf(active);
   const tab = ([key, label, to, icon]: (typeof TABS)[number]) => (
-    <a key={key} href={href(to)} className={active === key ? 'on' : ''} aria-current={active === key ? 'page' : undefined}>
+    <a key={key} href={href(to)} className={section === key ? 'on' : ''} aria-current={section === key ? 'page' : undefined}>
       <svg viewBox="0 0 24 24" aria-hidden="true">{icon}</svg><span>{label}</span>
     </a>
   );

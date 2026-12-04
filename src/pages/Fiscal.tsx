@@ -15,10 +15,9 @@ import { ChecksList, collectChecks, CopyAmount, FiledCompare, Lexique, TodoCard,
 import { round2 } from '../domain/simulator.ts';
 import { LoanYearFields } from './FiscalLoan.tsx';
 import { reviewBilan } from '../domain/bilanReview.ts';
-import { navigate } from '../ui/router.ts';
+import { href, navigate } from '../ui/router.ts';
 import { BilanReviewSection } from './FiscalBilan.tsx';
 import { AssetsDetail, DeferredTracking, recapFromFoncier, recapFromReelBic, ResultRecap } from './FiscalRecap.tsx';
-import { href } from '../ui/router.ts';
 import { tdfcVisible } from '../data/tdfc.ts';
 
 interface Box { form: string; code: string; label: string; amount: number; property?: string }
@@ -155,6 +154,7 @@ export function FiscalPage() {
           </label>
           <Button onClick={() => void exportPdf()} disabled={!guide.length}>Dossier PDF</Button>
           <Button onClick={() => void exportXlsx()} disabled={!boxes.length}>Excel (.xlsx)</Button>
+          <a className="btn btn-secondary" href={href("/documents?categorie=fiscal")}>Documents fiscaux</a>
         </>} />
       {(draft || auto.state === 'saved') && <p className="autosave-line"><AutosaveStatus state={auto.state} savedAt={auto.savedAt} />{draft && <Button size="sm" onClick={() => void saveInputs()}>Enregistrer les saisies</Button>}</p>}
 

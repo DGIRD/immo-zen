@@ -1084,3 +1084,8 @@ h1 .info-tip, h2 .info-tip, h3 .info-tip { margin-left: .5rem; }
 /* Gestion déléguée (administrateur seul) */
 .plain-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; }
 .pill-block { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .6rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+
+/* sous-onglets d'un menu (Mes biens, Loyers et dépenses) */
+.section-tabs a { border-bottom: 2px solid transparent; padding: .6rem .8rem; color: var(--ink-soft); font-weight: 600; white-space: nowrap; text-decoration: none; }
+.section-tabs a:hover { color: var(--ink); }
+.section-tabs a.active { color: var(--sapin); border-bottom-color: var(--sapin); }
