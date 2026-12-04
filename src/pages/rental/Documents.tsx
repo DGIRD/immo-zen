@@ -118,7 +118,11 @@ export function DocumentList({ filter, scope }: { filter?: { property_id?: strin
   const [upload, setUpload] = useState(() => new URLSearchParams(location.hash.split('?')[1] ?? '').get('ajout') === 'document');
   const [dropped, setDropped] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [category, setCategory] = useState<DocumentCategory | ''>('');
+  // ?categorie=fiscal : lien depuis Impôts
+  const [category, setCategory] = useState<DocumentCategory | ''>(() => {
+    const c = new URLSearchParams((typeof location !== 'undefined' ? location.hash : '').split('?')[1] ?? '').get('categorie');
+    return c && c in DOC_CATEGORY_LABELS ? c as DocumentCategory : '';
+  });
   const folderCats = scope?.folder ? DOC_FOLDERS.find((f) => f.key === scope.folder)?.cats ?? null : null;
   const rows = useMemo(() => data.documents.filter((d) => {
     if (filter?.lease_id && d.lease_id !== filter.lease_id && !(filter.property_id && d.property_id === filter.property_id && !d.lease_id)) return false;

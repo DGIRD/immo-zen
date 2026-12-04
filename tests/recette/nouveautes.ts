@@ -288,11 +288,14 @@ async function main() {
   // ---------- filtre de période des loyers
   await c('LOY-19', async () => {
     await page.goto(url + '#/loyers');
-    const table = page.locator('table.dt-table').first();
-    await table.waitFor();
+    await page.locator('main h1', { hasText: 'Loyers et paiements' }).waitFor();
+    // filtres mémorisés par les étapes précédentes : tout afficher avant d'attendre le tableau
     const filter = page.locator('label.inline-select', { hasText: 'Afficher' }).locator('select');
     if (await filter.count()) await filter.selectOption('toutes');
     const period = page.locator('label.inline-select', { hasText: 'Période' }).locator('select');
+    if (await period.count()) await period.selectOption('');
+    const table = page.locator('table.dt-table').first();
+    await table.waitFor();
     const count = async () => { await page.waitForTimeout(250); // lignes mensuelles (sous l'en-tête de groupe « ▾ T3 nouveautés ») : seul bail du jeu d'essai
       return (await table.locator('tbody tr').allInnerTexts()).filter((t) => !t.includes('▾') && /(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre) \d{4}/.test(t)).length; };
     const all = await count();

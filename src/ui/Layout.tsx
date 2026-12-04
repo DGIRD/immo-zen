@@ -5,37 +5,22 @@ import { Button, Help, Modal } from './components.tsx';
 import { href } from './router.ts';
 import { AssistantButton } from './Assistant.tsx';
 import { AccountMenu, AddMenu, BottomTabs, SearchButton } from './Shell.tsx';
+import { NAV, SECTIONS, sectionOf } from './nav.ts';
+export { NAV, type NavItem } from './nav.ts';
 
-export interface NavItem {
-  key: string;
-  label: string;
-  path: string;
-  /** Lot de livraison si la rubrique n'est pas encore disponible. */
-  plannedLot?: 2 | 3;
-  /** Visible des seuls administrateurs. */
-  adminOnly?: boolean;
-  /** Rubrique du menu. */
-  group?: 'investir' | 'gerer' | 'papiers' | 'compte';
+/** Sous-onglets d'un menu qui regroupe plusieurs pages (Mes biens, Loyers et dépenses). */
+function SectionTabs({ active }: { active: string }) {
+  const section = sectionOf(active);
+  const pages = NAV.filter((n) => n.section && n.section === section);
+  if (pages.length < 2) return null;
+  return (
+    <nav className="section-tabs tabs" aria-label="Rubriques">
+      {pages.map((n) => (
+        <a key={n.key} href={href(n.path)} className={active === n.key ? 'active' : ''} aria-current={active === n.key ? 'page' : undefined}>{n.label}</a>
+      ))}
+    </nav>
+  );
 }
-
-const GROUPS: [NonNullable<NavItem['group']>, string][] = [['investir', 'Investir'], ['gerer', 'Gérer'], ['papiers', 'Papiers'], ['compte', 'Compte']];
-
-export const NAV: NavItem[] = [
-  { key: 'dashboard', label: 'Tableau de bord', path: '/' },
-  { key: 'prospection', label: 'Prospection', path: '/prospection', group: 'investir' },
-  { key: 'biens', label: 'Mes biens', path: '/biens', group: 'gerer' },
-  { key: 'locataires', label: 'Locataires et baux', path: '/locataires', group: 'gerer' },
-  { key: 'loyers', label: 'Loyers et paiements', path: '/loyers', group: 'gerer' },
-  { key: 'depenses', label: 'Dépenses', path: '/depenses', group: 'gerer' },
-  { key: 'documents', label: 'Documents', path: '/documents', group: 'papiers' },
-  { key: 'fiscal', label: 'Déclaration fiscale', path: '/declaration', group: 'papiers' },
-  { key: 'contacts', label: 'Contacts', path: '/contacts', group: 'papiers' },
-  { key: 'compte', label: 'Mon compte', path: '/compte', group: 'compte' },
-  { key: 'parametres', label: 'Paramètres', path: '/parametres', group: 'compte' },
-  { key: 'admin', label: 'Administration', path: '/admin', adminOnly: true, group: 'compte' },
-  // gestion déléguée : administrateur seul tant que la carte professionnelle G n'est pas délivrée (rien sur le site vitrine)
-  { key: 'gestion', label: 'Gestion déléguée', path: '/gestion', adminOnly: true, group: 'compte' },
-];
 
 export function Layout({ active, children }: { active: string; children: ReactNode }) {
   const { repo, toasts, dismissToast, conflict, sync, data, platform, portal } = useStore();
@@ -69,7 +54,7 @@ export function Layout({ active, children }: { active: string; children: ReactNo
         <button type="button" className="icon-btn nav-toggle" aria-expanded={open} aria-controls="main-nav" onClick={() => setOpen(!open)}>
           <span aria-hidden="true">☰</span><span className="sr-only">Menu</span>
         </button>
-        <a href={href('/')} className="brand">
+        <a href={href('/')} className="brand" title="Tableau de bord">
           <svg viewBox="0 0 32 32" aria-hidden="true" className="brand-mark"><path d="M4 17 16 6l12 11" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/><path d="M9 26h14" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/><circle cx="16" cy="19" r="2.4" fill="currentColor"/></svg>
           <span>Immo-Zen</span>
         </a>
@@ -83,29 +68,31 @@ export function Layout({ active, children }: { active: string; children: ReactNo
 
       <div className="body">
         <nav id="main-nav" className={`sidenav${open ? ' open' : ''}`} aria-label="Navigation principale">
-          {[['', ''] as [string, string], ...GROUPS].map(([g, title]) => {
-            const items = NAV.filter((n) => (n.group ?? '') === g && (!n.adminOnly || platform?.access.is_admin));
-            if (!items.length && !(g === 'gerer' && portal?.accounts.length)) return null;
-            return (
-              <div key={g || 'accueil'} className={`nav-group${g === 'compte' && !items.some((n) => n.adminOnly) ? ' nav-mobile-only' : ''}`}>
-                {title && <p className="nav-group-title">{g === 'compte' && items.some((n) => n.adminOnly) ? <><span className="nav-mobile-only">Compte</span><span className="nav-desktop-only">Administration</span></> : title}</p>}
-                <ul>
-                  {items.map((n) => (
-                    <li key={n.key} className={n.group === 'compte' && !n.adminOnly ? 'nav-mobile-only' : undefined}>
-                      <a href={href(n.path)} className={active === n.key ? 'active' : ''} aria-current={active === n.key ? 'page' : undefined}>
-                        <span>{n.label}</span>
-                        {n.plannedLot && <span className="soon" title={`Prévu au lot ${n.plannedLot}`}>lot {n.plannedLot}</span>}
-                      </a>
-                    </li>
-                  ))}
-                  {g === 'gerer' && !!portal?.accounts.length && <li><a href={href('/espace-locataire')}><span>Mon espace locataire</span></a></li>}
-                </ul>
-              </div>
-            );
-          })}
+          <div className="nav-group">
+            <ul>
+              {SECTIONS.filter((x) => !x.adminOnly || platform?.access.is_admin).map((x) => {
+                const on = sectionOf(active) === x.key;
+                return (
+                  <li key={x.key}>
+                    <a href={href(x.path)} className={on ? 'active' : ''} aria-current={on ? 'page' : undefined}><span>{x.label}</span></a>
+                  </li>
+                );
+              })}
+              {!!portal?.accounts.length && <li><a href={href('/espace-locataire')}><span>Mon espace locataire</span></a></li>}
+            </ul>
+          </div>
+          {/* téléphone : accueil, compte et réglages dans le tiroir (sur ordinateur, logo et menu du compte) */}
+          <div className="nav-group nav-mobile-only">
+            <p className="nav-group-title">Compte</p>
+            <ul>
+              {NAV.filter((n) => n.key === 'dashboard' || (n.account && (!n.adminOnly || platform?.access.is_admin))).map((n) => (
+                <li key={n.key}><a href={href(n.path)} className={active === n.key ? 'active' : ''} aria-current={active === n.key ? 'page' : undefined}><span>{n.label}</span></a></li>
+              ))}
+            </ul>
+          </div>
           <p className="tagline">Prospectez, investissez et gérez vos locations sereinement.</p>
         </nav>
-        <main className="content" id="contenu"><NewsletterPrompt />{children}</main>
+        <main className="content" id="contenu"><NewsletterPrompt /><SectionTabs active={active} />{children}</main>
       </div>
       <BottomTabs active={active} />
 

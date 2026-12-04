@@ -156,10 +156,26 @@ async function main() {
   });
 
   await step('menu complet, sans états des lieux', async () => {
+    // cinq menus (quatre pour un abonné : la gestion déléguée est réservée à l'administrateur)
+    await page.locator('#main-nav a', { hasText: 'Impôts' }).first().waitFor({ state: 'attached' });
+    const main = await page.locator('#main-nav .nav-group:not(.nav-mobile-only) a').allTextContents();
+    // démonstration : compte administrateur, la gestion déléguée apparaît
+    assert.deepEqual(main.map((x) => x.trim()).filter((x) => x !== 'Gestion déléguée'), ['Prospection', 'Mes biens', 'Loyers et dépenses', 'Impôts']);
+    assert.ok(main.length <= 5, `cinq menus au plus : ${main.join(', ')}`);
     const labels = await page.locator('#main-nav a').allInnerTexts();
-    for (const l of ['Tableau de bord', 'Prospection', 'Mes biens', 'Locataires et baux', 'Loyers et paiements', 'Dépenses', 'Contacts', 'Documents', 'Déclaration fiscale', 'Mon compte', 'Paramètres']) {
-      assert.ok(labels.some((x) => x.includes(l)), `menu : ${l}`);
-    }
+    for (const l of ['Tableau de bord', 'Mon compte', 'Paramètres']) assert.ok(labels.some((x) => x.includes(l)), `tiroir (téléphone) : ${l}`);
+    // sous-onglets
+    await page.locator('#main-nav').getByRole('link', { name: 'Mes biens' }).click();
+    await page.locator('.section-tabs a', { hasText: 'Contacts' }).waitFor();
+    assert.deepEqual((await page.locator('.section-tabs a').allInnerTexts()).map((x) => x.trim()), ['Mes biens', 'Locataires et baux', 'Documents', 'Contacts']);
+    await page.locator('#main-nav').getByRole('link', { name: 'Loyers et dépenses' }).click();
+    await page.locator('.section-tabs a', { hasText: 'Loyers et paiements' }).waitFor();
+    assert.deepEqual((await page.locator('.section-tabs a').allInnerTexts()).map((x) => x.trim()), ['Loyers et paiements', 'Dépenses']);
+    await page.locator('.section-tabs').getByRole('link', { name: 'Dépenses' }).click();
+    await page.getByRole('heading', { name: 'Dépenses' }).first().waitFor();
+    assert.equal(await page.locator('#main-nav a[aria-current=page]').innerText(), 'Loyers et dépenses');
+    await page.locator('.brand').click();
+    await page.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
     assert.ok(!labels.some((x) => x.includes('Simulateur')), 'plus de menu Simulateur : la simulation est celle de chaque bien');
     const js = await page.evaluate(async () => {
       const src = (document.querySelector('script[type=module]') as HTMLScriptElement).src;
@@ -1631,7 +1647,8 @@ async function main() {
     for (const t of ['Essentiel', 'Patrimoine', 'Pro']) await page.getByRole('heading', { name: t, exact: true }).waitFor();
     await page.getByText('199,00 €').waitFor();
     await page.getByText('Phase de lancement : toutes les fonctions sont ouvertes').waitFor();
-    await page.getByRole('link', { name: 'Administration' }).click();
+    await page.locator('.account-toggle').click();
+    await page.getByRole('menuitem', { name: 'Administration' }).click();
     await page.getByRole('heading', { name: 'Administration' }).waitFor();
     await page.getByRole('tab', { name: 'Offres et tarifs' }).click();
     assert.equal(await page.locator('.plan').count(), 7, 'trois formules × deux périodicités, et le pack fiscal');
@@ -1669,7 +1686,8 @@ async function main() {
 
   await step('administration : données de marché (Carte des loyers, plafonds, barème, taux d’usure, réglages)', async () => {
     await page.goto(url + '#/abonnement');
-    await page.getByRole('link', { name: 'Administration' }).click();
+    await page.locator('.account-toggle').click();
+    await page.getByRole('menuitem', { name: 'Administration' }).click();
     await page.getByRole('tab', { name: 'Données de marché' }).click();
     await page.getByRole('heading', { name: 'Carte des loyers' }).waitFor();
     await page.getByRole('heading', { name: 'Mises à jour automatiques' }).waitFor();

@@ -70,21 +70,27 @@ async function main() {
 
   await c('NAV-01', async () => {
     const seen: string[] = [];
-    for (const [label, heading] of [['Tableau de bord', 'Tableau de bord'], ['Prospection', 'Prospection'], ['Mes biens', 'Mes biens'], ['Locataires et baux', /Locataires et baux|Baux/], ['Loyers et paiements', 'Loyers et paiements'], ['Dépenses', 'Dépenses'], ['Contacts', 'Contacts'], ['Documents', 'Documents'], ['Déclaration fiscale', 'Déclaration fiscale'], ['Mon compte', 'Mon compte'], ['Paramètres', 'Paramètres']] as const) {
-      // Mon compte et Paramètres : menu du compte (en haut à droite) sur ordinateur
-      if (label === 'Mon compte' || label === 'Paramètres') {
-        await page.getByRole('button', { name: /Mon compte/ }).click();
-        await page.getByRole('menuitem', { name: label }).click();
-      } else await page.locator('#main-nav').getByRole('link', { name: label }).click();
-      // attendre le titre de la rubrique ouverte, pas celui de la page précédente encore affichée
+    // cinq menus ; sous-onglets dans Mes biens et Loyers et dépenses ; tableau de bord par le logo ; compte et paramètres dans le menu du compte
+    const pages: [string, string | RegExp, 'menu' | 'onglet' | 'logo' | 'compte', string][] = [
+      ['Tableau de bord', 'Tableau de bord', 'logo', ''], ['Prospection', 'Prospection', 'menu', 'Prospection'], ['Mes biens', 'Mes biens', 'menu', 'Mes biens'],
+      ['Locataires et baux', /Locataires et baux|Baux/, 'onglet', 'Mes biens'], ['Documents', 'Documents', 'onglet', 'Mes biens'], ['Contacts', 'Contacts', 'onglet', 'Mes biens'],
+      ['Loyers et dépenses', 'Loyers et paiements', 'menu', 'Loyers et dépenses'], ['Dépenses', 'Dépenses', 'onglet', 'Loyers et dépenses'],
+      ['Impôts', 'Déclaration fiscale', 'menu', 'Impôts'], ['Mon compte', 'Mon compte', 'compte', ''], ['Paramètres', 'Paramètres', 'compte', ''],
+    ];
+    for (const [label, heading, how, section] of pages) {
+      if (how === 'compte') { await page.getByRole('button', { name: /Mon compte/ }).click(); await page.getByRole('menuitem', { name: label }).click(); }
+      else if (how === 'logo') await page.locator('.brand').click();
+      else if (how === 'onglet') await page.locator('.section-tabs').getByRole('link', { name: label }).click();
+      else await page.locator('#main-nav').getByRole('link', { name: label }).click();
       await page.locator('main h1', { hasText: heading }).first().waitFor().catch(() => undefined);
       const h = await page.locator('main h1').first().innerText();
       assert.ok(typeof heading === 'string' ? h.includes(heading) : heading.test(h), `${label} → titre « ${h} »`);
-      assert.equal(await page.locator('#main-nav a[aria-current="page"]').count(), 1, `${label} : entrée active`);
-      if (label === 'Mon compte' || label === 'Paramètres') assert.ok(!(await page.locator('#main-nav a[aria-current="page"]').isVisible()), `${label} : entrée du menu mobile, masquée sur ordinateur`);
+      if (section) assert.equal((await page.locator('#main-nav .nav-group:not(.nav-mobile-only) a[aria-current="page"]').innerText()).trim(), section, `${label} : menu actif`);
       seen.push(label);
     }
-    return `${seen.length} rubriques ouvertes, entrée active signalée`;
+    const main = (await page.locator('#main-nav .nav-group:not(.nav-mobile-only) a').allTextContents()).map((x) => x.trim()).filter((x) => x !== 'Gestion déléguée');
+    assert.deepEqual(main, ['Prospection', 'Mes biens', 'Loyers et dépenses', 'Impôts']);
+    return `${seen.length} pages ouvertes depuis 4 menus (5 avec la gestion déléguée), leurs sous-onglets, le logo et le menu du compte`;
   });
 
   await c('NAV-03', async () => {
@@ -484,6 +490,7 @@ async function main() {
       if (sw > iw + 1) res.push(`${p} : ${sw}px`);
     }
     await mp.goto(url + '#/prospection'); await mp.reload();
+    await mp.locator('.dt-card, .prop-card').first().waitFor().catch(() => undefined);
     const cards = await mp.locator('.dt-card, .prop-card').count();
     await mp.screenshot({ path: join(shots, 'mobile-prospection.png'), fullPage: true });
     await m.close();
