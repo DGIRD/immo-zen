@@ -218,11 +218,17 @@ async function syncCarte(deps: SyncDeps, state: SyncState, res: SyncResult) {
 
 async function syncUsury(deps: SyncDeps, status: MarketStatus, res: SyncResult) {
   const have = new Set(status.usuryQuarters);
-  for (const q of [quarterOf(deps.today).quarter, nextQuarter(deps.today).quarter]) {
+  const current = quarterOf(deps.today).quarter;
+  for (const q of [current, nextQuarter(deps.today).quarter]) {
     if (have.has(q)) continue;
-    const r = await get(deps, usuryPageUrl(q), 'text/html');
-    if (r.status === 404) continue; // pas encore publié (publication à la fin du trimestre précédent)
-    if (!r.ok) throw new Error(`Taux d’usure ${q} : site de la Banque de France indisponible (HTTP ${r.status}).`);
+    const r = await get(deps, usuryPageUrl(q), 'text/html').catch(() => null);
+    if (r?.status === 404) continue; // pas encore publié (publication à la fin du trimestre précédent)
+    if (!r || !r.ok) {
+      // le site de la Banque de France refuse souvent les requêtes automatiques (HTTP 403) : pour le trimestre suivant,
+      // simple attente (saisie manuelle à la publication, rappelée par e-mail) ; incident seulement si le trimestre en cours manque
+      if (q !== current) { res.pending.push(`Taux d’usure ${q.replace('-Q', ', trimestre ')} : à saisir à la publication (site de la Banque de France inaccessible au robot${r ? `, HTTP ${r.status}` : ''})`); continue; }
+      throw new Error(`Taux d’usure ${q} du trimestre en cours manquants : site de la Banque de France inaccessible (${r ? `HTTP ${r.status}` : 'erreur réseau'}), à saisir manuellement.`);
+    }
     const rows = parseUsuryPage(await r.text(), q);
     await deps.db.insertUsury(rows);
     await deps.db.setState(`usure:${q}`, q, { lignes: rows.length });
@@ -262,6 +268,9 @@ export function reminderLines(status: MarketStatus, today: string): string[] {
     : `Barème des taux à 10, 15, 20 et 25 ans : à saisir pour ${MONTHS[Number(today.slice(5, 7)) - 1]}${status.benchmarkOn ? ` (dernier barème : ${frDate(status.benchmarkOn)})` : ' (aucun barème enregistré)'}.`);
   const q = quarterOf(today).quarter;
   if (!status.usuryQuarters.includes(q)) lines.push(`Taux d’usure du trimestre en cours (${q.replace('-Q', ', trimestre ')}) non chargés automatiquement : à saisir d’après la Banque de France.`);
+  // dernier mois du trimestre : les taux du trimestre suivant paraissent en fin de mois
+  const nq = nextQuarter(today).quarter;
+  if (Number(today.slice(5, 7)) % 3 === 0 && !status.usuryQuarters.includes(nq)) lines.push(`Taux d’usure du trimestre suivant (${nq.replace('-Q', ', trimestre ')}) : à saisir dès leur publication par la Banque de France, fin ${MONTHS[Number(today.slice(5, 7)) - 1]}.`);
   const year = Number(today.slice(0, 4));
   if (!status.vintages.length) lines.push('Carte des loyers : aucun millésime chargé (le chargement automatique n’a pas abouti).');
   else if (Math.max(...status.vintages) < year - 1) lines.push(`Carte des loyers : dernier millésime ${Math.max(...status.vintages)}, plus récent attendu (publication en décembre).`);
