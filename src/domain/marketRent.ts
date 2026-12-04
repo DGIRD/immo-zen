@@ -112,7 +112,7 @@ export const CAP_STATUS_LABELS: Record<CapStatus, string> = {
 /** Zone choisie quand le logement est hors du périmètre encadré d'une commune partiellement couverte. */
 export const HORS_ZONE = '__hors_zone__';
 
-export interface CapQuery { zone: string | null; rooms: number | null; year: number | null; furnished: boolean; today: string }
+export interface CapQuery { zone: string | null; rooms: number | null; year: number | null; furnished: boolean; today: string; /** Fin de l'encadrement (réglage) : au-delà, plafonds expirés. */ encadrementEnd?: string | null; /** Appartement ou maison (grilles distinctes au Pays basque, en Seine-Saint-Denis). */ kind?: PropertyType | null }
 
 /**
  * Plafonds de Paris arrivés au terme de leur année (30 juin) sans que l'arrêté suivant soit publié en données ouvertes :
@@ -123,6 +123,17 @@ export function awaitedParisYear(caps: RentCap[]): number | null {
   if (!caps.length || caps.some((c) => c.territory !== 'Paris' || !c.valid_to)) return null;
   const last = caps.map((c) => c.valid_to!).sort().at(-1)!;
   return /^\d{4}-06-30$/.test(last) ? Number(last.slice(0, 4)) : null;
+}
+
+/**
+ * Autres territoires : grille la plus récente terminée, encadrement toujours en vigueur : le nouvel arrêté n'est pas
+ * encore publié en données ouvertes. Renvoie le lendemain de la fin de la dernière grille (null sinon).
+ */
+export function awaitedGridFrom(caps: RentCap[], today: string, encadrementEnd: string | null = ENCADREMENT_END): string | null {
+  if (!caps.length || caps.some((c) => !c.valid_to)) return null;
+  const last = caps.map((c) => c.valid_to!).sort().at(-1)!;
+  if (last >= today || (encadrementEnd && today > encadrementEnd)) return null;
+  return new Date(Date.parse(`${last}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 }
 
 /** Libellé de la raison pour laquelle aucun plafond ne s'applique (null : plafond appliqué ou commune non encadrée). */
@@ -139,7 +150,8 @@ export function findCap(caps: RentCap[], q: CapQuery): { cap: RentCap | null; st
   if (!live.length) {
     if (caps.some((c) => c.valid_from > q.today)) return { cap: null, status: 'none', zones: [] };
     const awaitedYear = awaitedParisYear(caps);
-    return awaitedYear ? { cap: null, status: 'not_published', zones: [], awaitedYear } : { cap: null, status: 'expired', zones: [] };
+    if (awaitedYear) return { cap: null, status: 'not_published', zones: [], awaitedYear };
+    return awaitedGridFrom(caps, q.today, q.encadrementEnd === undefined ? ENCADREMENT_END : q.encadrementEnd) ? { cap: null, status: 'not_published', zones: [] } : { cap: null, status: 'expired', zones: [] };
   }
   const zones = zonesFor(live);
   if (q.zone === HORS_ZONE) return { cap: null, status: 'hors_zone', zones };
@@ -147,7 +159,9 @@ export function findCap(caps: RentCap[], q: CapQuery): { cap: RentCap | null; st
   if (!zone) return { cap: null, status: 'zone_needed', zones };
   if (!q.rooms || q.rooms < 1) return { cap: null, status: 'rooms_needed', zones };
   const rooms = Math.min(4, Math.round(q.rooms));
-  const sameKind = live.filter((c) => c.zone === zone && c.rooms === rooms && c.furnished === q.furnished);
+  // grille unique (« tous ») ou grille du type de logement ; type inconnu : appartement
+  const kind = q.kind === 'maison' ? 'maison' : 'appartement';
+  const sameKind = live.filter((c) => c.zone === zone && c.rooms === rooms && c.furnished === q.furnished && (!c.kind || c.kind === 'tous' || c.kind === kind));
   if (!sameKind.length) return { cap: null, status: 'not_found', zones };
   const periods = new Set(sameKind.map((c) => `${c.year_min}-${c.year_max}`));
   if (periods.size > 1 && !q.year) return { cap: null, status: 'year_needed', zones };
@@ -194,6 +208,10 @@ export interface MarketRent {
   /** Plafond légal (loyer de référence majoré × surface), €/mois hors charges. */
   capHc: number | null;
   capTerritory: string | null;
+  /** Loyers de référence et de référence majoré de la grille appliquée (€/m²/mois hors charges) et sa zone. */
+  capRef: number | null;
+  capMax: number | null;
+  capZone: string | null;
   capped: boolean;
   reliability: Reliability;
   reasons: string[];
@@ -249,7 +267,8 @@ export function computeMarketRent(i: MarketRentInput): MarketRent {
   }
   return {
     segment: ind.segment, vintage: ind.vintage, insee: ind.insee, libgeo: ind.libgeo, level: ind.level, fallback: !!i.fallback,
-    surface: s, coef, low, mid, high, marketHigh, hc, charges, capHc, capTerritory: i.cap?.territory ?? null, capped,
+    surface: s, coef, low, mid, high, marketHigh, hc, charges, capHc, capTerritory: i.cap?.territory ?? null,
+    capRef: i.cap?.ref ?? null, capMax: i.cap?.max ?? null, capZone: i.cap?.zone ?? null, capped,
     reliability: (['bonne', 'moyenne', 'faible'] as const)[rank], reasons,
   };
 }
@@ -291,11 +310,18 @@ export interface MarketRentSnapshot {
   /** Caractéristiques ayant servi au calcul : un changement relance le calcul automatique. */
   key?: string;
   cap_status?: CapStatus;
+  /** Grille appliquée : loyer de référence et loyer de référence majoré (€/m²), zone (repris dans le contrat de bail). */
+  cap_ref_m2?: number | null;
+  cap_max_m2?: number | null;
+  cap_zone?: string | null;
+  /** Zone trouvée d'après l'adresse (sinon choisie à la main). */
+  cap_zone_auto?: boolean;
 }
 
 export function snapshotOf(mr: MarketRent, on: string): MarketRentSnapshot {
   return {
     low: mr.low, mid: mr.mid, high: mr.high, hc: mr.hc, cap_hc: mr.capHc, cap_territory: mr.capTerritory, vintage: mr.vintage, segment: mr.segment,
     level: mr.level, reliability: mr.reliability, reasons: mr.reasons, coef: mr.coef, surface: mr.surface, source: 'auto', on,
+    cap_ref_m2: mr.capRef, cap_max_m2: mr.capMax, cap_zone: mr.capZone,
   };
 }

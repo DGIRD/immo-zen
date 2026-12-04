@@ -6,6 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { RepoError } from './repo.ts';
 import { DEFAULT_FURNISHED_COEF, DEFAULT_WIDE_THRESHOLD, ENCADREMENT_END, type RentCap, type RentIndicator, type RentSegment } from '../domain/marketRent.ts';
+import type { ZoneShape } from '../../supabase/functions/_shared/rnlr.ts';
 import { DEFAULT_RENEGOTIATION_GAP, USURY_2026_Q4, type RateBenchmark, type UsuryRate } from '../domain/loanRates.ts';
 
 export interface MarketConfig { rent_wide_threshold: number; furnished_coef: number; renegotiation_gap: number; /** fin de l'encadrement des loyers (plafonds chargés automatiquement) */ encadrement_end?: string | null }
@@ -13,14 +14,21 @@ export interface MarketConfig { rent_wide_threshold: number; furnished_coef: num
 export interface SyncRow { source: string; version: string; details: Record<string, unknown>; loaded_at: string }
 export const DEFAULT_MARKET_CONFIG: MarketConfig = { rent_wide_threshold: DEFAULT_WIDE_THRESHOLD, furnished_coef: DEFAULT_FURNISHED_COEF, renegotiation_gap: DEFAULT_RENEGOTIATION_GAP, encadrement_end: ENCADREMENT_END };
 
-export interface RentData { indicators: RentIndicator[]; caps: RentCap[]; config: MarketConfig }
+export interface RentData {
+  indicators: RentIndicator[]; caps: RentCap[]; config: MarketConfig;
+  /** Contours de zones d'encadrement proches du point donné (zone trouvée d'après l'adresse). */
+  shapes?: (ZoneShape & { territory: string })[];
+  /** Communes ayant des contours, et couvertes en partie ou non. */
+  coverage?: Record<string, { partial: boolean }>;
+}
+export interface GeoPoint { lat: number; lon: number }
 export interface LoanData { benchmarks: RateBenchmark[]; usury: UsuryRate[]; config: MarketConfig }
 export interface StoredCap extends RentCap { id: number }
 export interface IndicatorStat { vintage: number; segment: RentSegment; communes: number }
 
 export interface MarketApi {
   /** Indicateurs et plafonds des communes données ; null : migration non appliquée. */
-  rentData(insees: string[]): Promise<RentData | null>;
+  rentData(insees: string[], point?: GeoPoint | null): Promise<RentData | null>;
   loanData(): Promise<LoanData | null>;
   admin: {
     indicatorStats(): Promise<IndicatorStat[]>;
@@ -55,6 +63,7 @@ const toIndicator = (r: Record<string, unknown>): RentIndicator => ({
 const toCap = (r: Record<string, unknown>): StoredCap => ({
   id: n(r.id), territory: String(r.territory), insee: String(r.insee), zone: String(r.zone), rooms: n(r.rooms), year_min: nn(r.year_min), year_max: nn(r.year_max),
   furnished: !!r.furnished, ref: n(r.ref), max: n(r.max), min: n(r.min), valid_from: String(r.valid_from), valid_to: (r.valid_to as string | null) ?? null,
+  kind: (r.kind as RentCap['kind']) ?? 'tous', zone_code: (r.zone_code as string | null) ?? null,
 });
 const toUsury = (r: Record<string, unknown>): UsuryRate => ({
   quarter: String(r.quarter), borrower: r.borrower as UsuryRate['borrower'], bracket: r.bracket as UsuryRate['bracket'], average: nn(r.average), usury: n(r.usury),
@@ -64,7 +73,7 @@ const toConfig = (r: Record<string, unknown> | null): MarketConfig => (r ? {
   rent_wide_threshold: n(r.rent_wide_threshold), furnished_coef: n(r.furnished_coef), renegotiation_gap: n(r.renegotiation_gap),
   encadrement_end: r.encadrement_end === undefined ? ENCADREMENT_END : (r.encadrement_end as string | null),
 } : DEFAULT_MARKET_CONFIG);
-const capRow = (c: RentCap) => ({ territory: c.territory, insee: c.insee, zone: c.zone, rooms: c.rooms, year_min: c.year_min, year_max: c.year_max, furnished: c.furnished, ref: c.ref, max: c.max, min: c.min, valid_from: c.valid_from, valid_to: c.valid_to });
+const capRow = (c: RentCap) => ({ territory: c.territory, insee: c.insee, zone: c.zone, zone_code: c.zone_code ?? null, kind: c.kind ?? 'tous', rooms: c.rooms, year_min: c.year_min, year_max: c.year_max, furnished: c.furnished, ref: c.ref, max: c.max, min: c.min, valid_from: c.valid_from, valid_to: c.valid_to });
 
 const BATCH = 1000;
 
@@ -74,14 +83,23 @@ export function createSupabaseMarket(sb: SupabaseClient): MarketApi {
     return r.error ? DEFAULT_MARKET_CONFIG : toConfig(r.data as Record<string, unknown> | null);
   };
   return {
-    async rentData(insees) {
+    async rentData(insees, point) {
       const codes = [...new Set(insees.filter(Boolean))];
-      const [ind, caps] = await Promise.all([
+      const none = Promise.resolve({ data: [] as Record<string, unknown>[], error: null });
+      const [ind, caps, shapes, cov] = await Promise.all([
         sb.from('rent_market_indicators').select('*').in('insee', codes).order('vintage', { ascending: false }),
         sb.from('rent_caps').select('*').in('insee', codes),
+        point ? sb.from('rent_cap_zones').select('territory, zone_code, insee, unit_code, unit_name, partial, valid_from, valid_to, min_lon, min_lat, max_lon, max_lat, geometry')
+          .lte('min_lon', point.lon).gte('max_lon', point.lon).lte('min_lat', point.lat).gte('max_lat', point.lat).limit(60) : none,
+        point ? sb.from('rent_cap_zones').select('insee, partial').in('insee', codes).limit(1000) : none,
       ]);
       if (missing(ind.error)) return null;
-      return { indicators: (check(ind) as Record<string, unknown>[]).map(toIndicator), caps: caps.error ? [] : (caps.data as Record<string, unknown>[]).map(toCap), config: await config() };
+      const coverage: Record<string, { partial: boolean }> = {};
+      for (const r of (cov.error ? [] : cov.data ?? []) as Record<string, unknown>[]) coverage[String(r.insee)] = { partial: !!r.partial || !!coverage[String(r.insee)]?.partial };
+      return {
+        indicators: (check(ind) as Record<string, unknown>[]).map(toIndicator), caps: caps.error ? [] : (caps.data as Record<string, unknown>[]).map(toCap), config: await config(),
+        shapes: shapes.error ? [] : ((shapes.data ?? []) as unknown as (ZoneShape & { territory: string })[]), coverage,
+      };
     },
     async loanData() {
       const [b, u] = await Promise.all([

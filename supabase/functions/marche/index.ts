@@ -4,6 +4,7 @@
 //   - Carte des loyers (data.gouv.fr) : nouveau millésime ou fichier republié, chargé segment par segment ;
 //   - taux d'usure (page trimestrielle de la Banque de France) : trimestre en cours et suivant, dès publication ;
 //   - plafonds d'encadrement de Paris (données ouvertes de la Ville de Paris) : nouvelle année au 1er juillet ;
+//   - plafonds des autres territoires encadrés et contours des zones (jeu ouvert RNLR, data.gouv.fr) : à chaque nouvelle version ;
 //   - le 1er du mois : e-mail de rappel à l'adresse de support (barème des taux, arrêtés à vérifier).
 // Aucune clé d'API n'est nécessaire. Jeton de la planification : coffre « immozen_cron_secret » (ou secret CRON_SECRET).
 // Chaque exécution est inscrite dans job_runs (« marche ») ; une erreur apparaît dans Administration → Incidents
@@ -75,8 +76,16 @@ Deno.serve(async (req) => {
           check(await sb.from('usury_rates').upsert(rows, { onConflict: 'quarter,borrower,bracket', ignoreDuplicates: true }), 'Taux d’usure');
         },
         async replaceCaps(territory: string, rows: RentCap[]) {
-          const payload = rows.map(({ insee, zone, rooms, year_min, year_max, furnished, ref, max, min, valid_from, valid_to }) => ({ insee, zone, rooms, year_min, year_max, furnished, ref, max, min, valid_from, valid_to }));
-          return Number(check(await sb.rpc('iz_market_replace_caps', { p_territory: territory, p_rows: payload }), 'Plafonds'));
+          const payload = rows.map(({ insee, zone, zone_code, kind, rooms, year_min, year_max, furnished, ref, max, min, valid_from, valid_to }) => ({ insee, zone, zone_code: zone_code ?? null, kind: kind ?? 'tous', rooms, year_min, year_max, furnished, ref, max, min, valid_from, valid_to }));
+          let n = 0;
+          for (let i = 0; i < payload.length; i += CHUNK) {
+            // premier lot : remplace ; lots suivants : ajoutés (remplacement d'un territoire en plusieurs appels)
+            n += Number(check(await sb.rpc(i === 0 ? 'iz_market_replace_caps' : 'iz_market_append_caps', { p_territory: territory, p_rows: payload.slice(i, i + CHUNK) }), 'Plafonds'));
+          }
+          return n;
+        },
+        async replaceZones(territory, rows, reset) {
+          return Number(check(await sb.rpc('iz_market_replace_zones', { p_territory: territory, p_rows: rows, p_reset: reset }), 'Contours des zones'));
         },
         async queueReminder(subject, text, dedupe) {
           const cfg = await sb.from('app_config').select('support_email').maybeSingle();

@@ -7,6 +7,7 @@
  * Dépendances injectées (réseau, base) : testé dans tests/marketSync.test.ts avec des réponses simulées.
  */
 import { parseRentIndicatorsCsv, segmentFromFileName, type RentCap, type RentIndicator, type RentSegment } from './rentData.ts';
+import { parseRnlrCaps, parseRnlrPartial, parseRnlrShapes, parseRnlrZones, RNLR_BASE, RNLR_DATASET, RNLR_MIN_CAPS, type ZoneShape } from './rnlr.ts';
 
 export type UsuryBracket = 'moins_10' | '10_20' | '20_plus' | 'variable' | 'relais';
 export interface UsuryRow { quarter: string; borrower: 'particulier' | 'personne_morale'; bracket: UsuryBracket; average: number | null; usury: number; valid_from: string; valid_to: string }
@@ -129,6 +130,16 @@ export function parisInsee(r: Rec): string {
   return '75056';
 }
 
+/** Numéro du quartier administratif (1 à 80) : lien avec les contours des quartiers. */
+export function parisQuartier(r: Rec): string | null {
+  const q = num(field(r, 'id_quartier', 'c_qu', 'num_quartier'));
+  if (q && q >= 1 && q <= 80) return String(Math.round(q));
+  const c = String(field(r, 'c_quinsee', 'code_quartier_insee') ?? '');
+  // code INSEE du quartier 751AAQQ : QQ = numéro du quartier dans Paris (1 à 80)
+  if (/^751\d{4}$/.test(c)) { const n = Number(c.slice(5, 7)); if (n >= 1 && n <= 80) return String(n); }
+  return null;
+}
+
 /**
  * Plafonds de Paris d'une année (valables du 1er juillet au 30 juin suivant, et au plus tard à la fin de l'encadrement).
  * Une « zone » = un quartier administratif (le secteur de référence en dépend), rangé sous son arrondissement.
@@ -146,7 +157,7 @@ export function parseParisCaps(records: Rec[], year: number, encadrementEnd: str
     const secteur = field(r, 'id_zone', 'secteur');
     if (!rooms || !period || !ref || !max || !min || !(min <= ref && ref <= max)) continue;
     out.push({
-      territory: 'Paris', insee: parisInsee(r), zone: (quartier || (secteur !== undefined ? `Secteur ${secteur}` : 'Unique')).slice(0, 100),
+      territory: 'Paris', insee: parisInsee(r), zone: (quartier || (secteur !== undefined ? `Secteur ${secteur}` : 'Unique')).slice(0, 100), zone_code: parisQuartier(r), kind: 'tous',
       rooms: Math.min(4, Math.max(1, Math.round(rooms))), year_min: period[0], year_max: period[1],
       furnished: /meubl/.test(meuble) && !/non/.test(meuble),
       ref, max, min, valid_from: `${year}-07-01`, valid_to: validTo,
@@ -179,6 +190,8 @@ export interface SyncDeps {
     replaceIndicators(vintage: number, segment: RentSegment, rows: RentIndicator[]): Promise<number>;
     insertUsury(rows: UsuryRow[]): Promise<void>;
     replaceCaps(territory: string, rows: RentCap[]): Promise<number>;
+    /** Contours des zones d'un territoire ; `reset` : premier lot (efface les anciens). */
+    replaceZones(territory: string, rows: ZoneShape[], reset: boolean): Promise<number>;
     queueReminder(subject: string, body: string, dedupe: string): Promise<boolean>;
   };
 }
@@ -218,11 +231,17 @@ async function syncCarte(deps: SyncDeps, state: SyncState, res: SyncResult) {
 
 async function syncUsury(deps: SyncDeps, status: MarketStatus, res: SyncResult) {
   const have = new Set(status.usuryQuarters);
-  for (const q of [quarterOf(deps.today).quarter, nextQuarter(deps.today).quarter]) {
+  const current = quarterOf(deps.today).quarter;
+  for (const q of [current, nextQuarter(deps.today).quarter]) {
     if (have.has(q)) continue;
-    const r = await get(deps, usuryPageUrl(q), 'text/html');
-    if (r.status === 404) continue; // pas encore publié (publication à la fin du trimestre précédent)
-    if (!r.ok) throw new Error(`Taux d’usure ${q} : site de la Banque de France indisponible (HTTP ${r.status}).`);
+    const r = await get(deps, usuryPageUrl(q), 'text/html').catch(() => null);
+    if (r?.status === 404) continue; // pas encore publié (publication à la fin du trimestre précédent)
+    if (!r || !r.ok) {
+      // page du trimestre suivant créée mais pas encore publiée : la Banque de France répond 403 (et non 404) jusqu'à la
+      // publication, en fin de trimestre ; simple attente. Incident seulement si le trimestre en cours manque.
+      if (q !== current) { res.pending.push(`Taux d’usure ${q.replace('-Q', ', trimestre ')} : pas encore publiés par la Banque de France${r ? ` (HTTP ${r.status})` : ''}`); continue; }
+      throw new Error(`Taux d’usure ${q} du trimestre en cours manquants : site de la Banque de France inaccessible (${r ? `HTTP ${r.status}` : 'erreur réseau'}), à saisir manuellement.`);
+    }
     const rows = parseUsuryPage(await r.text(), q);
     await deps.db.insertUsury(rows);
     await deps.db.setState(`usure:${q}`, q, { lignes: rows.length });
@@ -250,6 +269,38 @@ async function syncParis(deps: SyncDeps, state: SyncState, status: MarketStatus,
   }
 }
 
+/**
+ * Plafonds de tous les territoires encadrés hors Paris et contours des zones (Paris compris), d'après le jeu ouvert RNLR
+ * (data.gouv.fr). Rechargés à chaque nouvelle version des fichiers.
+ */
+async function syncEncadrement(deps: SyncDeps, state: SyncState, status: MarketStatus, res: SyncResult) {
+  const r = await get(deps, `${DATAGOUV_DATASETS}${RNLR_DATASET}/`, 'application/json');
+  if (!r.ok) throw new Error(`Plafonds des villes encadrées : data.gouv.fr indisponible (HTTP ${r.status}).`);
+  const ds = await r.json() as { resources?: { url?: string; last_modified?: string; checksum?: { value?: string } | null }[] };
+  const files = ['loyers-reference.csv', 'zones.csv', 'communes.csv', 'zonages.geojson'];
+  const meta = (name: string) => (ds.resources ?? []).find((x) => (x.url ?? '').split('?')[0]!.endsWith(`/${name}`));
+  const version = [...files.map((f) => `${f}:${meta(f)?.checksum?.value || meta(f)?.last_modified || ''}`), `fin:${status.encadrementEnd ?? ''}`].join('|');
+  if (state.encadrement?.version === version) return;
+  if (deps.elapsed() > deps.budgetMs) { res.pending.push('Plafonds des villes encadrées'); return; }
+  const load = async (name: string) => {
+    const f = await get(deps, meta(name)?.url || `${RNLR_BASE}${name}`, name.endsWith('json') ? 'application/json' : 'text/csv,*/*');
+    if (!f.ok) throw new Error(`Plafonds des villes encadrées : ${name} indisponible (HTTP ${f.status}).`);
+    return f.text();
+  };
+  const [capsCsv, zonesCsv, communesCsv, geo] = await Promise.all(files.map(load));
+  const caps = parseRnlrCaps(capsCsv!, parseRnlrZones(zonesCsv!), { today: deps.today, encadrementEnd: status.encadrementEnd });
+  const total = [...caps.values()].reduce((s, l) => s + l.length, 0);
+  if (total < RNLR_MIN_CAPS) throw new Error(`Plafonds des villes encadrées : ${total} plafonds lus seulement, fichier incomplet ou format modifié.`);
+  const shapes = parseRnlrShapes(JSON.parse(geo!), parseRnlrPartial(communesCsv!), deps.today);
+  let nCaps = 0, nShapes = 0;
+  for (const [territory, rows] of caps) nCaps += await deps.db.replaceCaps(territory, rows);
+  for (const [territory, rows] of shapes) {
+    for (let i = 0; i < rows.length; i += 80) nShapes += await deps.db.replaceZones(territory, rows.slice(i, i + 80), i === 0);
+  }
+  await deps.db.setState('encadrement', version, { plafonds: nCaps, contours: nShapes, territoires: [...caps.keys()] });
+  res.loaded.push(`Plafonds des villes encadrées : ${nCaps} plafonds (${[...caps.keys()].join(', ')}), ${nShapes} contours de zones`);
+}
+
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const frDate = (d: string) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 
@@ -262,6 +313,9 @@ export function reminderLines(status: MarketStatus, today: string): string[] {
     : `Barème des taux à 10, 15, 20 et 25 ans : à saisir pour ${MONTHS[Number(today.slice(5, 7)) - 1]}${status.benchmarkOn ? ` (dernier barème : ${frDate(status.benchmarkOn)})` : ' (aucun barème enregistré)'}.`);
   const q = quarterOf(today).quarter;
   if (!status.usuryQuarters.includes(q)) lines.push(`Taux d’usure du trimestre en cours (${q.replace('-Q', ', trimestre ')}) non chargés automatiquement : à saisir d’après la Banque de France.`);
+  // dernier mois du trimestre : les taux du trimestre suivant paraissent en fin de mois
+  const nq = nextQuarter(today).quarter;
+  if (Number(today.slice(5, 7)) % 3 === 0 && !status.usuryQuarters.includes(nq)) lines.push(`Taux d’usure du trimestre suivant (${nq.replace('-Q', ', trimestre ')}) : à saisir dès leur publication par la Banque de France, fin ${MONTHS[Number(today.slice(5, 7)) - 1]}.`);
   const year = Number(today.slice(0, 4));
   if (!status.vintages.length) lines.push('Carte des loyers : aucun millésime chargé (le chargement automatique n’a pas abouti).');
   else if (Math.max(...status.vintages) < year - 1) lines.push(`Carte des loyers : dernier millésime ${Math.max(...status.vintages)}, plus récent attendu (publication en décembre).`);
@@ -272,12 +326,10 @@ export function reminderLines(status: MarketStatus, today: string): string[] {
     if (!t || c.valid_from > t.from) byTerritory.set(c.territory, { from: c.valid_from, to: c.valid_to });
   }
   for (const [t, v] of byTerritory) {
-    if (t === 'Paris') continue; // automatique
-    if (v.to && v.to < today) lines.push(`Plafonds de ${t} : expirés depuis le ${frDate(v.to)}. Chargez le nouvel arrêté ou prolongez la validité.`);
-    else if (v.to && v.to <= soon) lines.push(`Plafonds de ${t} : valables jusqu’au ${frDate(v.to)}. Vérifiez le nouvel arrêté ou la prolongation de l’encadrement.`);
-    else if (v.from <= addDays(today, -365)) lines.push(`Plafonds de ${t} : arrêté du ${frDate(v.from)}, probablement renouvelé depuis. Vérifiez le site de la préfecture.`);
+    // chargement automatique : signalé seulement quand la grille la plus récente est terminée (nouvel arrêté pas encore en données ouvertes)
+    if (v.to && v.to < today) lines.push(`Plafonds de ${t} : grille terminée le ${frDate(v.to)}, nouvel arrêté pas encore publié en données ouvertes (chargé automatiquement dès sa parution ; en attendant, le loyer haut de la Carte des loyers s’applique).`);
   }
-  if (!byTerritory.size || [...byTerritory.keys()].every((t) => t === 'Paris')) lines.push('Plafonds des territoires encadrés hors Paris : aucun chargé (Lille, Plaine Commune, Est Ensemble, Lyon et Villeurbanne, Montpellier, Bordeaux, Pays basque, Grenoble-Alpes Métropole).');
+  if (!byTerritory.size || [...byTerritory.keys()].every((t) => t === 'Paris')) lines.push('Plafonds des territoires encadrés hors Paris : aucun chargé, le chargement automatique n’a pas abouti (voir les échecs ci-dessous).');
   if (status.encadrementEnd && status.encadrementEnd >= today && status.encadrementEnd <= soon) {
     lines.push(`Fin de l’encadrement des loyers prévue le ${frDate(status.encadrementEnd)} sauf nouvelle loi : en cas de prolongation, mettez à jour la date dans Administration → Données de marché → Réglages.`);
   }
@@ -292,6 +344,7 @@ export async function syncMarket(deps: SyncDeps): Promise<SyncResult> {
   for (const [name, run] of [
     ['usure', () => syncUsury(deps, status, res)],
     ['paris', () => syncParis(deps, state, status, res)],
+    ['encadrement', () => syncEncadrement(deps, state, status, res)],
     ['carte', () => syncCarte(deps, state, res)],
   ] as const) {
     try { await run(); } catch (e) { res.errors.push(e instanceof Error ? e.message : String(e)); void name; }
@@ -305,7 +358,7 @@ export async function syncMarket(deps: SyncDeps): Promise<SyncResult> {
       `Immo-Zen – données de marché à mettre à jour (${MONTHS[Number(deps.today.slice(5, 7)) - 1]} ${deps.today.slice(0, 4)})`,
       ['Bonjour,', '', 'Rappel mensuel des données de marché d’Immo-Zen :', '', ...lines.map((l) => `- ${l}`), ...done, ...failed, '',
         'Saisie : Administration → Données de marché ({{APP_URL}}#/admin).',
-        'La Carte des loyers, les taux d’usure et les plafonds de Paris sont vérifiés et chargés automatiquement chaque nuit.'].join('\n'),
+        'La Carte des loyers, les taux d’usure et les plafonds d’encadrement de tous les territoires sont vérifiés et chargés automatiquement chaque nuit.'].join('\n'),
       `marche:rappel:${deps.today.slice(0, 7)}`,
     );
   }

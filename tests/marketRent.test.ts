@@ -102,7 +102,9 @@ test('encadrement : zone, pièces, année, meublé, validité', () => {
   assert.equal(findCap(caps, { ...q, zone: '1', rooms: null }).status, 'rooms_needed');
   assert.equal(findCap(caps, { ...q, zone: HORS_ZONE }).status, 'hors_zone'); // commune partiellement encadrée
   // après la fin de l'expérimentation, sans prolongation : retour au haut de la Carte des loyers
-  assert.equal(findCap(caps, { ...q, zone: '1', today: '2026-11-24' }).status, 'expired');
+  assert.equal(findCap(caps, { ...q, zone: '1', today: '2026-11-24', encadrementEnd: '2026-11-23' }).status, 'expired');
+  // encadrement prolongé : grille terminée, nouvel arrêté attendu
+  assert.equal(findCap(caps, { ...q, zone: '1', today: '2026-11-24', encadrementEnd: '2028-11-23' }).status, 'not_published');
   assert.equal(findCap([], q).status, 'none');
 });
 
@@ -114,9 +116,11 @@ test('plafonds de Paris : année suivante non encore publiée en données ouvert
   assert.equal(f.awaitedYear, 2026);
   assert.equal(capStatusMessage(f.status, f.awaitedYear), 'Plafonds 2026 non encore publiés en données ouvertes : loyer haut de la Carte des loyers');
   // fin de l'encadrement (date différente du 30 juin) : expirés
-  assert.equal(findCap([paris('2026-11-23')], { ...q, today: '2026-11-24' }).status, 'expired');
-  // autre territoire : expirés
-  assert.equal(findCap([{ ...paris('2026-06-30'), territory: 'Est Ensemble' }], q).status, 'expired');
+  assert.equal(findCap([paris('2026-11-23')], { ...q, today: '2026-11-24', encadrementEnd: '2026-11-23' }).status, 'expired');
+  // autre territoire : grille terminée, nouvel arrêté attendu (sans année)
+  const other = findCap([{ ...paris('2026-06-30'), territory: 'Est Ensemble' }], q);
+  assert.equal(other.status, 'not_published');
+  assert.equal(other.awaitedYear, undefined);
   assert.equal(capStatusMessage('ok'), null);
 });
 

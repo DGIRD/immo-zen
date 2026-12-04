@@ -13,6 +13,7 @@ import { Button, Checkbox, EmptyState, Help, NumberInput, PageHeader, Section, S
 import { href, navigate } from '../../ui/router.ts';
 import { useUpload } from './Documents.tsx';
 import { AddressFields } from '../../ui/AddressFields.tsx';
+import { RentComplementFields } from '../../ui/RentComplement.tsx';
 import type { Lease, Property } from '../../data/types.ts';
 
 const KIND_HELP: Record<ContractKind, string> = {
@@ -190,10 +191,15 @@ export function LeaseContractPage({ id }: { id: string }) {
                   <Checkbox label="Logement en zone tendue ou soumis à l’encadrement des loyers" checked={!!c.zone_tendue} onChange={(v) => set('zone_tendue', v)} />
                   {c.zone_tendue && (
                     <>
-                      <NumberInput label="Loyer de référence" suffix="€/m²" value={c.reference_rent ?? null} onChange={(v) => set('reference_rent', v)} />
-                      <NumberInput label="Loyer de référence majoré" suffix="€/m²" value={c.reference_rent_increased ?? null} onChange={(v) => set('reference_rent_increased', v)} />
-                      <NumberInput label="Complément de loyer" suffix="€" value={c.rent_complement ?? null} onChange={(v) => set('rent_complement', v)} />
-                      <TextInput label="Justification du complément" wide value={c.rent_complement_reason} onChange={(v) => set('rent_complement_reason', v || null)} />
+                      <NumberInput label="Loyer de référence" suffix="€/m²" value={c.reference_rent ?? null} onChange={(v) => set('reference_rent', v)}
+                        hint={property.market_rent?.cap_ref_m2 ? `Grille trouvée pour le bien${property.market_rent.cap_zone ? ` (${property.market_rent.cap_territory ?? ''}, ${property.market_rent.cap_zone})` : ''} : ${String(property.market_rent.cap_ref_m2).replace('.', ',')} €/m²` : 'Voir l’arrêté préfectoral ou le loyer de marché du bien (Mes biens)'} />
+                      <NumberInput label="Loyer de référence majoré" suffix="€/m²" value={c.reference_rent_increased ?? null} onChange={(v) => set('reference_rent_increased', v)}
+                        hint={property.market_rent?.cap_max_m2 ? `Grille trouvée pour le bien : ${String(property.market_rent.cap_max_m2).replace('.', ',')} €/m²` : undefined} />
+                      <div className="field-full">
+                        <RentComplementFields amount={c.rent_complement} reason={c.rent_complement_reason}
+                          onChange={(a, r) => setDraft({ ...c, rent_complement: a, rent_complement_reason: r })}
+                          rentHc={lease.rent_hc} capHc={c.reference_rent_increased && c.surface ? Math.round(c.reference_rent_increased * c.surface * 100) / 100 : null} dpe={property.dpe} />
+                      </div>
                     </>
                   )}
                 </>

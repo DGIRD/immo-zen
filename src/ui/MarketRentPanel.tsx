@@ -9,6 +9,7 @@ import {
 } from '../domain/marketRent.ts';
 import { lookupKey, lookupMarketRent, MarketRentError, missingForLookup, type LookupInput, type LookupResult } from '../domain/marketRentLookup.ts';
 import { locate } from '../domain/valuation.ts';
+import { RNLR_MENTION } from '../../supabase/functions/_shared/rnlr.ts';
 import { Button, NumberInput, Pill, Select } from './components.tsx';
 
 // mémoire de la session : une commune n'est lue qu'une fois
@@ -33,7 +34,10 @@ export interface MarketRentFields {
  * fiabilité, position du loyer saisi. `auto` : calcul dès que les caractéristiques changent (formulaires) ;
  * sinon sur demande (fiche). La fourchette n'est jamais reprise dans la simulation ou le bail sans clic (`actions`).
  */
-export function MarketRentPanel({ input, value, onChange, fields, rentHc, rentLabel = 'Loyer saisi', actions, auto = true, editable = true }: {
+/** Libellé d'une zone : numéro seul → « Zone 3 » ; nom de secteur ou de quartier tel quel. */
+export const zoneLabel = (z: string) => (z === HORS_ZONE ? 'Hors zone encadrée' : /^\d{1,3}$/.test(z) ? `Zone ${z}` : z);
+
+export function MarketRentPanel({ input, value, onChange, fields, rentHc, rentLabel = 'Loyer saisi', actions, auto = true, editable = true, complement }: {
   input: LookupInput;
   value: MarketRentSnapshot | null | undefined;
   onChange: (v: MarketRentSnapshot | null) => void | Promise<void>;
@@ -43,6 +47,8 @@ export function MarketRentPanel({ input, value, onChange, fields, rentHc, rentLa
   actions?: (v: MarketRentSnapshot) => ReactNode;
   auto?: boolean;
   editable?: boolean;
+  /** Complément de loyer compris dans le loyer saisi : seul le loyer de base est comparé au plafond. */
+  complement?: number | null;
 }) {
   const { repo } = useStore();
   const [busy, setBusy] = useState(false);
@@ -63,16 +69,16 @@ export function MarketRentPanel({ input, value, onChange, fields, rentHc, rentLa
     try {
       const r = await lookupMarketRent(full, today, {
         locate: cachedLocate,
-        rentData: (codes) => {
-          const k = codes.join(',');
-          if (!dataCache.has(k)) dataCache.set(k, repo.platform.market.rentData(codes).catch((e) => { dataCache.delete(k); throw e; }));
+        rentData: (codes, point) => {
+          const k = `${codes.join(',')}|${point ? `${point.lat.toFixed(5)},${point.lon.toFixed(5)}` : ''}`;
+          if (!dataCache.has(k)) dataCache.set(k, repo.platform.market.rentData(codes, point).catch((e) => { dataCache.delete(k); throw e; }));
           return dataCache.get(k)!;
         },
       });
       setLive(r);
       const cur = valueRef.current;
       // photographie : remplacée si les caractéristiques ont changé (ou sur demande), jamais une saisie manuelle
-      if (save || !cur || (cur.source === 'auto' && cur.key !== key)) await onChange({ ...snapshotOf(r.mr, today), key, cap_status: r.capStatus });
+      if (save || !cur || (cur.source === 'auto' && cur.key !== key)) await onChange({ ...snapshotOf(r.mr, today), key, cap_status: r.capStatus, cap_zone_auto: !!r.detectedZone && r.detectedZone.zone !== HORS_ZONE });
     } catch (e) {
       setLive(null);
       setError(e instanceof MarketRentError ? e.message : describeError(e));
@@ -87,7 +93,11 @@ export function MarketRentPanel({ input, value, onChange, fields, rentHc, rentLa
   }, [key, auto]);
 
   const v = value ?? null;
-  const pos = v && live ? rentPosition(rentHc, live.mr) : v ? rentPositionFromSnapshot(rentHc, v) : null;
+  const extra = complement && complement > 0 ? complement : 0;
+  // le plafond porte sur le loyer de base : le complément de loyer s'y ajoute
+  const baseRent = rentHc && extra ? Math.max(0, rentHc - extra) : rentHc;
+  const pos = v && live ? rentPosition(baseRent, live.mr) : v ? rentPositionFromSnapshot(baseRent, v) : null;
+  const detected = live?.detectedZone ?? null;
   const newer = v && live && v.source === 'auto' && v.key === key && v.vintage !== live.mr.vintage;
   const zones = live?.zones ?? [];
 
@@ -111,10 +121,11 @@ export function MarketRentPanel({ input, value, onChange, fields, rentHc, rentLa
             <NumberInput label="Coefficient meublé" value={coef} onChange={(x) => setCoef(x && x >= 1 && x <= 2 ? x : DEFAULT_FURNISHED_COEF)} hint="Appliqué au loyer d’une location vide (1,15 = +15 %)" />
           )}
           {fields.onYear && <NumberInput label="Année de construction" value={input.construction_year ?? null} onChange={(x) => fields.onYear!(x === null ? null : Math.round(x))} hint="Sert au plafond en zone encadrée" />}
-          {fields.onZone && zones.length > 1 && (
-            <Select label="Zone d’encadrement" value={input.rent_zone ?? null} onChange={fields.onZone} allowEmpty="À choisir"
-              options={[...zones.map((z) => [z, `Zone ${z}`] as const), [HORS_ZONE, 'Hors zone encadrée'] as const]}
-              hint="Voir la carte de l’arrêté préfectoral de la commune" />
+          {fields.onZone && (zones.length > 1 || (detected && !input.rent_zone)) && (
+            <Select label="Zone d’encadrement" value={input.rent_zone ?? null} onChange={fields.onZone}
+              allowEmpty={detected ? `D’après l’adresse : ${zoneLabel(detected.zone)}` : 'À choisir'}
+              options={[...zones.map((z) => [z, zoneLabel(z)] as const), [HORS_ZONE, 'Hors zone encadrée'] as const]}
+              hint={detected ? 'Trouvée d’après l’adresse : changez-la seulement si elle est erronée' : live?.zoneUndetected ? 'Zone non trouvée d’après l’adresse (indiquez le numéro de rue) : voir la carte de l’arrêté' : 'Voir la carte de l’arrêté préfectoral de la commune'} />
           )}
         </div>
       )}
@@ -132,7 +143,8 @@ export function MarketRentPanel({ input, value, onChange, fields, rentHc, rentLa
             </small>
           )}
           {v?.cap_hc != null && (
-            <p className="market-cap"><Pill tone="warn">Plafond légal</Pill> {money(v.cap_hc)} hors charges / mois{v.cap_territory ? ` (${v.cap_territory})` : ''} : loyer de référence majoré × surface. Il sert de loyer haut.</p>
+            <p className="market-cap"><Pill tone="warn">Plafond légal</Pill> {money(v.cap_hc)} hors charges / mois{v.cap_territory ? ` (${v.cap_territory}${v.cap_zone ? `, ${zoneLabel(v.cap_zone)}` : ''})` : ''} : loyer de référence majoré{v.cap_max_m2 ? ` (${eurM2(v.cap_max_m2, 1)}/m²)` : ''} × surface. Il sert de loyer haut{extra ? ' ; un complément de loyer justifié peut s’y ajouter' : ''}.
+              {detected && detected.zone !== HORS_ZONE && <> Zone trouvée d’après l’adresse{detected.unit ? ` (${detected.unit})` : ''}.</>}</p>
           )}
         </div>
         <div>
@@ -144,7 +156,7 @@ export function MarketRentPanel({ input, value, onChange, fields, rentHc, rentLa
           {v?.source === 'manuel' && <Pill>Saisie manuelle</Pill>}
           {pos && pos.position !== 'dans' && (
             <p className={`estimate-gap ${pos.position === 'dessous' ? '' : 'neg'}`} role="status">
-              {pos.position === 'plafond' ? `${rentLabel} au-dessus du plafond légal (+${frPct(pos.gapPct)} %) : non autorisé sans complément de loyer justifié.`
+              {pos.position === 'plafond' ? (extra ? `Loyer de base (${rentLabel.toLowerCase()} moins le complément de loyer) au-dessus du plafond légal (+${frPct(pos.gapPct)} %) : non autorisé.` : `${rentLabel} au-dessus du plafond légal (+${frPct(pos.gapPct)} %) : non autorisé sans complément de loyer justifié.`)
                 : pos.position === 'dessus' ? `${rentLabel} au-dessus du haut de marché (+${frPct(pos.gapPct)} %).`
                   : `${rentLabel} sous le bas de marché (${frPct(pos.gapPct)} %).`}
             </p>
@@ -153,6 +165,7 @@ export function MarketRentPanel({ input, value, onChange, fields, rentHc, rentLa
         </div>
       </div>
       {showWhy && v && <ul className="small">{v.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
+      {detected?.zone === HORS_ZONE && !input.rent_zone && <p className="note" role="status">D’après l’adresse, le logement est hors du périmètre encadré de la commune : pas de plafond légal.</p>}
       {live?.capMessage && <p className="note-warn note" role="status">{live.capMessage}{live.capStatus === 'expired' || live.capStatus === 'not_published' ? '.' : ''}</p>}
       {live?.encadreSansPlafond && <p className="note-warn note" role="status">Commune encadrée ({live.encadreSansPlafond}) : plafonds pas encore chargés dans Immo-Zen, le loyer haut ne tient pas compte du plafond légal. Vérifiez sur le simulateur officiel de la commune.</p>}
       {newer && <p className="note">Un millésime plus récent de la Carte des loyers est disponible ({live!.mr.vintage}). <Button size="sm" onClick={() => void run(true)}>Mettre à jour</Button></p>}
@@ -168,6 +181,7 @@ export function MarketRentPanel({ input, value, onChange, fields, rentHc, rentLa
       {error && <p className="form-error" role="alert">{error}</p>}
       <p className="muted small">
         Source : Carte des loyers {v?.vintage ?? ''} ({SOURCE_MENTION}){v?.segment ? `, ${SEGMENT_LABELS[v.segment].toLowerCase()}` : ''}{v?.on ? `, calculée le ${date(v.on)}` : ''}.
+        {v?.cap_hc != null ? ` Plafond : arrêté préfectoral${v.cap_territory === 'Paris' ? ' (données ouvertes de la Ville de Paris)' : `, d’après ${RNLR_MENTION.replace(/^Loyer Conforme, d’après les arrêtés préfectoraux d’encadrement des loyers/, 'le jeu de Loyer Conforme')}`} ; seul l’arrêté publié fait foi.` : ''}
         {' '}Loyers d’annonce d’une location vide, charges comprises, pour un bien type : repère indicatif, sans prise en compte de l’étage, du DPE, de l’état ou des extérieurs. Ne remplace ni l’avis d’un professionnel ni le plafond légal.
       </p>
     </div>

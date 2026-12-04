@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  carteSlug, nextQuarter, parisCapsUrl, parisInsee, parisPeriod, parseParisCaps, parseUsuryPage, quarterOf, reminderLines, syncMarket, usuryPageUrl,
+  carteSlug, nextQuarter, parisCapsUrl, parisInsee, parisPeriod, parisQuartier, parseParisCaps, parseUsuryPage, quarterOf, reminderLines, syncMarket, usuryPageUrl,
   type MarketStatus, type SyncDeps, type SyncState, type UsuryRow,
 } from '../supabase/functions/_shared/marketSync.ts';
 import type { RentCap, RentIndicator } from '../supabase/functions/_shared/rentData.ts';
@@ -69,8 +69,9 @@ test('plafonds de Paris : quartier, arrondissement, époque, meublé, validité'
   assert.equal(parisInsee({}), '75056');
   const caps = parseParisCaps([parisRec(), parisRec({ meuble_txt: 'meublé', ref: 40, max: 48, min: 28 }), parisRec({ piece: 5 }), parisRec({ ref: 50 })], 2026, '2026-11-23');
   assert.equal(caps.length, 3, 'ligne incohérente (référence > majoré) écartée');
-  assert.deepEqual(caps[0], { territory: 'Paris', insee: '75101', zone: "St-Germain-l'Auxerrois", rooms: 1, year_min: null, year_max: 1945, furnished: false,
+  assert.deepEqual(caps[0], { territory: 'Paris', insee: '75101', zone: "St-Germain-l'Auxerrois", zone_code: '1', kind: 'tous', rooms: 1, year_min: null, year_max: 1945, furnished: false,
     ref: 35.1, max: 42.1, min: 24.6, valid_from: '2026-07-01', valid_to: '2026-11-23' });
+  assert.equal(parisQuartier({ c_quinsee: '7511144' }), '44');
   assert.equal(caps[1]!.furnished, true);
   assert.equal(caps[2]!.rooms, 4, '5 pièces → 4 et plus');
   assert.equal(parseParisCaps([parisRec()], 2026, '2028-11-23')[0]!.valid_to, '2027-06-30', 'au plus tard le 30 juin suivant');
@@ -83,7 +84,9 @@ const carteCsv = (n: number) => [CSV_HEAD, ...Array.from({ length: n }, (_, i) =
 
 function fakeEnv(o: { today: string; usury?: Record<string, string>; carte?: Record<number, { title: string; last_modified: string; rows: number }[]>; paris?: Record<number, unknown[]>; state?: SyncState; status?: Partial<MarketStatus>; elapsed?: () => number }) {
   const calls: string[] = [];
-  const db = { indicators: [] as { vintage: number; segment: string; n: number }[], usury: [] as UsuryRow[], caps: [] as RentCap[], state: { ...(o.state ?? {}) } as SyncState, mails: [] as { subject: string; body: string; dedupe: string }[] };
+  // jeu des villes encadrées : sans fichiers dans le test, déjà à jour (aucun chargement)
+  const rnlrVersion = `loyers-reference.csv:|zones.csv:|communes.csv:|zonages.geojson:|fin:${o.status?.encadrementEnd === undefined ? '2026-11-23' : o.status.encadrementEnd ?? ''}`;
+  const db = { indicators: [] as { vintage: number; segment: string; n: number }[], usury: [] as UsuryRow[], caps: [] as RentCap[], state: { encadrement: { version: rnlrVersion }, ...(o.state ?? {}) } as SyncState, mails: [] as { subject: string; body: string; dedupe: string }[] };
   const res = (status: number, body: string, type = 'application/json') => new Response(body, { status, headers: { 'content-type': type } });
   const fetchFake = (async (input: string | URL | Request) => {
     const url = String(input);
@@ -100,6 +103,7 @@ function fakeEnv(o: { today: string; usury?: Record<string, string>; carte?: Rec
     }
     const q = /taux-dusure-(\d{4})-q(\d)$/.exec(url);
     if (q) { const html = o.usury?.[`${q[1]}-Q${q[2]}`]; return html ? res(200, html, 'text/html') : res(404, 'introuvable', 'text/html'); }
+    if (url.includes('encadrement-des-loyers-loyers-de-reference')) return res(200, JSON.stringify({ resources: [] }));
     const p = /annee%3A(\d{4})$/.exec(url);
     if (p) return res(200, JSON.stringify(o.paris?.[Number(p[1])] ?? []));
     return res(500, 'inattendu');
@@ -116,6 +120,7 @@ function fakeEnv(o: { today: string; usury?: Record<string, string>; carte?: Rec
       async replaceIndicators(vintage, segment, rows: RentIndicator[]) { db.indicators = db.indicators.filter((x) => !(x.vintage === vintage && x.segment === segment)); db.indicators.push({ vintage, segment, n: rows.length }); return rows.length; },
       async insertUsury(rows) { db.usury.push(...rows); },
       async replaceCaps(territory, rows) { db.caps = [...db.caps.filter((c) => c.territory !== territory), ...rows]; return rows.length; },
+      async replaceZones(_t, rows) { return rows.length; },
       async queueReminder(subject, body, dedupe) { if (db.mails.some((m) => m.dedupe === dedupe)) return false; db.mails.push({ subject, body, dedupe }); return true; },
     },
   };
@@ -195,8 +200,8 @@ test('rappel mensuel : barème, usure, millésime, arrêtés, fin de l’encadre
   };
   const l = reminderLines(status, '2026-11-01').join('\n');
   assert.match(l, /à saisir pour novembre \(dernier barème : 1 octobre 2026\)/);
-  assert.match(l, /Plafonds de Lille : valables jusqu’au 23 novembre 2026/);
-  assert.match(l, /Plafonds de Bordeaux : expirés depuis le 15 octobre 2026/);
+  assert.doesNotMatch(l, /Plafonds de Lille/, 'grille en cours : chargement automatique, rien à faire');
+  assert.match(l, /Plafonds de Bordeaux : grille terminée le 15 octobre 2026, nouvel arrêté pas encore publié/);
   assert.match(l, /Fin de l’encadrement des loyers prévue le 23 novembre 2026/);
   assert.doesNotMatch(l, /Plafonds de Paris/, 'Paris : automatique');
   assert.doesNotMatch(l, /Taux d’usure du trimestre en cours/, 'usure du trimestre chargée');
@@ -204,4 +209,20 @@ test('rappel mensuel : barème, usure, millésime, arrêtés, fin de l’encadre
   assert.match(l2, /déjà saisi pour ce mois/);
   assert.match(l2, /Taux d’usure du trimestre en cours \(2027, trimestre 1\)/);
   assert.match(l2, /dernier millésime 2023/);
+});
+
+test('taux d’usure : site bloqué (403) sur le trimestre suivant = attente, pas d’incident', async () => {
+  const status = { benchmarkOn: null, usuryQuarters: ['2026-Q4'], vintages: [2026], caps: [], encadrementEnd: '2028-11-23' };
+  const calls: string[] = [];
+  const fetch403 = (async (url: string) => { calls.push(String(url)); return new Response('blocked', { status: String(url).includes('banque-france') ? 403 : 404 }); }) as typeof fetch;
+  const db = { state: async () => ({}), setState: async () => {}, status: async () => status, replaceIndicators: async () => 0, insertUsury: async () => {}, replaceCaps: async () => 0, replaceZones: async () => 0, queueReminder: async () => true };
+  const r = await syncMarket({ fetch: fetch403, today: '2026-12-04', elapsed: () => 0, budgetMs: 1e6, db });
+  assert.ok(!r.errors.some((e) => /usure/i.test(e)), r.errors.join(' ; '));
+  assert.ok(r.pending.some((p) => /2027, trimestre 1/.test(p)));
+  // trimestre en cours manquant et site bloqué : incident
+  const r2 = await syncMarket({ fetch: fetch403, today: '2026-12-04', elapsed: () => 0, budgetMs: 1e6, db: { ...db, status: async () => ({ ...status, usuryQuarters: [] }) } });
+  assert.ok(r2.errors.some((e) => /2026-Q4 du trimestre en cours manquants/.test(e)));
+  // rappel de décembre : saisie des taux de janvier
+  assert.ok(reminderLines(status, '2026-12-01').some((l) => /trimestre suivant \(2027, trimestre 1\)/.test(l)));
+  assert.ok(!reminderLines(status, '2026-11-01').some((l) => /trimestre suivant/.test(l)));
 });
