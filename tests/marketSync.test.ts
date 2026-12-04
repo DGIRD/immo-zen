@@ -215,7 +215,7 @@ test('taux d’usure : site bloqué (403) sur le trimestre suivant = attente, pa
   const status = { benchmarkOn: null, usuryQuarters: ['2026-Q4'], vintages: [2026], caps: [], encadrementEnd: '2028-11-23' };
   const calls: string[] = [];
   const fetch403 = (async (url: string) => { calls.push(String(url)); return new Response('blocked', { status: String(url).includes('banque-france') ? 403 : 404 }); }) as typeof fetch;
-  const db = { state: async () => ({}), setState: async () => {}, status: async () => status, replaceIndicators: async () => 0, insertUsury: async () => {}, replaceCaps: async () => 0, queueReminder: async () => true };
+  const db = { state: async () => ({}), setState: async () => {}, status: async () => status, replaceIndicators: async () => 0, insertUsury: async () => {}, replaceCaps: async () => 0, replaceZones: async () => 0, queueReminder: async () => true };
   const r = await syncMarket({ fetch: fetch403, today: '2026-12-04', elapsed: () => 0, budgetMs: 1e6, db });
   assert.ok(!r.errors.some((e) => /usure/i.test(e)), r.errors.join(' ; '));
   assert.ok(r.pending.some((p) => /2027, trimestre 1/.test(p)));
