@@ -77,30 +77,42 @@ export function parseRnlrPartial(text: string): Set<string> {
   return new Set(table(text).filter((r) => /partie/i.test(r.perimetre ?? '') && /^[0-9AB]{5}$/.test(r.code_insee ?? '')).map((r) => r.code_insee!));
 }
 
+/** Noms de quartiers parisiens écrits comme dans les données de la Ville de Paris (zone enregistrée dans les fiches). */
+const PARIS_NAMES: Record<string, string> = {
+  'Arts-et-Métiers': 'Arts-et-Metiers', 'Odéon': 'Odeon', 'Javel': 'Javel 15Art', "Saint-Germain-l'Auxerrois": "St-Germain-l'Auxerrois",
+};
+export const parisZoneName = (n: string) => PARIS_NAMES[n] ?? n;
+/** Arrondissement d'un quartier administratif (4 quartiers par arrondissement, numérotés de 1 à 80). */
+export const parisQuartierInsee = (code: number) => `751${String(Math.ceil(code / 4)).padStart(2, '0')}`;
+
 /**
- * Plafonds par territoire (loyers-reference.csv), Paris excepté (chargé depuis les données de la Ville) : une ligne par
- * commune de la zone. Grilles encore valables, à venir, ou terminées depuis moins d'un an (dernière grille connue).
+ * Plafonds par territoire (loyers-reference.csv) : une ligne par commune de la zone, par quartier à Paris (inclus avec
+ * `paris`, quand la Ville n'a pas encore publié la grille en cours). Grilles encore valables, à venir, ou terminées depuis
+ * moins d'un an (dernière grille connue).
  */
-export function parseRnlrCaps(text: string, zones: Map<string, RnlrZone>, opts: { today: string; encadrementEnd?: string | null }): Map<string, RentCap[]> {
+export function parseRnlrCaps(text: string, zones: Map<string, RnlrZone>, opts: { today: string; encadrementEnd?: string | null; paris?: boolean }): Map<string, RentCap[]> {
   const keepFrom = addDays(opts.today, -366);
   const out = new Map<string, RentCap[]>();
   for (const r of table(text)) {
     const t = r.territoire ?? '';
-    if (!t || t === 'paris' || !RNLR_TERRITORIES[t]) continue;
+    if (!t || (t === 'paris' && !opts.paris) || !RNLR_TERRITORIES[t]) continue;
     const from = r.date_debut ?? '';
     if (!isDate(from)) continue;
     const to = capEnd(from, r.date_fin ?? '', opts.encadrementEnd ?? ENCADREMENT_END);
     if (to < keepFrom) continue;
+    const quartier = t === 'paris' ? num(r.quartier_code) : null;
+    if (t === 'paris' && !(quartier && quartier >= 1 && quartier <= 80 && r.quartier_nom)) continue;
     const z = zones.get(`${r.zonage}|${r.zone}`);
-    if (!z || !z.insees.length) continue;
+    if (t !== 'paris' && (!z || !z.insees.length)) continue;
     const rooms = num(r.nombre_pieces), ref = num(r.loyer_reference), max = num(r.loyer_reference_majore), min = num(r.loyer_reference_minore);
     if (!rooms || rooms < 1 || !ref || !max || !min || !(min <= ref && ref <= max)) continue;
     const kind: CapKind = r.type_logement === 'appartement' || r.type_logement === 'maison' ? r.type_logement : 'tous';
     const label = RNLR_TERRITORIES[t]!;
     const list = out.get(label) ?? [];
-    for (const insee of z.insees) {
+    const insees = quartier ? [parisQuartierInsee(quartier)] : z!.insees;
+    for (const insee of insees) {
       list.push({
-        territory: label, insee, zone: r.zone_nom || z.zone_nom, zone_code: r.zone, kind, rooms: Math.min(4, Math.round(rooms)),
+        territory: label, insee, zone: quartier ? parisZoneName(r.quartier_nom!) : r.zone_nom || z!.zone_nom, zone_code: quartier ? String(quartier) : r.zone, kind, rooms: Math.min(4, Math.round(rooms)),
         year_min: num(r.annee_construction_min), year_max: num(r.annee_construction_max), furnished: r.meuble === 'true',
         ref, max, min, valid_from: from, valid_to: to,
       });

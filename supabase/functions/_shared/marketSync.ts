@@ -288,12 +288,22 @@ async function syncEncadrement(deps: SyncDeps, state: SyncState, status: MarketS
     return f.text();
   };
   const [capsCsv, zonesCsv, communesCsv, geo] = await Promise.all(files.map(load));
-  const caps = parseRnlrCaps(capsCsv!, parseRnlrZones(zonesCsv!), { today: deps.today, encadrementEnd: status.encadrementEnd });
+  const caps = parseRnlrCaps(capsCsv!, parseRnlrZones(zonesCsv!), { today: deps.today, encadrementEnd: status.encadrementEnd, paris: true });
+  // Paris : données de la Ville en priorité ; grille du jeu ouvert seulement si elle est plus récente que la dernière année chargée
+  const villeYear = Math.max(0, ...Object.keys(state).filter((k) => /^paris:\d{4}$/.test(k)).map((k) => Number(k.slice(6))));
+  const paris = caps.get('Paris') ?? [];
+  const parisLatest = paris.reduce((m, c) => (c.valid_from > m ? c.valid_from : m), '');
+  caps.delete('Paris');
+  const parisFromRnlr = paris.length >= RNLR_MIN_CAPS && parisLatest > `${villeYear}-07-01`;
   const total = [...caps.values()].reduce((s, l) => s + l.length, 0);
   if (total < RNLR_MIN_CAPS) throw new Error(`Plafonds des villes encadrées : ${total} plafonds lus seulement, fichier incomplet ou format modifié.`);
   const shapes = parseRnlrShapes(JSON.parse(geo!), parseRnlrPartial(communesCsv!), deps.today);
   let nCaps = 0, nShapes = 0;
   for (const [territory, rows] of caps) nCaps += await deps.db.replaceCaps(territory, rows);
+  if (parisFromRnlr) {
+    const n = await deps.db.replaceCaps('Paris', paris);
+    res.loaded.push(`Plafonds de Paris ${parisLatest.slice(0, 4)} : ${n} plafonds (arrêté préfectoral, jeu ouvert ; données de la Ville pas encore publiées)`);
+  }
   for (const [territory, rows] of shapes) {
     for (let i = 0; i < rows.length; i += 80) nShapes += await deps.db.replaceZones(territory, rows.slice(i, i + 80), i === 0);
   }
