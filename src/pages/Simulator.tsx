@@ -13,6 +13,7 @@ import { autoProvisionMonthly, autoRecoverableAnnual, ENGINE_VERSION, normalizeI
 import { Button, Checkbox, Help, NumberInput, PageHeader, Section, Select, TextArea, TextInput } from '../ui/components.tsx';
 import { EstimatePanel, type EstimateFields } from '../ui/EstimatePanel.tsx';
 import { MarketRentPanel } from '../ui/MarketRentPanel.tsx';
+import { RentComplementFields } from '../ui/RentComplement.tsx';
 import { LoanRateHint, useLoanData } from '../ui/LoanRateHint.tsx';
 import { proposedRate, rateScenarios } from '../domain/loanRates.ts';
 import type { MarketRentSnapshot } from '../domain/marketRent.ts';
@@ -55,6 +56,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
     estimate_low: p?.estimate_low ?? null, estimate_high: p?.estimate_high ?? null, estimate_median: p?.estimate_median ?? null,
     estimate_on: p?.estimate_on ?? null, estimate_source: p?.estimate_source ?? null, estimate_details: p?.estimate_details ?? null,
     furnished: p?.furnished ?? null, construction_year: p?.construction_year ?? null, rent_zone: p?.rent_zone ?? null, market_rent: p?.market_rent ?? null,
+    rent_complement: p?.rent_complement ?? null, rent_complement_reason: p?.rent_complement_reason ?? null,
   });
   // nouvelle agence ou nouvel agent créés à l'enregistrement
   const [newAgency, setNewAgency] = useState('');
@@ -180,7 +182,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
       if (agentId === NEW) { const c = await create('pro_contacts', { kind: 'agent', name: newAgent.trim(), organization_id: agencyId } as never); if (!c) return false; agentId = (c as { id: string }).id; setNewAgent(''); }
       const bienOut: Partial<Property> = { ...bien, agency_id: agencyId, agent_id: agentId, title: bien.title.trim().slice(0, 200) };
       // estimation : envoyée seulement si renseignée (base pas encore migrée)
-      for (const k of ['estimate_low', 'estimate_high', 'estimate_median', 'estimate_on', 'estimate_source', 'estimate_details', 'furnished', 'construction_year', 'rent_zone', 'market_rent'] as const) if (bienOut[k] == null) delete bienOut[k];
+      for (const k of ['estimate_low', 'estimate_high', 'estimate_median', 'estimate_on', 'estimate_source', 'estimate_details', 'furnished', 'construction_year', 'rent_zone', 'market_rent', 'rent_complement', 'rent_complement_reason'] as const) if (bienOut[k] == null && !(k.startsWith('rent_complement') && linkedProp?.[k] != null)) delete bienOut[k];
       let prop: Property | null | undefined = linkedProp;
       // bien créé ou modifié par l'enregistrement précédent : sa dernière version
       const lp = lastProp.current;
@@ -308,11 +310,17 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
                   input={{ ...bien, surface: inputs.surface, chargesMonthly }}
                   onChange={(m) => setB('market_rent', m)}
                   fields={{ onFurnished: (v) => setB('furnished', v), onYear: (v) => setB('construction_year', v), onZone: (v) => setB('rent_zone', v) }}
-                  rentHc={live?.monthlyRent || null} rentLabel="Loyer de la simulation"
+                  rentHc={live?.monthlyRent || null} rentLabel="Loyer de la simulation" complement={bien.rent_complement}
                   actions={(m) => <>
                     <Button size="sm" onClick={() => applyMarketRange(m)}>Reprendre bas et haut dans la simulation</Button>
                     <Button size="sm" onClick={() => applyMarketMid(m)}>Utiliser le loyer central</Button>
                   </>} />
+                {bien.market_rent?.cap_hc != null || bien.rent_complement ? (
+                  <RentComplementFields amount={bien.rent_complement} reason={bien.rent_complement_reason}
+                    onChange={(a, r) => setBien((b) => ({ ...b, rent_complement: a, rent_complement_reason: r }))}
+                    rentHc={live?.monthlyRent || null} capHc={bien.market_rent?.cap_hc ?? null} dpe={bien.dpe} rentLabel="loyer de la simulation"
+                    onUseRent={(v) => { setInputs((i) => ({ ...i, rentMode: 'manuel', monthlyRent: v })); notify(`Loyer de la simulation : ${money(v)} hors charges (plafond + complément de loyer).`); }} />
+                ) : null}
               </Section>
             </>
           )}
@@ -531,7 +539,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
 }
 
 type Bien = Pick<Property, 'title' | 'address' | 'zip' | 'city' | 'property_type' | 'rooms' | 'dpe' | 'listing_url' | 'status'
-  | 'agency_id' | 'agent_id' | 'next_action' | 'follow_up_date' | 'visit_at' | 'comments' | 'vigilance' | 'furnished' | 'construction_year' | 'rent_zone' | 'market_rent'> & EstimateFields;
+  | 'agency_id' | 'agent_id' | 'next_action' | 'follow_up_date' | 'visit_at' | 'comments' | 'vigilance' | 'furnished' | 'construction_year' | 'rent_zone' | 'market_rent' | 'rent_complement' | 'rent_complement_reason'> & EstimateFields;
 const NEW = '__new__';
 function toLocalInput(iso: string): string {
   const d = new Date(iso);

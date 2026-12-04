@@ -109,6 +109,11 @@ export function defaultContract(ctx: ContractContext): LeaseContract {
     signed_on: ctx.today,
     clause_insurance: true,
     clause_neighbours: true,
+    // zone encadrée : grille trouvée pour le bien (loyer de marché), complément de loyer envisagé
+    ...(property.market_rent?.cap_max_m2 ? {
+      zone_tendue: true, reference_rent: property.market_rent.cap_ref_m2 ?? null, reference_rent_increased: property.market_rent.cap_max_m2,
+    } : {}),
+    ...(property.rent_complement ? { rent_complement: property.rent_complement, rent_complement_reason: property.rent_complement_reason ?? null } : {}),
   };
   return { ...base, ...(saved ?? {}), kind };
 }
@@ -197,8 +202,16 @@ export function checkContract(c: LeaseContract, ctx: ContractContext): { errors:
     if (!(c.energy_cost_min && c.energy_cost_max)) warnings.push('Estimation des dépenses annuelles d’énergie du DPE à indiquer (mention obligatoire).');
     if (c.zone_tendue) {
       if (!(c.reference_rent && c.reference_rent_increased)) warnings.push('Zone d’encadrement des loyers : indiquez le loyer de référence et le loyer de référence majoré (€/m²).');
-      else if (c.surface && lease.rent_hc > c.reference_rent_increased * c.surface + 0.005 && !(c.rent_complement && c.rent_complement > 0)) {
-        errors.push(`Loyer supérieur au loyer de référence majoré (${eur(c.reference_rent_increased * c.surface)}) : un complément de loyer justifié par des caractéristiques exceptionnelles est nécessaire.`);
+      else if (c.surface) {
+        // le plafond porte sur le loyer de base (loyer hors charges moins le complément de loyer)
+        const cap = c.reference_rent_increased * c.surface;
+        const extra = c.rent_complement && c.rent_complement > 0 ? c.rent_complement : 0;
+        const base = lease.rent_hc - extra;
+        if (base > cap + 0.5) {
+          errors.push(extra
+            ? `Loyer de base (${eur(base)}, hors complément) supérieur au loyer de référence majoré (${eur(cap)}) : non autorisé.`
+            : `Loyer supérieur au loyer de référence majoré (${eur(cap)}) : un complément de loyer justifié par des caractéristiques exceptionnelles est nécessaire.`);
+        } else if (extra && base < cap - 0.5) warnings.push(`Complément de loyer possible seulement si le loyer de base est fixé au loyer de référence majoré (${eur(cap)}) : loyer de base actuel ${eur(base)}.`);
       }
       if (c.rent_complement && c.rent_complement > 0 && !c.rent_complement_reason?.trim()) errors.push('Complément de loyer sans justification.');
       if (c.rent_complement && c.rent_complement > 0 && (property.dpe === 'F' || property.dpe === 'G')) errors.push('Complément de loyer interdit pour un logement classé F ou G.');

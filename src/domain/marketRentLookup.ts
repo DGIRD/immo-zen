@@ -6,9 +6,10 @@ import type { PropertyType } from '../data/types.ts';
 import type { RentData } from '../data/market.ts';
 import type { Located } from './valuation.ts';
 import {
-  arrondissementCode, capStatusMessage, computeMarketRent, ENCADRED_INSEE, findCap, pickIndicator, segmentFor,
+  arrondissementCode, capsInForce, capStatusMessage, computeMarketRent, ENCADRED_INSEE, findCap, HORS_ZONE, pickIndicator, segmentFor,
   type CapStatus, type MarketRent,
 } from './marketRent.ts';
+import { zoneAt } from '../../supabase/functions/_shared/rnlr.ts';
 
 export interface LookupInput {
   address?: string | null; zip?: string | null; city?: string | null;
@@ -23,6 +24,10 @@ export interface LookupResult {
   capStatus: CapStatus;
   capMessage: string | null;
   zones: string[];
+  /** Zone d'encadrement trouvée d'après l'adresse (HORS_ZONE : hors du périmètre encadré) et unité géographique (quartier, IRIS). */
+  detectedZone: { zone: string; unit: string | null } | null;
+  /** Commune encadrée dont la zone n'a pas pu être trouvée d'après l'adresse (adresse sans numéro, contour non numérisé). */
+  zoneUndetected: boolean;
   /** Territoire encadré dont les plafonds ne sont pas chargés. */
   encadreSansPlafond: string | null;
 }
@@ -46,7 +51,7 @@ export function missingForLookup(i: LookupInput): string | null {
 
 export async function lookupMarketRent(i: LookupInput, today: string, deps: {
   locate: (address: string | null | undefined, zip: string | null | undefined, city: string | null | undefined) => Promise<Located | null>;
-  rentData: (insees: string[]) => Promise<RentData | null>;
+  rentData: (insees: string[], point?: { lat: number; lon: number } | null) => Promise<RentData | null>;
 }): Promise<LookupResult> {
   const missing = missingForLookup(i);
   if (missing) throw new MarketRentError(missing);
@@ -54,7 +59,8 @@ export async function lookupMarketRent(i: LookupInput, today: string, deps: {
   if (!place) throw new MarketRentError('Adresse introuvable : vérifiez le code postal et la ville.');
   const arr = arrondissementCode(place.citycode, i.zip);
   const codes = arr ? [arr, place.citycode] : [place.citycode];
-  const data = await deps.rentData(codes);
+  const point = place.lat != null && place.lon != null ? { lat: place.lat, lon: place.lon } : null;
+  const data = await deps.rentData(codes, point);
   if (!data) throw new MarketRentError('Loyers de marché indisponibles : la base de données n’est pas à jour (migration du 30/10/2026 à exécuter).');
   const segment = segmentFor(i.property_type, i.rooms)!;
   const insee = codes.find((c) => data.indicators.some((r) => r.insee === c)) ?? codes[0]!;
@@ -64,7 +70,19 @@ export async function lookupMarketRent(i: LookupInput, today: string, deps: {
     : 'Aucun indicateur de loyer pour cette commune (Carte des loyers non chargée ou commune inconnue) : saisissez la fourchette à la main.');
   // plafonds de l'arrondissement et, à défaut de rattachement, de la commune entière (Paris : 75056)
   const caps = data.caps.filter((c) => c.insee === insee || (codes.includes(c.insee) && c.insee !== insee && !data.caps.some((x) => x.insee === insee)));
-  const found = findCap(caps, { zone: i.rent_zone ?? null, rooms: i.rooms ?? null, year: i.construction_year ?? null, furnished: !!i.furnished, today });
+  // zone d'après l'adresse, sauf choix explicite : contour qui contient le point, relié au plafond par son code
+  let zone = i.rent_zone ?? null;
+  let detectedZone: LookupResult['detectedZone'] = null;
+  const live = capsInForce(caps, today);
+  const multiZone = new Set(live.map((c) => c.zone)).size > 1;
+  if (!zone && point && live.length) {
+    const m = zoneAt(data.shapes ?? [], point.lon, point.lat, today, data.coverage?.[insee] ?? data.coverage?.[place.citycode] ?? null);
+    if (m.status === 'found') {
+      const c = live.find((x) => x.zone_code === m.zone_code && (!m.territory || x.territory === m.territory));
+      if (c) { zone = c.zone; detectedZone = { zone: c.zone, unit: m.unit }; }
+    } else if (m.status === 'hors_zone') { zone = HORS_ZONE; detectedZone = { zone: HORS_ZONE, unit: null }; }
+  }
+  const found = findCap(caps, { zone, rooms: i.rooms ?? null, year: i.construction_year ?? null, furnished: !!i.furnished, today, kind: i.property_type ?? null, encadrementEnd: data.config.encadrement_end ?? null });
   const mr = computeMarketRent({
     indicator: picked.indicator, fallback: picked.fallback, surface: i.surface!, furnished: !!i.furnished,
     furnishedCoef: i.furnishedCoef ?? data.config.furnished_coef, chargesMonthly: i.chargesMonthly ?? null, cap: found.cap,
@@ -72,7 +90,8 @@ export async function lookupMarketRent(i: LookupInput, today: string, deps: {
   });
   const encadre = ENCADRED_INSEE[insee] ?? ENCADRED_INSEE[place.citycode] ?? null;
   return {
-    mr, insee, capStatus: found.status, zones: found.zones,
+    mr, insee, capStatus: found.status, zones: found.zones, detectedZone,
+    zoneUndetected: !i.rent_zone && !detectedZone && multiZone,
     capMessage: capStatusMessage(found.status, found.awaitedYear),
     encadreSansPlafond: found.status === 'none' && encadre ? encadre : null,
   };

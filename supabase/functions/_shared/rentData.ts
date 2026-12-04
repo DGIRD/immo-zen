@@ -37,7 +37,12 @@ export interface RentCap {
   min: number;
   valid_from: string;
   valid_to: string | null;
+  /** Type de logement visé par la grille : « tous » (grille unique), appartement ou maison (grilles distinctes). */
+  kind?: CapKind;
+  /** Code de la zone : numéro du quartier administratif à Paris, zone ou secteur de l'arrêté ailleurs (lien avec les contours). */
+  zone_code?: string | null;
 }
+export type CapKind = 'tous' | 'appartement' | 'maison';
 
 /** Fin de l'expérimentation de l'encadrement (loi ELAN, art. 140, prolongée par la loi 3DS puis par la loi n° 2026-1072 du 21 novembre 2026), sauf nouvelle loi. */
 export const ENCADREMENT_END = '2028-11-23';

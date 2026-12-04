@@ -65,6 +65,9 @@ export interface Property extends Versioned {
   construction_year?: number | null;
   rent_zone?: string | null;
   market_rent?: MarketRentSnapshot | null;
+  /** Complément de loyer envisagé (zone encadrée) : montant mensuel et caractéristiques qui le justifient. */
+  rent_complement?: number | null;
+  rent_complement_reason?: string | null;
   /** Crédit d'un bien détenu. */
   loan_amount?: number | null;
   loan_rate?: number | null;

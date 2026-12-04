@@ -2,9 +2,10 @@ import { IRL_KEYS, IRL_VALUES, irlLabel, latestPublishedAt } from '../../domain/
 import { useMemo, useState } from 'react';
 import { usePlan, useStore } from '../../data/store.tsx';
 import { PlanLock } from '../../ui/PlanLock.tsx';
-import type { Insert, Lease, Property, Tenant } from '../../data/types.ts';
+import type { Insert, Lease, LeaseContract, Property, Tenant } from '../../data/types.ts';
 import { segmentFor, type MarketRentSnapshot } from '../../domain/marketRent.ts';
 import { MarketRentPanel } from '../../ui/MarketRentPanel.tsx';
+import { RentComplementFields } from '../../ui/RentComplement.tsx';
 import { date, money, money2, todayParis } from '../../domain/format.ts';
 import { LEASE_BACKLOG_WARN, leaseLedger, leaseStartIssue, leaseState, leaseTenants, monthLabel, pastChargeCount, startChangeImpact, tenantName, type StartChangeImpact } from '../../domain/rental.ts';
 import { syncLedgerWith } from './ledgerSync.ts';
@@ -186,6 +187,9 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
     charges_amount: prop?.charges_provision ?? 0, charges_mode: 'provision', deposit_amount: prop?.estimated_rent ?? 0, payment_day: 5,
     landlord_name: rs.landlord_name ?? '', landlord_address: rs.landlord_address ?? '', owner_confirmation_email: auto, receipt_auto_send: false,
     reminder_enabled: false, reminder_delay_days: 10,
+    // complément de loyer envisagé dans la prospection : repris dans le contrat
+    ...(prop?.rent_complement ? { contract: { kind: 'vide' as const, zone_tendue: true, rent_complement: prop.rent_complement, rent_complement_reason: prop.rent_complement_reason ?? null,
+      reference_rent: prop.market_rent?.cap_ref_m2 ?? null, reference_rent_increased: prop.market_rent?.cap_max_m2 ?? null } } : {}),
   });
   const currentTenantIds = existing ? data.leaseTenants.filter((x) => x.lease_id === existing.id).map((x) => x.tenant_id) : [];
   const [tenantIds, setTenantIds] = useState<string[]>(currentTenantIds);
@@ -200,6 +204,19 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
   if (!owned.length) return <EmptyState title="Aucun bien détenu" action={<Button onClick={() => navigate('/bien/nouveau?mode=owned')}>Ajouter un bien détenu</Button>}>Un bail ne peut concerner qu’un bien de la rubrique Mes biens.</EmptyState>;
   const hasCharges = existing ? data.charges.some((c) => c.lease_id === existing.id) : false;
   const selected = data.properties.find((p) => p.id === d.property_id);
+  const [relocSnap, setRelocSnap] = useState<MarketRentSnapshot | null>(null);
+  const capSnap = relocSnap ?? selected?.market_rent ?? null;
+  const contract: Partial<LeaseContract> = d.contract ?? {};
+  const setComplement = (a: number | null, r: string | null) => setD((x) => {
+    const c: LeaseContract = { ...(x.contract ?? {}), kind: x.contract?.kind ?? (x.furnished ? 'meuble' : 'vide'), rent_complement: a, rent_complement_reason: r };
+    // zone encadrée : loyers de référence de la grille appliquée, repris dans le contrat s'ils manquent
+    if (a) {
+      c.zone_tendue = true;
+      if (c.reference_rent == null && capSnap?.cap_ref_m2 != null) c.reference_rent = capSnap.cap_ref_m2;
+      if (c.reference_rent_increased == null && capSnap?.cap_max_m2 != null) c.reference_rent_increased = capSnap.cap_max_m2;
+    }
+    return { ...x, contract: c };
+  });
   const previous = selected ? data.leases.filter((l) => l.property_id === selected.id && l.id !== existing?.id).sort((a, b) => b.start_date.localeCompare(a.start_date))[0] : undefined;
 
   function computeErrors() {
@@ -337,11 +354,12 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
 
       {show(1) && <Section title="Durée et loyer">
         <div className="grid">
-          <Select label="Location" value={d.furnished ? 'meuble' : 'vide'} onChange={(v) => set('furnished', v === 'meuble')} options={[['vide', 'Vide'], ['meuble', 'Meublée']] as const} />
+          <Select label="Location" value={d.furnished ? 'meuble' : 'vide'} onChange={(v) => setD((x) => ({ ...x, furnished: v === 'meuble', ...(x.contract && (x.contract.kind === 'vide' || x.contract.kind === 'meuble') ? { contract: { ...x.contract, kind: v === 'meuble' ? 'meuble' : 'vide' } } : {}) }))} options={[['vide', 'Vide'], ['meuble', 'Meublée']] as const} />
           <TextInput label="Début du bail" type="date" required value={d.start_date} onChange={(v) => set('start_date', v)} error={errors.start_date} />
           <TextInput label="Fin du bail (facultatif)" type="date" value={d.end_date} onChange={(v) => set('end_date', v || null)} error={errors.end_date}
             hint="À renseigner au départ du locataire. Les échéances suivantes non réglées sont annulées." />
-          <NumberInput label="Loyer hors charges" suffix="€/mois" value={d.rent_hc} onChange={(v) => set('rent_hc', v ?? 0)} error={errors.rent_hc} />
+          <NumberInput label="Loyer hors charges" suffix="€/mois" value={d.rent_hc} onChange={(v) => set('rent_hc', v ?? 0)} error={errors.rent_hc}
+            hint={contract.rent_complement ? `Dont complément de loyer : ${money2(contract.rent_complement)}` : undefined} />
           <Select label="Charges" value={d.charges_mode ?? 'provision'} onChange={(v) => set('charges_mode', v ?? 'provision')} options={[['provision', 'Provision (régularisation annuelle)'], ['forfait', 'Forfait']] as const} error={errors.charges_mode} />
           <NumberInput label={d.charges_mode === 'forfait' ? 'Forfait de charges' : 'Provision sur charges'} suffix="€/mois" value={d.charges_amount} onChange={(v) => set('charges_amount', v ?? 0)} error={errors.charges_amount} />
           <div className="field">
@@ -352,10 +370,14 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
           <NumberInput label="Dépôt de garantie" suffix="€" value={d.deposit_amount} onChange={(v) => set('deposit_amount', v ?? 0)} error={errors.deposit_amount}
             hint="Suivi à part des loyers (encaissement et restitution dans la fiche du bail)." />
         </div>
+        {(capSnap?.cap_hc != null || contract.rent_complement) && (
+          <RentComplementFields amount={contract.rent_complement} reason={contract.rent_complement_reason} onChange={setComplement}
+            rentHc={d.rent_hc} capHc={capSnap?.cap_hc ?? null} dpe={selected?.dpe} rentLabel="loyer du bail" onUseRent={(v) => set('rent_hc', v)} />
+        )}
         <Help>Une modification manuelle du loyer s’applique aux échéances générées ensuite. Pour la révision annuelle, utilisez « Réviser le loyer » dans la fiche du bail.</Help>
       </Section>}
 
-      {!existing && show(1) && selected && <RelocationRent property={selected} lease={d} previous={previous} onUse={(v) => set('rent_hc', v)} />}
+      {!existing && show(1) && selected && <RelocationRent property={selected} lease={d} previous={previous} onUse={(v) => set('rent_hc', v)} onSnap={setRelocSnap} />}
 
       {show(2) && <Section title="Révision annuelle (IRL)" collapsible defaultOpen={!existing}
         summary={d.irl_enabled ? `Révision selon l’IRL${d.irl_base_label ? ` (${irlLabel(d.irl_base_label)})` : ''}` : 'Pas de révision'}
@@ -442,8 +464,9 @@ export async function reallocateLease(store: ReturnType<typeof useStore>, leaseI
 }
 
 /** Relocation d'un bien détenu : loyer de marché, plafond légal et loyer du dernier bail ; le loyer n'est repris que sur clic. */
-function RelocationRent({ property, lease, previous, onUse }: { property: Property; lease: Insert<Lease>; previous?: Lease; onUse: (rentHc: number) => void }) {
-  const [snap, setSnap] = useState<MarketRentSnapshot | null>(property.market_rent ?? null);
+function RelocationRent({ property, lease, previous, onUse, onSnap }: { property: Property; lease: Insert<Lease>; previous?: Lease; onUse: (rentHc: number) => void; onSnap?: (s: MarketRentSnapshot | null) => void }) {
+  const [snap, setSnapState] = useState<MarketRentSnapshot | null>(property.market_rent ?? null);
+  const setSnap = (s: MarketRentSnapshot | null) => { setSnapState(s); onSnap?.(s); };
   const charges = lease.charges_amount ?? null;
   // parking, local, terrain… : pas de loyer de marché publié
   if (!segmentFor(property.property_type, property.rooms)) return null;
@@ -452,7 +475,7 @@ function RelocationRent({ property, lease, previous, onUse }: { property: Proper
       {previous && <p className="small">Dernier bail : {money2(previous.rent_hc)} hors charges / mois{previous.end_date ? `, terminé le ${date(previous.end_date)}` : ''}.</p>}
       <MarketRentPanel value={snap} onChange={setSnap}
         input={{ ...property, furnished: !!lease.furnished, chargesMonthly: charges }}
-        rentHc={lease.rent_hc || null} rentLabel="Loyer du nouveau bail"
+        rentHc={lease.rent_hc || null} rentLabel="Loyer du nouveau bail" complement={lease.contract?.rent_complement ?? null}
         actions={(m) => <>
           {m.hc && <Button size="sm" onClick={() => onUse(m.hc!.mid)}>Utiliser le loyer central ({money2(m.hc.mid)} HC)</Button>}
           {m.cap_hc != null && <Button size="sm" onClick={() => onUse(m.cap_hc!)}>Utiliser le plafond légal ({money2(m.cap_hc)} HC)</Button>}
