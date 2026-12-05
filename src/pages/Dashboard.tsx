@@ -11,6 +11,7 @@ import { PaymentDialog } from './rental/common.tsx';
 import { patrimonyLines, patrimonyTotals } from '../domain/patrimony.ts';
 import { missingFields } from '../domain/personalInfo.ts';
 import { href, navigate } from '../ui/router.ts';
+import { CashChart, cashByMonth } from '../ui/CashChart.tsx';
 
 const PIPELINE: PropertyStatus[] = ['repere', 'a_contacter', 'informations_demandees', 'visite_a_programmer', 'visite_programmee', 'visite', 'offre_envisagee', 'offre_transmise', 'negociation', 'offre_acceptee', 'sous_compromis'];
 
@@ -62,6 +63,8 @@ export function DashboardPage() {
   const [pay, setPay] = useState<{ leaseId: string; month: string } | null>(null);
   const patrimony = useMemo(() => { const lines = patrimonyLines(data.properties, today); return lines.length ? patrimonyTotals(lines) : null; }, [data.properties, today]);
   const savings = data.settings?.personal_info?.savings ?? null;
+  const cash = useMemo(() => cashByMonth(data.payments, data.expenses, today), [data.payments, data.expenses, today]);
+  const hasCash = cash.some((m) => m.received || m.spent);
   const [hideStart, setHideStart] = useState(() => { try { return localStorage.getItem('immozen:demarrage-masque') === '1'; } catch { return false; } });
   const start: [boolean, string, string][] = [
     [v.owned.length > 0, 'Ajouter un bien détenu', '/bien/nouveau?mode=owned'],
@@ -121,6 +124,12 @@ export function DashboardPage() {
               <a className="figure link-figure" href={href('/biens')}><span className="figure-label">Patrimoine immobilier net</span><span className={`figure-value ${patrimony.net >= 0 ? 'pos' : 'neg'}`}>{money(patrimony.net)}</span><span className="figure-hint">valeur − capital restant dû</span></a>
               <a className="figure link-figure" href={href('/compte')}><span className="figure-label">Patrimoine total</span><span className="figure-value">{savings ? money(patrimony.net + savings) : '—'}</span><span className="figure-hint">{savings ? `dont épargne ${money(savings)}` : 'ajoutez votre épargne dans Mon compte'}</span></a>
             </div>
+          )}
+
+          {hasCash && (
+            <Section title="Loyers et dépenses sur 12 mois" className="dash-cash">
+              <CashChart data={cash} />
+            </Section>
           )}
 
           <div className="two-col dash-actions">

@@ -50,6 +50,8 @@ export function Layout({ active, children }: { active: string; children: ReactNo
         </div>
       )}
 
+      {/* clavier : aller directement au contenu (bouton, car le lien « #contenu » changerait de page avec le routage par ancre) */}
+      <button type="button" className="skip-link" onClick={() => document.getElementById('contenu')?.focus()}>Aller au contenu</button>
       <header className="topbar">
         <button type="button" className="icon-btn nav-toggle" aria-expanded={open} aria-controls="main-nav" onClick={() => setOpen(!open)}>
           <span aria-hidden="true">☰</span><span className="sr-only">Menu</span>
@@ -83,7 +85,7 @@ export function Layout({ active, children }: { active: string; children: ReactNo
           </div>
           <p className="tagline">Prospectez, investissez et gérez vos locations sereinement.</p>
         </nav>
-        <main className="content" id="contenu"><NewsletterPrompt /><SectionTabs active={active} />{children}</main>
+        <main className="content" id="contenu" tabIndex={-1}><NewsletterPrompt /><SectionTabs active={active} />{children}</main>
       </div>
       <BottomTabs active={active} />
 

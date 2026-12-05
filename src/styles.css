@@ -13,10 +13,12 @@
   --ink-soft: #52625e;
   --line: #d8e0dc;
   --line-strong: #b9c6c0;
+  /* bord des champs de saisie : contraste ≥ 3:1 avec le fond (WCAG 1.4.11) */
+  --field-border: #7d908a;
   --sapin: #1f4a45;
   --sapin-hover: #2a6159;
   --mousse: #e3ede7;
-  --ocre: #9a640f;
+  --ocre: #8a5a0d; /* 5:1 sur --ocre-tint (texte des pastilles « à surveiller ») */
   --ocre-tint: #f6ecd8;
   --brique: #a63a2a;
   --brique-tint: #f7e3df;
@@ -45,6 +47,7 @@
     --ink-soft: #a3b3ad;
     --line: #2c3a36;
     --line-strong: #3d4f4a;
+    --field-border: #6f837d;
     --sapin: #7fc2b3;
     --sapin-hover: #9ad3c6;
     --mousse: #1f322d;
@@ -68,6 +71,7 @@
     --ink-soft: #a3b3ad;
     --line: #2c3a36;
     --line-strong: #3d4f4a;
+    --field-border: #6f837d;
     --sapin: #7fc2b3;
     --sapin-hover: #9ad3c6;
     --mousse: #1f322d;
@@ -177,7 +181,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .field-full { grid-column: 1 / -1; }
 .field label, .label { font-size: .86rem; font-weight: 600; color: var(--ink-soft); }
 .field input, .field select, .field textarea, .dt-search, .cards-search, .inline-select select, .inline-select input, .exchange-form textarea, .vigilance-edit input {
-  width: 100%; min-height: 40px; padding: .5rem .65rem; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface);
+  width: 100%; min-height: 40px; padding: .5rem .65rem; border: 1px solid var(--field-border); border-radius: var(--radius); background: var(--surface);
 }
 .field textarea { min-height: 90px; resize: vertical; }
 .has-error input, .has-error select { border-color: var(--brique); }
@@ -536,7 +540,7 @@ button.figure { text-align: left; font: inherit; background: none; border: 0; bo
 .quick-add { display: grid; grid-template-columns: 9.5rem minmax(8rem, 1fr) minmax(10rem, 1.3fr) minmax(8rem, 1.5fr) 7rem auto; gap: .5rem; align-items: center; margin: 0 0 .8rem; padding: .6rem; border: 1px dashed var(--line-strong); border-radius: 10px; }
 .quick-add input, .quick-add select { min-width: 0; width: 100%; }
 @media (max-width: 760px) { .quick-add { grid-template-columns: 1fr 1fr; } .quick-add button { grid-column: 1 / -1; } }
-.row-delete { font-size: 1rem; opacity: .65; }
+.row-delete { font-size: 1rem; opacity: .8; }
 .row-delete:hover, .row-delete:focus-visible { opacity: 1; }
 .tax-amort { margin-bottom: 1rem; } .tax-amort > .label { margin: .3rem 0; }
 
@@ -633,7 +637,7 @@ button.figure { text-align: left; font: inherit; background: none; border: 0; bo
 .pay-line { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; white-space: nowrap; }
 .pay-note { cursor: help; color: var(--ink-soft); font-size: .9em; line-height: 1; padding: 0 .1rem; border-radius: 3px; }
 .pay-note:hover, .pay-note:focus-visible { color: var(--ardoise); outline: 1px solid var(--ardoise-tint); }
-.pay-line .row-delete { margin-left: auto; padding: 0 .25rem; font-size: .85em; opacity: .55; }
+.pay-line .row-delete { margin-left: auto; padding: 0 .25rem; font-size: .85em; opacity: .75; }
 .pay-line .row-delete:hover, .pay-line .row-delete:focus-visible { opacity: 1; }
 .doc-lines .link { text-align: left; }
 
@@ -1135,4 +1139,40 @@ h1 .info-tip, h2 .info-tip, h3 .info-tip { margin-left: .5rem; }
 /* tableau des loyers : sur un écran moyen, les détails et les boutons passent à la ligne plutôt que de pousser la dernière colonne hors de l'écran */
 @media (max-width: 1500px) {
   .dt-table .doc-lines .row { flex-wrap: wrap; justify-content: flex-start; }
+}
+
+/* accessibilité : lien d'évitement visible au clavier, textes d'aide lisibles */
+.skip-link { position: absolute; left: .75rem; top: -3rem; z-index: 100; padding: .5rem .8rem; border-radius: var(--radius); border: 0; background: var(--sapin); color: #fff; font-weight: 600; }
+.skip-link:focus { top: .5rem; }
+main.content:focus { outline: none; }
+.field > small { font-size: .82rem; line-height: 1.4; }
+.step-nav { display: flex; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin: 1.25rem 0 .5rem; }
+.step-nav .btn-primary { margin-left: auto; }
+/* tableau de bord : « Bien démarrer », puis « À faire », puis les chiffres */
+.dashboard > .start-list { order: -2; }
+.dashboard > .dash-actions { order: -1; margin-bottom: 1rem; }
+/* graphique encaissements / dépenses */
+.cash-chart { margin: 0; }
+.cash-legend { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; font-size: .85rem; margin-bottom: .4rem; }
+.cash-legend i, .cash-tip i { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; margin-right: .35rem; vertical-align: -1px; }
+.cash-plot { position: relative; }
+.cash-plot svg { width: 100%; height: auto; display: block; }
+.cash-grid { stroke: var(--line); stroke-dasharray: 3 3; }
+.cash-axis { stroke: var(--line-strong); }
+.cash-label { font-size: 11px; fill: var(--ink-soft); }
+.cash-plot g.dim path { opacity: .35; }
+.cash-tip { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; gap: .1rem; padding: .45rem .6rem; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: 0 6px 18px rgb(0 0 0 / .12); font-size: .8rem; pointer-events: none; white-space: nowrap; }
+.cash-table { margin-top: .4rem; }
+/* fiche de prospection : mode de saisie, sommaire collant, barre de cash-flow sur téléphone */
+.sim-topbar { display: flex; justify-content: space-between; align-items: center; gap: .5rem 1rem; flex-wrap: wrap; }
+.sim-mode button { font-size: .85rem; }
+.sim-toc { position: sticky; top: 53px; z-index: 6; display: flex; gap: .25rem 1rem; flex-wrap: wrap; padding: .5rem .25rem; margin: .25rem 0 .75rem; background: var(--paper); border-bottom: 1px solid var(--line); font-size: .88rem; }
+.anchor { scroll-margin-top: 110px; }
+#sim-resultats { scroll-margin-top: 110px; }
+.sim-mobile-bar { display: none; }
+@media (max-width: 760px) {
+  .sim-toc { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .sim-toc .link { white-space: nowrap; }
+  .sim-mobile-bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; position: fixed; left: .5rem; right: .5rem; bottom: calc(4.1rem + env(safe-area-inset-bottom)); z-index: 29; padding: .55rem .8rem; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); box-shadow: 0 6px 18px rgb(0 0 0 / .14); font: inherit; font-size: .88rem; color: var(--ink); }
+  .content:has(.sim-mobile-bar) { padding-bottom: 8rem; }
 }
