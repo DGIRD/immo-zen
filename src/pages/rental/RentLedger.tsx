@@ -73,12 +73,15 @@ export function RentLedger({ leaseFilter = '', onLeaseFilter, fixedLease = false
   const { viewById, leaseById, propertyById, leaseLabel, today } = useRental();
   const FILTERS: Filter[] = ['a_traiter', 'reste_du', 'reglee', 'a_venir', 'anomalies', 'toutes'];
   // Loyers et paiements : filtre et mois retrouvés au prochain passage ; ?afficher=… (tableau de bord) l'emporte
-  const asked = new URLSearchParams(location.hash.split('?')[1] ?? '').get('afficher') as Filter | null;
+  const query = new URLSearchParams(location.hash.split('?')[1] ?? '');
+  const asked = query.get('afficher') as Filter | null;
+  // ?mois=AAAA-MM (clic sur le graphique du tableau de bord) : tous les loyers de ce mois, quel que soit leur état
+  const askedMonth = !fixedLease && /^\d{4}-\d{2}$/.test(query.get('mois') ?? '') ? query.get('mois')! : null;
   const [filter, setFilter] = usePersistentState<Filter>(fixedLease ? null : 'loyers-afficher', initialFilter, (v) => FILTERS.includes(v as Filter),
-    !fixedLease && asked && FILTERS.includes(asked) ? asked : undefined);
+    askedMonth ? 'toutes' : !fixedLease && asked && FILTERS.includes(asked) ? asked : undefined);
   // fiche d'un bail : les mois annulés restent visibles (on vient souvent de les annuler) ; Loyers et paiements : sur demande
   const [withCancelled, setWithCancelled] = useState(fixedLease);
-  const [month, setMonth] = usePersistentState<string>(fixedLease ? null : 'loyers-mois', '', (v) => typeof v === 'string');
+  const [month, setMonth] = usePersistentState<string>(fixedLease ? null : 'loyers-mois', '', (v) => typeof v === 'string', askedMonth ?? undefined);
   const [pay, setPay] = useState<{ leaseId?: string; month?: string; mode: 'saisie' | 'confirmation' } | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [grid, setGrid] = useState<null | 'lignes' | 'paiements'>(null);
@@ -487,7 +490,7 @@ export function RentLedger({ leaseFilter = '', onLeaseFilter, fixedLease = false
                 <option value="mois">Ce mois-ci</option>
                 <option value="3mois">3 derniers mois</option>
                 {[...new Set(months.map((m) => m.slice(0, 4)))].map((y) => <option key={y} value={`annee:${y}`}>Année {y}</option>)}
-                <optgroup label="Un mois précis">{months.map((m) => <option key={m} value={m}>{monthLabel(`${m}-01`)}</option>)}</optgroup>
+                <optgroup label="Un mois précis">{/^\d{4}-\d{2}$/.test(month) && !months.includes(month) && <option value={month}>{monthLabel(`${month}-01`)}</option>}{months.map((m) => <option key={m} value={m}>{monthLabel(`${m}-01`)}</option>)}</optgroup>
               </select></label>
             <Button size="sm" className="desktop-only" onClick={() => setGrid(gridRows.length ? 'lignes' : 'paiements')} disabled={!gridRows.length && !scopePayments.length}>Modifier en grille</Button>
             {toolbarExtra}

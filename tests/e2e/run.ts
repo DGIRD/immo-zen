@@ -2067,6 +2067,18 @@ async function main() {
     await page.getByText('Voir en tableau').click();
     assert.equal(await page.locator('.cash-table tbody tr').count(), 12);
     await page.screenshot({ path: join(out, '64-tableau-de-bord-graphique.png'), fullPage: true });
+    // clic sur une barre : liste filtrée sur le mois (orange → Dépenses, bleue → Loyers et paiements)
+    const curMonth = await page.evaluate(() => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 7));
+    await page.getByRole('link', { name: /^Voir les dépenses de/ }).last().click();
+    await page.waitForURL(new RegExp(`#/depenses\\?mois=${curMonth}$`));
+    assert.equal(await page.locator('label.inline-select', { hasText: 'Année' }).locator('select').inputValue(), curMonth, 'dépenses filtrées sur le mois cliqué');
+    await page.goBack();
+    await page.getByRole('link', { name: /^Voir les loyers de/ }).last().click();
+    await page.waitForURL(new RegExp(`#/loyers\\?mois=${curMonth}$`));
+    assert.equal(await page.locator('label.inline-select', { hasText: 'Période' }).locator('select').inputValue(), curMonth, 'loyers filtrés sur le mois cliqué');
+    assert.equal(await page.locator('label.inline-select', { hasText: 'Afficher' }).locator('select').first().inputValue(), 'toutes');
+    await page.screenshot({ path: join(out, '64b-loyers-du-mois-depuis-graphique.png'), fullPage: true });
+    await page.goto(url + '#/');
     // historique des notifications : les messages passés restent consultables
     await page.getByRole('button', { name: /^Historique des notifications/ }).click();
     const hist = page.getByRole('dialog', { name: 'Historique des notifications' });

@@ -1,16 +1,19 @@
 /**
  * Encaissements et dépenses des 12 derniers mois : barres groupées par mois (deux séries, couleurs --viz-1 et --viz-2),
  * légende, info-bulle au survol et tableau équivalent pour les lecteurs d'écran.
+ * Un clic sur la barre des loyers ouvre Loyers et paiements filtré sur le mois, sur celle des dépenses la liste des dépenses du mois.
  */
 import { useMemo, useState } from 'react';
 import type { Expense, Payment } from '../data/types.ts';
 import { money } from '../domain/format.ts';
+import { navigate } from './router.ts';
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
 export interface CashMonth { month: string; label: string; received: number; spent: number }
 
-/** Totaux par mois : loyers encaissés (paiements) et dépenses payées (hors anciennes recettes « Loyer »). */
+/** Totaux par mois : loyers encaissés (paiements) et dépenses payées (hors anciennes recettes « Loyer »).
+ *  Les dépenses sont rangées par date de dépense, comme le filtre par mois de la page Dépenses, pour que les totaux concordent. */
 export function cashByMonth(payments: Payment[], expenses: Expense[], today: string, count = 12): CashMonth[] {
   const [y, m] = today.slice(0, 7).split('-').map(Number) as [number, number];
   const out: CashMonth[] = [];
@@ -23,10 +26,13 @@ export function cashByMonth(payments: Payment[], expenses: Expense[], today: str
   for (const p of payments) { const r = at.get(p.paid_on.slice(0, 7)); if (r) r.received += p.amount; }
   for (const e of expenses) {
     if (e.payment_status !== 'paye' || e.category === 'loyer') continue;
-    const r = at.get((e.paid_on ?? e.expense_date).slice(0, 7)); if (r) r.spent += e.amount;
+    const r = at.get(e.expense_date.slice(0, 7)); if (r) r.spent += e.amount;
   }
   return out.map((x) => ({ ...x, received: Math.round(x.received * 100) / 100, spent: Math.round(x.spent * 100) / 100 }));
 }
+
+const goRents = (month: string) => navigate(`/loyers?mois=${month}`);
+const goExpenses = (month: string) => navigate(`/depenses?mois=${month}`);
 
 export function CashChart({ data }: { data: CashMonth[] }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -56,8 +62,12 @@ export function CashChart({ data }: { data: CashMonth[] }) {
             const x0 = i * slot + (slot - (bar * 2 + 2)) / 2;
             return (
               <g key={d.month} className={hover != null && hover !== i ? 'dim' : ''}>
-                {/* zone de survol plus large que les barres */}
-                <rect x={i * slot} y={0} width={slot} height={H} fill="transparent" onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} />
+                {/* zones de clic plus larges que les barres : moitié gauche = loyers, moitié droite = dépenses */}
+                {([['loyers', d.received, i * slot, goRents, `Voir les loyers de ${d.label}`], ['depenses', d.spent, i * slot + slot / 2, goExpenses, `Voir les dépenses de ${d.label}`]] as const).map(([k, , x, go, label]) => (
+                  <rect key={k} x={x} y={0} width={slot / 2} height={H} fill="transparent" className="cash-hit" role="link" tabIndex={0} aria-label={label}
+                    onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} onClick={() => go(d.month)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(d.month); } }}><title>{label}</title></rect>
+                ))}
                 <path d={path(x0, d.received)} fill="var(--viz-1)" pointerEvents="none" />
                 <path d={path(x0 + bar + 2, d.spent)} fill="var(--viz-2)" pointerEvents="none" />
                 <text x={i * slot + slot / 2} y={H - 6} textAnchor="middle" className={`cash-label${(data.length - 1 - i) % 3 ? ' cash-label-minor' : ''}`}>{d.label}</text>
@@ -71,6 +81,7 @@ export function CashChart({ data }: { data: CashMonth[] }) {
             <span><i style={{ background: 'var(--viz-1)' }} />Encaissé {money(cur.received)}</span>
             <span><i style={{ background: 'var(--viz-2)' }} />Dépensé {money(cur.spent)}</span>
             <span className={cur.received - cur.spent >= 0 ? 'pos' : 'neg'}>Solde {money(Math.round((cur.received - cur.spent) * 100) / 100)}</span>
+            <span className="muted small">Cliquez sur une barre pour le détail</span>
           </div>
         )}
       </div>
@@ -78,7 +89,7 @@ export function CashChart({ data }: { data: CashMonth[] }) {
         <summary className="small">Voir en tableau</summary>
         <table className="dt-table compact">
           <thead><tr><th>Mois</th><th className="num">Loyers encaissés</th><th className="num">Dépenses payées</th><th className="num">Solde</th></tr></thead>
-          <tbody>{data.map((d) => <tr key={d.month}><td>{d.label}</td><td className="num">{money(d.received)}</td><td className="num">{money(d.spent)}</td><td className="num">{money(Math.round((d.received - d.spent) * 100) / 100)}</td></tr>)}</tbody>
+          <tbody>{data.map((d) => <tr key={d.month}><td>{d.label}</td><td className="num"><a href={`#/loyers?mois=${d.month}`}>{money(d.received)}</a></td><td className="num"><a href={`#/depenses?mois=${d.month}`}>{money(d.spent)}</a></td><td className="num">{money(Math.round((d.received - d.spent) * 100) / 100)}</td></tr>)}</tbody>
         </table>
       </details>
     </figure>
