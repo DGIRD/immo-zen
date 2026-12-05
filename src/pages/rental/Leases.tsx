@@ -11,7 +11,7 @@ import { LEASE_BACKLOG_WARN, leaseLedger, leaseStartIssue, leaseState, leaseTena
 import { syncLedgerWith } from './ledgerSync.ts';
 import { round2 } from '../../domain/simulator.ts';
 import { DataTable, type Column } from '../../ui/DataTable.tsx';
-import { Button, Checkbox, EmptyState, Help, InfoTip, Modal, NumberInput, PageHeader, Section, Select, Tabs, TextArea, TextInput, useConfirm } from '../../ui/components.tsx';
+import { Button, Checkbox, EmptyState, focusFirstError, Help, InfoTip, Modal, NumberInput, PageHeader, Section, Select, Tabs, TextArea, TextInput, useConfirm } from '../../ui/components.tsx';
 import { navigate } from '../../ui/router.ts';
 import { LeaseBadge, useRental } from './common.tsx';
 import { AccessPill, useTenantAccess } from './TenantAccess.tsx';
@@ -250,7 +250,7 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
     const e = computeErrors();
     const mine = Object.fromEntries(Object.entries(e).filter(([k]) => STEP_FIELDS[step]!.includes(k)));
     setErrors(mine);
-    if (Object.keys(mine).length) return;
+    if (Object.keys(mine).length) { focusFirstError(); return; }
     setStep((x) => Math.min(x + 1, LEASE_STEPS.length - 1));
     window.scrollTo?.({ top: 0 });
   }
@@ -283,7 +283,7 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
   }
 
   async function save() {
-    if (!validate()) return;
+    if (!validate()) { setTimeout(focusFirstError, 0); return; }
     if (!(await confirmDates())) return;
     setBusy(true);
     try {

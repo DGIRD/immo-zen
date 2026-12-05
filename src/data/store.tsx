@@ -80,10 +80,24 @@ export function StoreProvider({ repo, children }: { repo: Repo; children: ReactN
   const sessionRef = useRef<SessionInfo | null>(null);
   sessionRef.current = session;
 
+  const toastTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
   const notify = useCallback((message: string, tone: Toast['tone'] = 'ok', action?: Toast['action']) => {
-    const id = ++toastId.current;
-    setToasts((t) => [...t.slice(-3), { id, message, tone, action }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === 'error' ? 9000 : action ? 10000 : 4000);
+    // limite de formule : lien direct vers les formules
+    if (!action && /formule supérieure/.test(message)) action = { label: 'Voir les formules', run: () => { location.hash = '#/abonnement'; } };
+    const delay = tone === 'error' ? 9000 : action ? 10000 : 4000;
+    const arm = (id: number) => {
+      clearTimeout(toastTimers.current.get(id));
+      toastTimers.current.set(id, setTimeout(() => { toastTimers.current.delete(id); setToasts((t) => t.filter((x) => x.id !== id)); }, delay));
+    };
+    setToasts((t) => {
+      // même message déjà affiché : pas de doublon, son délai repart
+      const same = t.find((x) => x.message === message && x.tone === tone);
+      if (same) { arm(same.id); return t; }
+      const id = ++toastId.current;
+      arm(id);
+      // trois notifications visibles au plus : la plus ancienne laisse la place
+      return [...t.slice(-2), { id, message, tone, action }];
+    });
   }, []);
   const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 

@@ -345,6 +345,7 @@ async function main() {
     assert.equal(await val('Provision sur charges', '50'), '50', 'valeur modifiée à la main conservée');
     await page.screenshot({ path: join(out, '19-simulateur-loyer-m2.png'), fullPage: true });
     // dossier de financement pour la banque : endettement calculé, PDF téléchargé
+    await page.getByRole('button', { name: /^Documents/ }).click(); // dossiers banque et offre d’achat : menu « Documents »
     await page.getByRole('button', { name: 'Dossier banque particulier' }).click();
     const bank = page.getByRole('dialog', { name: 'Dossier de financement · particulier' });
     await bank.getByLabel('Emprunteur(s)').fill('Alex Test');
@@ -360,6 +361,7 @@ async function main() {
     await bankPdf.saveAs(bankFile);
     assert.equal((await readFile(bankFile)).subarray(0, 5).toString(), '%PDF-');
     // dossier SCI à l'IS : bouton et document distincts
+    await page.getByRole('button', { name: /^Documents/ }).click(); // dossiers banque et offre d’achat : menu « Documents »
     await page.getByRole('button', { name: 'Dossier banque SCI à l’IS' }).click();
     const sci = page.getByRole('dialog', { name: 'Dossier de financement · SCI à l’IS' });
     await sci.getByLabel('Dénomination').fill('Exemple Invest');

@@ -74,7 +74,7 @@ export function useAutosave(o: {
 /** Indication discrète de l'enregistrement automatique (à côté du titre ou des actions). */
 export function AutosaveStatus({ state, savedAt, invalidText = 'Complétez les champs signalés pour enregistrer' }: { state: AutosaveState; savedAt: Date | null; invalidText?: string }) {
   const text = {
-    idle: 'Enregistrement automatique',
+    idle: 'Enregistrement automatique : aucune action nécessaire',
     pending: 'Modifications en cours…',
     saving: 'Enregistrement…',
     saved: savedAt ? `Enregistré à ${timeHM(savedAt)}` : 'Enregistré',
