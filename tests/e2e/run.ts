@@ -876,7 +876,7 @@ async function main() {
       T('20/11/2024', 'BRICO', 'Compte La banque postal', '-40,00 € ', 'Divers', '', 'Parking détenu'),
     ].join('\n');
     await page.goto(url + '#/depenses');
-    await page.getByRole('button', { name: 'Importer (Excel, CSV)' }).click();
+    await page.getByRole('button', { name: 'Importer un relevé (Excel, CSV)' }).click();
     const dlg = page.locator('dialog[open]');
     await dlg.getByLabel(/collez les lignes/).fill(text);
     await dlg.getByRole('button', { name: 'Analyser le texte collé' }).click();
@@ -919,7 +919,7 @@ async function main() {
     await pie.getByRole('button', { name: 'Retirer le filtre' }).click();
     assert.equal(await catSelect.inputValue(), '');
     // réimport : rien n'est ajouté
-    await page.getByRole('button', { name: 'Importer (Excel, CSV)' }).click();
+    await page.getByRole('button', { name: 'Importer un relevé (Excel, CSV)' }).click();
     await dlg.getByLabel(/collez les lignes/).fill(text);
     await dlg.getByRole('button', { name: 'Analyser le texte collé' }).click();
     await dlg.getByText('6 déjà importée(s)').waitFor();
@@ -941,7 +941,7 @@ async function main() {
       T(fr(next), 'VIR LOYER SUIVANT', '825,50', 'Loyer', 'Parking détenu'),
     ].join('\n');
     await page.goto(url + '#/depenses');
-    await page.getByRole('button', { name: 'Importer (Excel, CSV)' }).click();
+    await page.getByRole('button', { name: 'Importer un relevé (Excel, CSV)' }).click();
     let dlg = page.locator('dialog[open]');
     await dlg.getByLabel(/collez les lignes/).fill(text);
     await dlg.getByRole('button', { name: 'Analyser le texte collé' }).click();
@@ -2067,6 +2067,33 @@ async function main() {
     await page.getByText('Voir en tableau').click();
     assert.equal(await page.locator('.cash-table tbody tr').count(), 12);
     await page.screenshot({ path: join(out, '64-tableau-de-bord-graphique.png'), fullPage: true });
+    // historique des notifications : les messages passés restent consultables
+    await page.getByRole('button', { name: /^Historique des notifications/ }).click();
+    const hist = page.getByRole('dialog', { name: 'Historique des notifications' });
+    assert.ok(await hist.locator('.history-item').count() > 0, 'historique non vide');
+    await page.keyboard.press('Escape');
+    // relevé bancaire : une seule entrée depuis « + Nouveau »
+    await page.getByRole('button', { name: 'Nouveau' }).first().click();
+    await page.getByRole('menuitem', { name: /Relevé bancaire/ }).click();
+    await page.getByRole('heading', { name: 'Importer un relevé bancaire (dépenses et loyers)' }).waitFor();
+    await page.keyboard.press('Escape');
+  });
+
+  await step('ergonomie : choix du profil à l’arrivée, étapes adaptées', async () => {
+    const c2 = await browser.newContext({ locale: 'fr-FR', timezoneId: 'Europe/Paris', viewport: { width: 1360, height: 900 } });
+    const p2 = await c2.newPage();
+    await p2.goto(url);
+    await p2.getByRole('heading', { name: 'Commencez par un premier bien' }).waitFor();
+    await p2.getByRole('button', { name: /Je cherche mon premier investissement/ }).click();
+    await p2.getByRole('heading', { name: 'Ajouter un bien en prospection' }).waitFor();
+    await p2.getByLabel('Titre du bien *').fill('Profil prospection');
+    await p2.getByText(/Enregistré à/).waitFor();
+    await p2.goto(url + '#/');
+    const sec = p2.locator('section.start-list');
+    await sec.getByText('Lancer la simulation de rentabilité').waitFor();
+    await sec.getByText(/Profil : Je cherche mon premier investissement/).waitFor();
+    await p2.screenshot({ path: join(out, '65-profil-prospection.png'), fullPage: true });
+    await c2.close();
   });
 
   await step('déconnexion : purge des données locales privées', async () => {

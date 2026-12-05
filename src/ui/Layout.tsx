@@ -4,7 +4,7 @@ import { useStore } from '../data/store.tsx';
 import { Button, Help, Modal } from './components.tsx';
 import { href } from './router.ts';
 import { AssistantButton } from './Assistant.tsx';
-import { AccountMenu, AddMenu, BottomTabs, SearchButton } from './Shell.tsx';
+import { AccountMenu, AddMenu, BottomTabs, HistoryMenu, SearchButton } from './Shell.tsx';
 import { NAV, SECTIONS, sectionOf } from './nav.ts';
 export { NAV, type NavItem } from './nav.ts';
 
@@ -63,6 +63,7 @@ export function Layout({ active, children }: { active: string; children: ReactNo
         <div className="topbar-right">
           <SearchButton />
           <AddMenu />
+          <HistoryMenu />
           <AssistantButton page={active} />
           <AccountMenu />
         </div>
@@ -72,7 +73,10 @@ export function Layout({ active, children }: { active: string; children: ReactNo
         <nav id="main-nav" className={`sidenav${open ? ' open' : ''}`} aria-label="Navigation principale">
           <div className="nav-group">
             <ul>
-              {SECTIONS.filter((x) => !x.adminOnly || platform?.access.is_admin).map((x) => {
+              {/* profil « propriétaire » ou « déclaration » : la prospection passe en fin de menu */}
+              {(['proprietaire', 'declaration'].includes(String((data.settings?.ui_prefs as Record<string, unknown> | undefined)?.profil ?? ''))
+                ? [...SECTIONS.filter((x) => x.key !== 'prospection'), ...SECTIONS.filter((x) => x.key === 'prospection')] : SECTIONS)
+                .filter((x) => !x.adminOnly || platform?.access.is_admin).map((x) => {
                 const on = sectionOf(active) === x.key;
                 return (
                   <li key={x.key}>

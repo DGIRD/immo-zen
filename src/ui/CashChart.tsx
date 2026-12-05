@@ -31,7 +31,7 @@ export function cashByMonth(payments: Payment[], expenses: Expense[], today: str
 export function CashChart({ data }: { data: CashMonth[] }) {
   const [hover, setHover] = useState<number | null>(null);
   const max = useMemo(() => Math.max(1, ...data.flatMap((d) => [d.received, d.spent])), [data]);
-  const W = 900, H = 170, top = 12, bottom = 22, slot = W / data.length, bar = Math.min(16, (slot - 10) / 2);
+  const W = 900, H = 176, top = 12, bottom = 30, slot = W / data.length, bar = Math.min(16, (slot - 10) / 2);
   const y = (v: number) => top + (H - top - bottom) * (1 - v / max);
   const base = H - bottom;
   /** Barre aux coins supérieurs arrondis (4 px), posée sur la ligne de base. */
@@ -60,7 +60,7 @@ export function CashChart({ data }: { data: CashMonth[] }) {
                 <rect x={i * slot} y={0} width={slot} height={H} fill="transparent" onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} />
                 <path d={path(x0, d.received)} fill="var(--viz-1)" pointerEvents="none" />
                 <path d={path(x0 + bar + 2, d.spent)} fill="var(--viz-2)" pointerEvents="none" />
-                <text x={i * slot + slot / 2} y={H - 6} textAnchor="middle" className="cash-label">{d.label}</text>
+                <text x={i * slot + slot / 2} y={H - 6} textAnchor="middle" className={`cash-label${(data.length - 1 - i) % 3 ? ' cash-label-minor' : ''}`}>{d.label}</text>
               </g>
             );
           })}

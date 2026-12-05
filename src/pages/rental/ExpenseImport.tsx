@@ -113,7 +113,7 @@ export function ExpenseImportDialog({ open, onClose }: { open: boolean; onClose:
   }
 
   return (
-    <Modal open={open} wide title="Importer des dépenses depuis un relevé" onClose={close}
+    <Modal open={open} wide title="Importer un relevé bancaire (dépenses et loyers)" onClose={close}
       footer={rows ? <>
         <Button onClick={reset}>Autre fichier</Button>
         <Button variant="primary" disabled={busy || !ready.length} onClick={() => void doImport()}>{busy ? 'Import…' : `Importer ${ready.length} ligne(s)`}</Button>

@@ -6,7 +6,7 @@ import { STATUS_LABELS, statusTone } from '../domain/labels.ts';
 import { isOwned, isRental, metrics, ownedCashflow } from '../domain/property.ts';
 import { revisionPlan } from '../domain/irl.ts';
 import { chargeViews, propertyRentalSummary } from '../domain/rental.ts';
-import { Button, EmptyState, PageHeader, Section } from '../ui/components.tsx';
+import { Button, PageHeader, Section } from '../ui/components.tsx';
 import { PaymentDialog } from './rental/common.tsx';
 import { patrimonyLines, patrimonyTotals } from '../domain/patrimony.ts';
 import { missingFields } from '../domain/personalInfo.ts';
@@ -15,8 +15,16 @@ import { CashChart, cashByMonth } from '../ui/CashChart.tsx';
 
 const PIPELINE: PropertyStatus[] = ['repere', 'a_contacter', 'informations_demandees', 'visite_a_programmer', 'visite_programmee', 'visite', 'offre_envisagee', 'offre_transmise', 'negociation', 'offre_acceptee', 'sous_compromis'];
 
+type Profile = 'prospection' | 'proprietaire' | 'declaration';
+/** Profils proposés à l'arrivée : premières étapes et premier écran adaptés. */
+const PROFILES: [Profile, string, string, string, string][] = [
+  ['prospection', 'Je cherche mon premier investissement', 'Repérer des annonces, estimer le prix, simuler la rentabilité, préparer le dossier banque.', '/bien/nouveau', 'Ajouter une annonce'],
+  ['proprietaire', 'J’ai déjà des biens en location', 'Baux, loyers et quittances, dépenses, cash-flow réel de chaque bien.', '/bien/nouveau?mode=owned', 'Ajouter un bien détenu'],
+  ['declaration', 'Je viens surtout pour ma déclaration', 'Revenus fonciers ou LMNP : les cases à remplir, calculées depuis vos loyers et dépenses.', '/bien/nouveau?mode=owned', 'Ajouter mes biens'],
+];
+
 export function DashboardPage() {
-  const { data, simulatorDefaults } = useStore();
+  const { data, simulatorDefaults, saveSettings } = useStore();
   const consolidated = usePlan().features.consolidated;
   const today = todayParis();
   const in7 = todayParis(new Date(Date.now() + 7 * 86400000));
@@ -66,13 +74,32 @@ export function DashboardPage() {
   const cash = useMemo(() => cashByMonth(data.payments, data.expenses, today), [data.payments, data.expenses, today]);
   const hasCash = cash.some((m) => m.received || m.spent);
   const [hideStart, setHideStart] = useState(() => { try { return localStorage.getItem('immozen:demarrage-masque') === '1'; } catch { return false; } });
-  const start: [boolean, string, string][] = [
+  const prefs = (data.settings?.ui_prefs ?? {}) as Record<string, unknown>;
+  const profile = (['prospection', 'proprietaire', 'declaration'] as const).find((x) => x === prefs.profil) ?? null;
+  const chooseProfile = async (p: Profile, to: string) => { await saveSettings({ ui_prefs: { ...prefs, profil: p } }); navigate(to); };
+  const prospectSteps: [boolean, string, string][] = [
+    [v.prospects.length > 0, 'Ajouter un bien en prospection (annonce, prix, loyer)', '/bien/nouveau'],
+    [data.scenarios.some((sc) => v.prospects.some((p) => p.id === sc.property_id)), 'Lancer la simulation de rentabilité', v.prospects[0] ? `/bien/${v.prospects[0].id}/modifier` : '/bien/nouveau'],
+    [v.prospects.some((p) => p.estimate_low != null), 'Estimer le prix avec les ventes DVF', v.prospects[0] ? `/bien/${v.prospects[0].id}/modifier` : '/bien/nouveau'],
+    [v.prospects.some((p) => p.follow_up_date || p.visit_at), 'Programmer une relance ou une visite', '/prospection'],
+    [missingFields(data.settings?.personal_info ?? {}).length === 0, 'Compléter Mon compte (dossier banque et offre d’achat pré-remplis)', '/compte'],
+  ];
+  const declarationSteps: [boolean, string, string][] = [
+    [v.owned.length > 0, 'Ajouter vos biens détenus', '/bien/nouveau?mode=owned'],
+    [v.owned.length > 0 && v.owned.every((p) => p.tax_regime), 'Choisir le régime fiscal de chaque bien', '/declaration'],
+    [data.payments.length > 0 || data.leases.length > 0, 'Saisir ou importer les loyers encaissés', '/loyers'],
+    [data.expenses.length > 0, 'Importer le relevé bancaire (dépenses et loyers)', '/depenses?ajout=releve'],
+    [false, 'Ouvrir la déclaration et suivre les cases à remplir', '/declaration'],
+  ];
+  const ownerSteps: [boolean, string, string][] = [
     [v.owned.length > 0, 'Ajouter un bien détenu', '/bien/nouveau?mode=owned'],
     [data.leases.length > 0, 'Créer le bail de votre locataire', '/baux/nouveau'],
-    [data.payments.length > 0 || data.expenses.length > 0, 'Importer un relevé bancaire (loyers et dépenses)', '/loyers'],
+    [data.payments.length > 0 || data.expenses.length > 0, 'Importer un relevé bancaire (loyers et dépenses)', '/depenses?ajout=releve'],
     [v.owned.length > 0 && v.owned.every((p) => p.tax_regime), 'Choisir le régime fiscal de chaque bien', '/declaration'],
     [missingFields(data.settings?.personal_info ?? {}).length === 0, 'Compléter Mon compte (dossier banque et offre d’achat pré-remplis)', '/compte'],
   ];
+  // étapes de démarrage selon le profil choisi à l'arrivée (sans profil : propriétaire, comme avant)
+  const start = profile === 'prospection' ? prospectSteps : profile === 'declaration' ? declarationSteps : ownerSteps;
   const startLeft = start.filter(([done]) => !done).length;
   const empty = data.properties.length === 0;
 
@@ -80,15 +107,24 @@ export function DashboardPage() {
     <>
       <PageHeader title="Tableau de bord" subtitle={new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })} />
       {empty ? (
-        <EmptyState title="Commencez par un premier bien"
-          action={<div className="row"><Button variant="primary" onClick={() => navigate('/bien/nouveau')}>Ajouter un bien en prospection</Button></div>}>
-          Repérez une annonce, lancez une simulation, puis suivez vos échanges jusqu’à l’acquisition. Vous aviez des simulations dans l’ancienne version ? Voir Paramètres.
-        </EmptyState>
+        <section className="profile-pick" aria-labelledby="profile-title">
+          <h2 id="profile-title">Commencez par un premier bien</h2>
+          <p className="muted">Qu’est-ce qui vous amène ? Immo-Zen adapte vos premières étapes. Vous pourrez tout utiliser ensuite.</p>
+          <div className="profile-choices">
+            {PROFILES.map(([p, title, text, to, cta]) => (
+              <button key={p} type="button" className={`profile-choice${profile === p ? ' on' : ''}`} onClick={() => void chooseProfile(p, to)}>
+                <strong>{title}</strong><span className="muted small">{text}</span><span className="profile-cta">{cta} →</span>
+              </button>
+            ))}
+          </div>
+          <p className="muted small">Vous aviez des simulations dans l’ancienne version ? Voir <a href={href('/parametres')}>Paramètres</a>.</p>
+        </section>
       ) : (
         <div className="dashboard">
           {startLeft > 0 && !hideStart && (
             <section className="start-list" aria-labelledby="start-title">
               <div className="section-head"><h2 id="start-title">Bien démarrer <span className="muted small">({start.length - startLeft}/{start.length})</span></h2>
+                {profile && <button type="button" className="link small start-profile" onClick={() => void saveSettings({ ui_prefs: { ...prefs, profil: null } })} title="Revenir aux étapes générales">Profil : {PROFILES.find(([p]) => p === profile)![1]} · changer</button>}
                 <button type="button" className="link small" onClick={() => { setHideStart(true); try { localStorage.setItem('immozen:demarrage-masque', '1'); } catch { /* facultatif */ } }}>Masquer</button></div>
               <ol>{start.map(([done, label, to]) => <li key={label} className={done ? 'done' : ''}>{done ? <span aria-label="fait">✓ {label}</span> : <a href={href(to)}>{label}</a>}</li>)}</ol>
             </section>
