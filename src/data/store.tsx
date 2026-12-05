@@ -13,6 +13,9 @@ export interface ConflictRequest {
   resolve: (choice: 'reload' | 'overwrite') => void;
 }
 
+/** Entrée de l'historique des notifications (cloche) : conservée sur cet appareil, effacée à la déconnexion. */
+export interface HistoryItem { id: number; message: string; tone: Toast['tone']; at: string }
+
 export interface Toast {
   id: number;
   message: string;
@@ -29,6 +32,11 @@ interface StoreValue {
   sync: { state: SyncState; message?: string; lastSync?: string };
   conflict: ConflictRequest | null;
   toasts: Toast[];
+  /** Historique des notifications, la plus récente en premier ; unread : non lues depuis la dernière ouverture. */
+  history: HistoryItem[];
+  historyUnread: number;
+  markHistorySeen(): void;
+  clearHistory(): void;
   simulatorDefaults: SimulationInputs;
   /** Accès et abonnement (undefined : en cours de chargement ; null : migration du lot 3 absente). */
   platform: PlatformState | null | undefined;
@@ -81,10 +89,27 @@ export function StoreProvider({ repo, children }: { repo: Repo; children: ReactN
   sessionRef.current = session;
 
   const toastTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  const HISTORY_KEY = CACHE_PREFIX + 'historique';
+  const [history, setHistory] = useState<HistoryItem[]>(() => { try { return JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]') as HistoryItem[]; } catch { return []; } });
+  const [seenAt, setSeenAt] = useState<string>(() => { try { return localStorage.getItem(HISTORY_KEY + ':vu') ?? ''; } catch { return ''; } });
+  const pushHistory = useCallback((message: string, tone: Toast['tone']) => {
+    setHistory((h) => {
+      // même message il y a moins de 10 s : pas de nouvelle entrée
+      if (h[0] && h[0].message === message && Date.now() - Date.parse(h[0].at) < 10000) return h;
+      const next = [{ id: Date.now() + Math.random(), message, tone, at: new Date().toISOString() }, ...h].slice(0, 50);
+      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(next)); } catch { /* quota */ }
+      return next;
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const markHistorySeen = useCallback(() => { const t = new Date().toISOString(); setSeenAt(t); try { localStorage.setItem(HISTORY_KEY + ':vu', t); } catch { /* facultatif */ } }, [HISTORY_KEY]);
+  const clearHistory = useCallback(() => { setHistory([]); try { localStorage.removeItem(HISTORY_KEY); } catch { /* facultatif */ } }, [HISTORY_KEY]);
+  const historyUnread = useMemo(() => history.filter((x) => x.at > seenAt).length, [history, seenAt]);
   const notify = useCallback((message: string, tone: Toast['tone'] = 'ok', action?: Toast['action']) => {
     // limite de formule : lien direct vers les formules
     if (!action && /formule supérieure/.test(message)) action = { label: 'Voir les formules', run: () => { location.hash = '#/abonnement'; } };
     const delay = tone === 'error' ? 9000 : action ? 10000 : 4000;
+    pushHistory(message, tone);
     const arm = (id: number) => {
       clearTimeout(toastTimers.current.get(id));
       toastTimers.current.set(id, setTimeout(() => { toastTimers.current.delete(id); setToasts((t) => t.filter((x) => x.id !== id)); }, delay));
@@ -340,6 +365,7 @@ export function StoreProvider({ repo, children }: { repo: Repo; children: ReactN
   const signOut = useCallback(async () => {
     await repo.signOut();
     purgePrivateCache();
+    setHistory([]);
     setData(EMPTY);
     setSession(null);
   }, [repo]);
@@ -351,7 +377,7 @@ export function StoreProvider({ repo, children }: { repo: Repo; children: ReactN
   const simulatorDefaults = useMemo(() => userDefaults(data.settings?.simulator_defaults as Record<string, unknown> | undefined), [data.settings]);
 
   const value: StoreValue = {
-    repo, session, authReady, data, sync, conflict, toasts, simulatorDefaults, platform, refreshPlatform, portal, refreshPortal,
+    repo, session, authReady, data, sync, conflict, toasts, history, historyUnread, markHistorySeen, clearHistory, simulatorDefaults, platform, refreshPlatform, portal, refreshPortal,
     notify, dismissToast, refresh, create, createMany, update, remove, removeWhere, updateWhere, call, saveSettings, signOut,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

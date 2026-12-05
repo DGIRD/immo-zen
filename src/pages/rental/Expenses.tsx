@@ -34,7 +34,8 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
   const { data } = store;
   const { ask, dialog } = useConfirm();
   const [edit, setEdit] = useState<Expense | 'new' | null>(() => (!propertyId && new URLSearchParams(location.hash.split('?')[1] ?? '').get('ajout') === 'depense' ? 'new' : null));
-  const [importing, setImporting] = useState(false);
+  // ?ajout=releve (menu « + Nouveau », tableau de bord) : ouvre directement l'import du relevé bancaire
+  const [importing, setImporting] = useState(() => new URLSearchParams(location.hash.split('?')[1] ?? '').get('ajout') === 'releve');
   // filtres de l'écran Dépenses retrouvés au prochain passage (pas dans la fiche d'un bien)
   const narrow = useNarrow();
   const remember = propertyId ? null : 'depenses';
@@ -141,7 +142,7 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
     <>
       <PageHeader title="Dépenses" subtitle="Dépenses par bien, avec justificatif, part récupérable et nature (charge, immobilisation, capital, trésorerie)."
         actions={<>
-          <Button disabled={!owned.length} onClick={() => setImporting(true)}>Importer (Excel, CSV)</Button>
+          <Button disabled={!owned.length} onClick={() => setImporting(true)} title="Dépenses et loyers du même relevé, en une fois">Importer un relevé (Excel, CSV)</Button>
           <Button variant="primary" disabled={!owned.length} title={owned.length ? undefined : 'Ajoutez d’abord un bien dans Mes biens'} onClick={() => setEdit('new')}>Ajouter une dépense</Button>
         </>} />
       <div className="figures">

@@ -105,6 +105,7 @@ export function RentImportDialog({ open, onClose }: { open: boolean; onClose: ()
       footer={rows ? <><Button onClick={reset}>Autre fichier</Button><Button variant="primary" disabled={busy || !ready.length} onClick={() => void doImport()}>{busy ? 'Import…' : `Importer ${ready.length} paiement(s)${toIssue.length ? ` et émettre ${toIssue.length} document(s)` : ''}`}</Button></> : <Button onClick={close}>Fermer</Button>}>
       {!data.leases.length ? <NotAvailable>Créez d’abord le bail de chaque logement (Locataires et baux) : les loyers importés y sont rattachés.</NotAvailable> : !rows ? (
         <div className="import-start">
+          <p className="note">Relevé complet, avec aussi les dépenses ? <a href="#/depenses?ajout=releve" onClick={close}>Importez-le en une fois</a> : les loyers y sont reconnus et rattachés au bail, les dépenses classées par bien.</p>
           <p>Relevé bancaire ou fichier Excel (.xlsx), CSV, avec les colonnes <strong>{RENT_IMPORT_COLUMNS.join(' · ')}</strong>. Seules « Date » et « Montant » sont obligatoires ; le bail est retrouvé d’après le locataire ou le logement, sinon choisi ligne par ligne. Chaque paiement remplit la colonne « Réglé » de la ligne du mois de sa date.</p>
           <div className="row">
             <label className="btn btn-primary file-btn">Choisir un fichier

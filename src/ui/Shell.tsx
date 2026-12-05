@@ -50,6 +50,7 @@ function useDismiss(open: boolean, close: () => void) {
 export const ADD_ACTIONS: [string, string, string][] = [
   ['Paiement de loyer', '/loyers?ajout=paiement', 'Loyer reçu d’un locataire'],
   ['Dépense', '/depenses?ajout=depense', 'Facture, taxe, travaux…'],
+  ['Relevé bancaire', '/depenses?ajout=releve', 'Dépenses et loyers du relevé, en une fois'],
   ['Bien détenu', '/bien/nouveau?mode=owned', 'Un logement que vous possédez'],
   ['Bien en prospection', '/bien/nouveau', 'Une annonce à étudier'],
   ['Bail et locataire', '/baux/nouveau', 'Nouveau locataire dans un bien'],
@@ -129,6 +130,34 @@ export function AccountMenu() {
           )}
           {iosHelp && <p className="muted small account-ios">Sur iPhone : touchez le bouton Partager de Safari, puis « Sur l’écran d’accueil ».</p>}
           <button type="button" role="menuitem" className="account-signout" onClick={() => { setOpen(false); void signOut(); }}>Déconnexion</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------- historique des notifications ---------- */
+/** Cloche : les notifications récentes restent consultables après leur disparition (conservées sur cet appareil, effacées à la déconnexion). */
+export function HistoryMenu() {
+  const { history, historyUnread, markHistorySeen, clearHistory } = useStore();
+  const [open, setOpen] = useState(false);
+  const ref = useDismiss(open, () => setOpen(false));
+  return (
+    <div className="menu history-menu" ref={ref}>
+      <button type="button" className="icon-btn history-toggle" aria-haspopup="true" aria-expanded={open}
+        aria-label={`Historique des notifications${historyUnread ? ` (${historyUnread} nouvelle${historyUnread > 1 ? 's' : ''})` : ''}`}
+        onClick={() => { setOpen(!open); if (!open) markHistorySeen(); }}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" /></svg>
+        {historyUnread > 0 && <span className="history-badge" aria-hidden="true">{historyUnread > 9 ? '9+' : historyUnread}</span>}
+      </button>
+      {open && (
+        <div className="menu-list history-list" role="dialog" aria-label="Historique des notifications">
+          <div className="history-head"><strong>Notifications</strong>{history.length > 0 && <button type="button" className="link small" onClick={clearHistory}>Effacer</button>}</div>
+          {history.length === 0 ? <p className="muted small">Aucune notification récente.</p> : (
+            <ul>{history.map((h) => (
+              <li key={h.id} className={`history-item history-${h.tone}`}><span className="muted small">{dateTime(h.at)}</span><span>{h.message}</span></li>
+            ))}</ul>
+          )}
         </div>
       )}
     </div>

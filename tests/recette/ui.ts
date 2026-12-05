@@ -435,7 +435,7 @@ async function main() {
 
   await c('IMP-02', async () => {
     await page.goto(url + '#/depenses');
-    await page.getByRole('button', { name: 'Importer (Excel, CSV)' }).click();
+    await page.getByRole('button', { name: 'Importer un relevé (Excel, CSV)' }).click();
     const dlg = page.locator('dialog[open]');
     const csv = 'Date;Libellé;Montant;Catégorie;Appartement\n12/03/2026;Plombier;-1 234,56 €;Entretien;T2 recette\n';
     await dlg.locator('input[type=file]').setInputFiles({ name: 'releve.csv', mimeType: 'text/csv', buffer: Buffer.from('﻿' + csv) });
