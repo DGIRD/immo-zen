@@ -10,7 +10,7 @@ import { round2 } from '../../domain/simulator.ts';
 import { chargeDuplicates, paymentDuplicates } from '../../domain/duplicates.ts';
 import { DataTable, type Column, type RowAction } from '../../ui/DataTable.tsx';
 import { GridEditor, type GridColumn } from '../../ui/GridEditor.tsx';
-import { Button, EmptyState, Help, Section } from '../../ui/components.tsx';
+import { Button, EmptyState, Help, Section, ExportMenu } from '../../ui/components.tsx';
 import { navigate } from '../../ui/router.ts';
 import { useChargeEditing } from './ChargeEdit.tsx';
 import { applyPaymentEdit, METHODS, PaymentDialog, ReceiptDialog, receiptsCovering, sendLabel, usePaymentActions, useReceiptActions, useRental, useResendReceipt } from './common.tsx';
@@ -491,11 +491,7 @@ export function RentLedger({ leaseFilter = '', onLeaseFilter, fixedLease = false
               : filter === 'anomalies' ? 'Aucun excédent à qualifier, aucun doublon possible et aucun paiement hors période.'
               : filter === 'reste_du' ? 'Tous les mois échus sont réglés.' : 'Aucune ligne ne correspond.'}</EmptyState>} />
       )}
-      <div className="export-row">
-        <span className="muted">Exporter :</span>
-        <Button size="sm" onClick={() => void exp('xlsx')}>Excel (.xlsx)</Button>
-        <Button size="sm" onClick={() => void exp('csv')}>CSV</Button>
-      </div>
+      <ExportMenu items={[['Excel (.xlsx)', () => void exp('xlsx')], ['CSV', () => void exp('csv')]]} />
       <PaymentDialog open={!!pay} onClose={() => setPay(null)} leaseId={pay?.leaseId} month={pay?.month} mode={pay?.mode} />
       <ReceiptDialog receipt={receipt} onClose={() => setReceipt(null)} onReplaced={setReceipt} />
     </>

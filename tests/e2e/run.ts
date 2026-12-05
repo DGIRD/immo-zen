@@ -160,10 +160,14 @@ async function main() {
     await page.locator('#main-nav a', { hasText: 'Impôts' }).first().waitFor({ state: 'attached' });
     const main = await page.locator('#main-nav .nav-group:not(.nav-mobile-only) a').allTextContents();
     // démonstration : compte administrateur, la gestion déléguée apparaît
-    assert.deepEqual(main.map((x) => x.trim()).filter((x) => x !== 'Gestion déléguée'), ['Prospection', 'Mes biens', 'Loyers et dépenses', 'Impôts']);
-    assert.ok(main.length <= 5, `cinq menus au plus : ${main.join(', ')}`);
-    const labels = await page.locator('#main-nav a').allInnerTexts();
-    for (const l of ['Tableau de bord', 'Mon compte', 'Paramètres']) assert.ok(labels.some((x) => x.includes(l)), `tiroir (téléphone) : ${l}`);
+    assert.deepEqual(main.map((x) => x.trim()).filter((x) => x !== 'Gestion déléguée'), ['Tableau de bord', 'Prospection', 'Mes biens', 'Loyers et dépenses', 'Impôts']);
+    assert.ok(main.length <= 6, `menus : ${main.join(', ')}`);
+    // Mon compte et Paramètres : sous le nom du compte, en haut à droite
+    assert.ok(!(await page.locator('#main-nav a').allInnerTexts()).some((x) => /Mon compte|Paramètres/.test(x)), 'compte et paramètres hors du menu');
+    await page.locator('.account-toggle').click();
+    for (const l of ['Mon compte', 'Paramètres']) await page.getByRole('menuitem', { name: l }).waitFor();
+    await page.locator('.account-toggle').click();
+    await page.getByRole('menuitem', { name: 'Paramètres' }).waitFor({ state: 'detached' });
     // sous-onglets
     await page.locator('#main-nav').getByRole('link', { name: 'Mes biens' }).click();
     await page.locator('.section-tabs a', { hasText: 'Contacts' }).waitFor();
@@ -176,7 +180,7 @@ async function main() {
     assert.equal(await page.locator('#main-nav a[aria-current=page]').innerText(), 'Loyers et dépenses');
     await page.locator('.brand').click();
     await page.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
-    assert.ok(!labels.some((x) => x.includes('Simulateur')), 'plus de menu Simulateur : la simulation est celle de chaque bien');
+    assert.ok(!(await page.locator('#main-nav a').allInnerTexts()).some((x) => x.includes('Simulateur')), 'plus de menu Simulateur : la simulation est celle de chaque bien');
     const js = await page.evaluate(async () => {
       const src = (document.querySelector('script[type=module]') as HTMLScriptElement).src;
       return (await fetch(src)).text();
@@ -483,7 +487,7 @@ async function main() {
   });
 
   await step('export Excel réel (.xlsx) et CSV', async () => {
-    const [xlsx] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Excel (.xlsx)' }).click()]);
+    const [xlsx] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Exporter la liste/ }).click().then(() => page.getByRole('menuitem', { name: 'Excel (.xlsx)' }).click())]);
     assert.match(xlsx.suggestedFilename(), /\.xlsx$/);
     const buf = await readFile((await xlsx.path())!);
     const zip = await JSZip.loadAsync(buf);
@@ -492,7 +496,7 @@ async function main() {
     assert.ok(sheet.includes('T3 test balcon'));
     assert.ok(!buf.subarray(0, 100).toString().includes('<html'), 'pas un HTML renommé');
     await xlsx.saveAs(join(out, 'export-prospection.xlsx'));
-    const [csv] = await Promise.all([page.waitForEvent('download'), page.locator('.export-row').getByRole('button', { name: 'CSV' }).click()]);
+    const [csv] = await Promise.all([page.waitForEvent('download'), page.locator('.export-row').getByRole('button', { name: /Exporter la liste/ }).click().then(() => page.locator('.export-row').getByRole('menuitem', { name: 'CSV' }).click())]);
     const text = await readFile((await csv.path())!, 'utf8');
     assert.ok(text.startsWith('﻿Titre;'), 'CSV UTF-8 avec en-tête');
     assert.match(text, /300000,00/);

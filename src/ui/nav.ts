@@ -12,10 +12,11 @@ export interface NavItem {
   /** Hors du menu principal : menu du compte (et tiroir sur téléphone). */
   account?: boolean;
 }
-export type Section = 'prospection' | 'biens' | 'loyers' | 'gestion' | 'impots';
+export type Section = 'accueil' | 'prospection' | 'biens' | 'loyers' | 'gestion' | 'impots';
 
 /** Les cinq menus. */
 export const SECTIONS: { key: Section; label: string; path: string; adminOnly?: boolean }[] = [
+  { key: 'accueil', label: 'Tableau de bord', path: '/' },
   { key: 'prospection', label: 'Prospection', path: '/prospection' },
   { key: 'biens', label: 'Mes biens', path: '/biens' },
   { key: 'loyers', label: 'Loyers et dépenses', path: '/loyers' },
@@ -26,7 +27,7 @@ export const SECTIONS: { key: Section; label: string; path: string; adminOnly?: 
 
 /** Toutes les pages, avec leur menu ; les sous-onglets d'un menu suivent cet ordre. */
 export const NAV: NavItem[] = [
-  { key: 'dashboard', label: 'Tableau de bord', path: '/' },
+  { key: 'dashboard', label: 'Tableau de bord', path: '/', section: 'accueil' },
   { key: 'prospection', label: 'Prospection', path: '/prospection', section: 'prospection' },
   { key: 'biens', label: 'Mes biens', path: '/biens', section: 'biens' },
   { key: 'locataires', label: 'Locataires et baux', path: '/locataires', section: 'biens' },

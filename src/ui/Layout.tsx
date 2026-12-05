@@ -81,15 +81,6 @@ export function Layout({ active, children }: { active: string; children: ReactNo
               {!!portal?.accounts.length && <li><a href={href('/espace-locataire')}><span>Mon espace locataire</span></a></li>}
             </ul>
           </div>
-          {/* téléphone : accueil, compte et réglages dans le tiroir (sur ordinateur, logo et menu du compte) */}
-          <div className="nav-group nav-mobile-only">
-            <p className="nav-group-title">Compte</p>
-            <ul>
-              {NAV.filter((n) => n.key === 'dashboard' || (n.account && (!n.adminOnly || platform?.access.is_admin))).map((n) => (
-                <li key={n.key}><a href={href(n.path)} className={active === n.key ? 'active' : ''} aria-current={active === n.key ? 'page' : undefined}><span>{n.label}</span></a></li>
-              ))}
-            </ul>
-          </div>
           <p className="tagline">Prospectez, investissez et gérez vos locations sereinement.</p>
         </nav>
         <main className="content" id="contenu"><NewsletterPrompt /><SectionTabs active={active} />{children}</main>

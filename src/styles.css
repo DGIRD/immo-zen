@@ -176,7 +176,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .field-wide { grid-column: span 2; }
 .field-full { grid-column: 1 / -1; }
 .field label, .label { font-size: .86rem; font-weight: 600; color: var(--ink-soft); }
-.field input, .field select, .field textarea, .dt-search, .inline-select select, .inline-select input, .exchange-form textarea, .vigilance-edit input {
+.field input, .field select, .field textarea, .dt-search, .cards-search, .inline-select select, .inline-select input, .exchange-form textarea, .vigilance-edit input {
   width: 100%; min-height: 40px; padding: .5rem .65rem; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface);
 }
 .field textarea { min-height: 90px; resize: vertical; }
@@ -938,8 +938,8 @@ h1 .info-tip, h2 .info-tip, h3 .info-tip { margin-left: .5rem; }
   .assistant-toggle { font-size: 0; padding: .3rem .45rem; }
   .assistant-toggle span { font-size: .8rem; margin: 0; }
   .search-toggle { border: 0; background: none; padding: .35rem; }
-  .bottom-tabs { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--surface); border-top: 1px solid var(--line); padding: .25rem .25rem calc(.25rem + env(safe-area-inset-bottom)); }
-  .bottom-tabs a { display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .3rem 0; font-size: .7rem; color: var(--ink-soft); text-decoration: none; }
+  .bottom-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--surface); border-top: 1px solid var(--line); padding: .25rem .25rem calc(.25rem + env(safe-area-inset-bottom)); }
+  .bottom-tabs a { display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .3rem 0; font-size: .66rem; min-width: 0; white-space: nowrap; color: var(--ink-soft); text-decoration: none; }
   .bottom-tabs a.on { color: var(--sapin); font-weight: 600; }
   .bottom-add { position: relative; display: grid; place-items: center; }
   .bottom-add > button { width: 2.9rem; height: 2.9rem; border-radius: 50%; border: 0; background: var(--sapin); color: var(--surface); font-size: 1.7rem; line-height: 1; cursor: pointer; box-shadow: 0 4px 12px rgb(0 0 0 / .18); margin-top: -.9rem; }
@@ -1089,3 +1089,33 @@ h1 .info-tip, h2 .info-tip, h3 .info-tip { margin-left: .5rem; }
 .section-tabs a { border-bottom: 2px solid transparent; padding: .6rem .8rem; color: var(--ink-soft); font-weight: 600; white-space: nowrap; text-decoration: none; }
 .section-tabs a:hover { color: var(--ink); }
 .section-tabs a.active { color: var(--sapin); border-bottom-color: var(--sapin); }
+
+/* ---------- ergonomie des pages (05/12/2026) */
+.export-row.menu { position: relative; display: inline-flex; margin-top: .75rem; }
+.export-row .menu-list { left: 0; right: auto; }
+.account-caret { font-size: .7rem; color: var(--ink-soft); margin-left: .1rem; }
+.account-head { display: flex; flex-direction: column; gap: .15rem; }
+.section-tabs { margin-bottom: .6rem; overflow-x: auto; scrollbar-width: none; }
+.section-tabs::-webkit-scrollbar { display: none; }
+.dashboard { display: flex; flex-direction: column; }
+@media (max-width: 760px) {
+  /* actions d'abord : le bouton principal avant « … » */
+  .page-actions.has-more .page-more-toggle { order: 2; }
+  /* chiffres clés lisibles en entier : deux colonnes, sans défilement horizontal */
+  .figures { display: grid; grid-template-columns: 1fr 1fr; overflow: visible; }
+  .figures > .figure { flex: none; border-right: 0; border-bottom: 1px solid var(--line); padding: .65rem .75rem; min-width: 0; }
+  .figures > .figure:nth-child(odd) { border-right: 1px solid var(--line); }
+  .figure-hint { overflow-wrap: anywhere; }
+  /* tableau de bord : « À faire » en tête */
+  .dashboard > .dash-actions { order: -1; margin-bottom: 1rem; }
+  /* sous-onglets : indice de défilement */
+  .section-tabs { mask-image: linear-gradient(to right, #000 92%, transparent); }
+}
+@media (max-width: 760px) {
+  /* filtres des listes en cartes : libellé et liste sur une ligne, sélecteur d'affichage à côté si la place le permet */
+  .list-bar { gap: .5rem .75rem; }
+  .list-bar .inline-select { flex-wrap: nowrap; }
+  .list-bar .inline-select select { max-width: 12rem; }
+  .list-bar .list-hint { display: none; }
+  .cards-search { max-width: none; }
+}
