@@ -6,7 +6,7 @@ import { acquisitionComponents, breakdownTotal, DEFAULT_TAX_INPUTS } from '../do
 import { DPE_VALUES, OCCUPATION_LABELS, OWNERSHIP_LABELS, STATUS_LABELS, STATUS_ORDER, TAX_REGIME_LABELS, TYPE_LABELS, USAGE_LABELS } from '../domain/labels.ts';
 import { money2, todayParis } from '../domain/format.ts';
 import { ANNUAL_CHARGE_FIELDS, annualChargesTotal, LOAN_FIELDS, loanInfo, rentWithCharges } from '../domain/property.ts';
-import { Button, Help, NumberInput, PageHeader, Section, Select, TextArea, TextInput } from '../ui/components.tsx';
+import { Button, focusFirstError, Help, NumberInput, PageHeader, Section, Select, TextArea, TextInput } from '../ui/components.tsx';
 import { navigate } from '../ui/router.ts';
 import { AddressFields } from '../ui/AddressFields.tsx';
 import { EstimatePanel } from '../ui/EstimatePanel.tsx';
@@ -92,7 +92,7 @@ export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' |
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!validate()) return;
+    if (!validate()) { focusFirstError(); return; }
     const row = await persist(false);
     if (row) navigate(`/bien/${row}`);
   }
@@ -140,8 +140,9 @@ export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' |
     <form onSubmit={submit} noValidate>
       <PageHeader title={existing ? `Modifier « ${existing.title} »` : mode === 'owned' ? 'Ajouter un bien détenu' : 'Ajouter un bien en prospection'}
         actions={<>
-          <Button onClick={() => (existing ? navigate(`/bien/${existing.id}`) : history.back())}>Annuler</Button>
-          <Button type="submit" variant="primary" disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer'}</Button>
+          {/* enregistrement automatique : « Fermer » garde ce qui est saisi (rien n'est annulé) */}
+          <Button onClick={() => (existing ? navigate(`/bien/${existing.id}`) : history.back())} title="Les modifications sont enregistrées automatiquement">Fermer</Button>
+          <Button type="submit" variant="primary" disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer et fermer'}</Button>
         </>} />
       <p className="autosave-line"><AutosaveStatus state={auto.state} savedAt={auto.savedAt} /></p>
       {Object.keys(errors).length > 0 && <p className="form-error" role="alert">Corrigez les champs signalés.</p>}

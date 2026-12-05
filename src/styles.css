@@ -245,6 +245,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .dt-card-group { list-style: none; padding: .5rem .25rem; border-bottom: 2px solid var(--line-strong); }
 /* détail sous un montant (loyer + charges, paiements) */
 .amount-detail { display: block; font-size: .78rem; line-height: 1.35; color: var(--ink-soft); white-space: nowrap; }
+.amount-detail .carry-line { font-style: italic; }
+.amount-detail .due-total { font-weight: 600; color: var(--ink); border-top: 1px solid var(--line); margin-top: .15rem; padding-top: .1rem; }
 .amount-detail.pay-lines { min-width: 0; align-items: flex-end; }
 .amount-detail .pay-line { flex-wrap: nowrap; justify-content: flex-end; }
 /* cartes mobiles : le détail passe à la ligne au lieu de déborder */
@@ -372,6 +374,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .modal-body { padding: .25rem 1.25rem 1rem; overflow-y: auto; }
 .modal-foot { display: flex; justify-content: flex-end; gap: .5rem; flex-wrap: wrap; padding: .75rem 1.25rem 1rem; border-top: 1px solid var(--line); }
 .toasts { position: fixed; right: 1rem; bottom: 1rem; z-index: 50; display: flex; flex-direction: column; gap: .5rem; max-width: min(420px, calc(100vw - 2rem)); }
+/* grand écran : en bas à gauche, au-dessus du menu latéral, pour ne pas masquer les boutons des tableaux */
+@media (min-width: 901px) { .toasts { right: auto; left: 1rem; max-width: 380px; } }
 .toast { display: flex; gap: .75rem; align-items: flex-start; justify-content: space-between; padding: .65rem .8rem; border-radius: var(--radius); background: var(--ink); color: var(--paper); box-shadow: 0 8px 24px rgb(0 0 0 / .2); font-size: .92rem; }
 .toast .icon-btn { color: inherit; }
 .toast-error { background: var(--brique); color: #fff; }
@@ -952,6 +956,9 @@ h1 .info-tip, h2 .info-tip, h3 .info-tip { margin-left: .5rem; }
 }
 @media print { .bottom-tabs, .search-overlay { display: none !important; } }
 .page-secondary { display: contents; }
+.action-group-list { display: none; }
+.action-group-list.open { display: flex; flex-direction: column; align-items: stretch; gap: .2rem; right: 0; left: auto; min-width: 240px; padding: .35rem; }
+.action-group-list .btn { justify-content: flex-start; text-align: left; border-color: transparent; background: none; }
 .page-more-toggle { display: none; }
 @media (max-width: 900px) {
   .page-actions.has-more { position: relative; flex-wrap: nowrap; }
@@ -959,6 +966,9 @@ h1 .info-tip, h2 .info-tip, h3 .info-tip { margin-left: .5rem; }
   .page-secondary.open { display: flex; flex-direction: column; align-items: stretch; gap: .25rem; position: absolute; top: calc(100% + .3rem); left: 0; z-index: 30; min-width: 230px; padding: .35rem; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(20 40 36 / .14); }
   .page-secondary.open .btn { justify-content: flex-start; text-align: left; border-color: transparent; background: none; }
   .page-more-toggle { display: inline-flex; padding: .35rem .7rem; font-weight: 700; letter-spacing: .05em; }
+  /* groupe d'actions (« Documents ▾ ») dans le menu « … » : boutons à plat */
+  .page-secondary .action-group-toggle { display: none; }
+  .page-secondary .action-group, .page-secondary .action-group-list { display: contents; }
   .demo-banner { font-size: .78rem; padding: .3rem .75rem; }
 }
 /* tableau de bord : indicateurs à zéro atténués, actions directes dans « À faire » */
@@ -1118,4 +1128,11 @@ h1 .info-tip, h2 .info-tip, h3 .info-tip { margin-left: .5rem; }
   .list-bar .inline-select select { max-width: 12rem; }
   .list-bar .list-hint { display: none; }
   .cards-search { max-width: none; }
+}
+
+/* cartes de biens : valeur manquante proposée comme un lien vers la saisie */
+.card-fill { font-size: .85rem; font-weight: 500; color: var(--sapin); }
+/* tableau des loyers : sur un écran moyen, les détails et les boutons passent à la ligne plutôt que de pousser la dernière colonne hors de l'écran */
+@media (max-width: 1500px) {
+  .dt-table .doc-lines .row { flex-wrap: wrap; justify-content: flex-start; }
 }

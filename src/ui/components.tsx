@@ -95,6 +95,30 @@ function PageActions({ actions }: { actions: ReactNode }) {
   );
 }
 
+/**
+ * Groupe d'actions secondaires dans un menu déroulant (« Documents ▾ »). Les boutons restent montés quand le menu
+ * est fermé : les fenêtres qu'ils ouvrent ne disparaissent pas avec lui. Sur téléphone, dans le menu « … » de la page,
+ * ils s'affichent à plat.
+ */
+export function ActionGroup({ label, children, disabled, hint }: { label: string; children: ReactNode; disabled?: boolean; hint?: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    addEventListener('mousedown', close); addEventListener('keydown', esc);
+    return () => { removeEventListener('mousedown', close); removeEventListener('keydown', esc); };
+  }, [open]);
+  return (
+    <div className="menu action-group" ref={ref}>
+      <button type="button" className="btn btn-secondary action-group-toggle" aria-haspopup="menu" aria-expanded={open} disabled={disabled} title={hint}
+        onClick={() => setOpen(!open)}>{label} ▾</button>
+      <div className={`menu-list action-group-list${open ? ' open' : ''}`} onClickCapture={() => setTimeout(() => setOpen(false), 0)}>{children}</div>
+    </div>
+  );
+}
+
 /** Bouton « Exporter » : formats proposés dans un petit menu (au lieu d'une rangée de boutons). */
 export function ExportMenu({ items, label = 'Exporter la liste' }: { items: [string, () => void][]; label?: string }) {
   const [open, setOpen] = useState(false);
@@ -185,6 +209,18 @@ export function Field({ label, hint, error, wide, full, children }: FieldProps) 
         : hint && (longHint ? <span id={descId} className="sr-only">{hint}</span> : <small id={descId} className="muted">{hint}</small>)}
     </div>
   );
+}
+
+/** Après un enregistrement refusé : amène le premier champ en erreur à l'écran et y place le curseur. */
+export function focusFirstError() {
+  requestAnimationFrame(() => {
+    const f = document.querySelector<HTMLElement>('.field.has-error');
+    if (!f) return;
+    // section repliée : l'ouvrir d'abord
+    const det = f.closest('details'); if (det && !det.open) det.open = true;
+    f.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    f.querySelector<HTMLElement>('input, select, textarea')?.focus({ preventScroll: true });
+  });
 }
 
 export function TextInput({ label, value, onChange, type = 'text', required, hint, error, wide, full, placeholder, autoComplete, maxLength }: {

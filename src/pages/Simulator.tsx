@@ -10,7 +10,7 @@ import { PurchaseOfferButton } from './PurchaseOffer.tsx';
 import { money, money2, pct, todayParis } from '../domain/format.ts';
 import { inputsFromProperty, isProspect, primaryScenario, prospectFieldsFromSimulation } from '../domain/property.ts';
 import { autoProvisionMonthly, autoRecoverableAnnual, ENGINE_VERSION, normalizeInputs, simulate, simulatedCashflow, summarize, type FieldError, type SimulationInputs } from '../domain/simulator.ts';
-import { Button, Checkbox, Help, NumberInput, PageHeader, Section, Select, TextArea, TextInput } from '../ui/components.tsx';
+import { ActionGroup, Button, focusFirstError, Checkbox, Help, NumberInput, PageHeader, Section, Select, TextArea, TextInput } from '../ui/components.tsx';
 import { EstimatePanel, type EstimateFields } from '../ui/EstimatePanel.tsx';
 import { MarketRentPanel } from '../ui/MarketRentPanel.tsx';
 import { RentComplementFields } from '../ui/RentComplement.tsx';
@@ -61,6 +61,8 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
   // nouvelle agence ou nouvel agent créés à l'enregistrement
   const [newAgency, setNewAgency] = useState('');
   const [newAgent, setNewAgent] = useState('');
+  /** Erreurs affichées sous les champs après un enregistrement refusé. */
+  const [showErrors, setShowErrors] = useState(false);
   const [bien, setBien] = useState<Bien>(() => bienOf(property));
   const [bienBase, setBienBase] = useState<Bien>(() => bienOf(property));
   const setB = <K extends keyof Bien>(k: K, v: Bien[K]) => setBien((b) => ({ ...b, [k]: v }));
@@ -165,6 +167,17 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
     if (bien.agent_id === NEW && !newAgent.trim()) return 'Indiquez le nom du nouvel agent.';
     return null;
   }
+  /** Erreurs par champ (le titre manquant n'est signalé qu'après une tentative d'enregistrement). */
+  function fieldErrors(all = showErrors) {
+    const editable = !linkedProp || isProspect(linkedProp);
+    return {
+      title: all && editable && !bien.title.trim() ? 'Donnez un titre au bien.' : undefined,
+      listing_url: editable && bien.listing_url && !/^https?:\/\//i.test(bien.listing_url) ? 'Le lien de l’annonce doit commencer par http:// ou https://' : undefined,
+      agency: all && bien.agency_id === NEW && !newAgency.trim() ? 'Indiquez le nom de la nouvelle agence.' : undefined,
+      agent: all && bien.agent_id === NEW && !newAgent.trim() ? 'Indiquez le nom du nouvel agent.' : undefined,
+    };
+  }
+  const fe = fieldErrors();
   const serial = useSerial();
   const lastScenario = useRef<Scenario | null>(null);
   const lastProp = useRef<Property | null>(null);
@@ -172,7 +185,13 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
   function save(silent = false): Promise<boolean> { return serial(() => saveNowRef.current(silent)); }
   async function saveNow(silent: boolean): Promise<boolean> {
     const why = blocker();
-    if (why || !outcome.ok) { if (!silent && why) notify(why, 'error'); return false; }
+    if (why || !outcome.ok) {
+      if (!silent && why) {
+        // erreur rattachée à un champ : message sous le champ et défilement jusqu'à lui ; sinon notification
+        if (Object.values(fieldErrors(true)).some(Boolean)) { setShowErrors(true); focusFirstError(); } else notify(why, 'error');
+      }
+      return false;
+    }
     setBusy(true);
     try {
       const fields = prospectFieldsFromSimulation(inputs, outcome.result);
@@ -255,15 +274,18 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
           : isProspect(linkedProperty) ? 'Fiche du bien et sa simulation : une seule simulation par bien, modifiable à tout moment.' : 'Hypothèses d’achat du bien. Sa fiche se modifie dans Mes biens.'}
         actions={<>
           {linkedProperty && <Button onClick={() => navigate(`/bien/${linkedProperty.id}`)}>Voir la fiche</Button>}
-          <BankDossierButton kind="particulier" property={{ ...bien, title: bien.title || linkedProperty?.title || 'Projet', property_type: bien.property_type, furnished: bien.furnished ?? linkedProperty?.furnished ?? null }}
-            inputs={inputs} result={r} notify={notify} propertyId={linkedProperty?.id} />
-          <BankDossierButton kind="societe" property={{ ...bien, title: bien.title || linkedProperty?.title || 'Projet', property_type: bien.property_type, furnished: bien.furnished ?? linkedProperty?.furnished ?? null }}
-            inputs={inputs} result={r} notify={notify} propertyId={linkedProperty?.id} />
-          {linkedProperty?.status !== 'acquis' && (
-            <PurchaseOfferButton property={{ ...bien, title: bien.title || linkedProperty?.title || 'Bien', property_type: bien.property_type }} inputs={inputs} result={r} notify={notify}
-              recipient={[data.contacts.find((c) => c.id === bien.agent_id)?.name, data.contacts.find((c) => c.id === bien.agency_id)?.name].filter(Boolean).join(', ') || undefined} />
-          )}
-          <Button variant="primary" onClick={() => void save()} disabled={busy || !outcome.ok}>{busy ? 'Enregistrement…' : 'Enregistrer'}</Button>
+          {/* documents à produire (dossiers banque, offre d'achat) : regroupés, utiles une fois le prix saisi */}
+          <ActionGroup label="Documents" disabled={!inputs.price && !inputs.askingPrice} hint={!inputs.price && !inputs.askingPrice ? 'Saisissez d’abord le prix du bien' : 'Dossiers banque et offre d’achat en PDF'}>
+            <BankDossierButton kind="particulier" property={{ ...bien, title: bien.title || linkedProperty?.title || 'Projet', property_type: bien.property_type, furnished: bien.furnished ?? linkedProperty?.furnished ?? null }}
+              inputs={inputs} result={r} notify={notify} propertyId={linkedProperty?.id} />
+            <BankDossierButton kind="societe" property={{ ...bien, title: bien.title || linkedProperty?.title || 'Projet', property_type: bien.property_type, furnished: bien.furnished ?? linkedProperty?.furnished ?? null }}
+              inputs={inputs} result={r} notify={notify} propertyId={linkedProperty?.id} />
+            {linkedProperty?.status !== 'acquis' && (
+              <PurchaseOfferButton property={{ ...bien, title: bien.title || linkedProperty?.title || 'Bien', property_type: bien.property_type }} inputs={inputs} result={r} notify={notify}
+                recipient={[data.contacts.find((c) => c.id === bien.agent_id)?.name, data.contacts.find((c) => c.id === bien.agency_id)?.name].filter(Boolean).join(', ') || undefined} />
+            )}
+          </ActionGroup>
+          <Button variant="primary" onClick={() => void save()} disabled={busy || !outcome.ok} title="La fiche s’enregistre aussi toute seule après chaque saisie">{busy ? 'Enregistrement…' : 'Enregistrer'}</Button>
         </>} />
       <p className="autosave-line"><AutosaveStatus state={auto.state} savedAt={auto.savedAt} /></p>
       {scenario?.engine_version === 'legacy-idf-invest' && (
@@ -276,7 +298,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
             <div className="grid">
               {(!linkedProperty || isProspect(linkedProperty)) ? (
                 <>
-                  <TextInput label="Titre du bien" required wide value={bien.title} onChange={(v) => setB('title', v)} maxLength={200} placeholder="Ex. T2 lumineux proche gare" />
+                  <TextInput label="Titre du bien" required wide error={fe.title} value={bien.title} onChange={(v) => setB('title', v)} maxLength={200} placeholder="Ex. T2 lumineux proche gare" />
                   <Select label="Statut" value={bien.status} onChange={(v) => setB('status', (v ?? 'repere') as PropertyStatus)}
                     options={STATUS_ORDER.filter((x) => x !== 'acquis' && x !== 'archive').map((x) => [x, STATUS_LABELS[x]] as const)} />
                   <AddressFields value={bien} onChange={(a) => setBien((b) => ({ ...b, ...a }))} />
@@ -285,7 +307,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
                   {num('surface', 'Surface du logement', 'm²', 'Surface habitable (loi Carrez en copropriété)')}
                   <NumberInput label="Pièces" value={bien.rooms} onChange={(v) => setB('rooms', v === null ? null : Math.round(v))} />
                   <Select label="DPE" value={bien.dpe} onChange={(v) => setB('dpe', v)} allowEmpty="Non renseigné" options={DPE_VALUES.map((d) => [d, d] as const)} />
-                  <TextInput label="Lien de l’annonce" type="url" wide value={bien.listing_url} onChange={(v) => setB('listing_url', v || null)} placeholder="https://" />
+                  <TextInput label="Lien de l’annonce" type="url" wide error={fe.listing_url} value={bien.listing_url} onChange={(v) => setB('listing_url', v || null)} placeholder="https://" />
                   <div className="field field-full">
                     <ListingImport url={bien.listing_url}
                       current={{ title: bien.title, property_type: bien.property_type, price: inputs.askingPrice, surface: inputs.surface, rooms: bien.rooms, address: bien.address,
@@ -505,10 +527,10 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
         <div className="grid">
           <Select label="Agence" value={bien.agency_id} onChange={(v) => setB('agency_id', v)} allowEmpty="Aucune"
             options={[...data.contacts.filter((c) => c.kind === 'agence' && !c.archived_at).map((c) => [c.id, c.name] as const), [NEW, '+ Nouvelle agence…'] as const]} />
-          {bien.agency_id === NEW && <TextInput label="Nom de la nouvelle agence" value={newAgency} onChange={setNewAgency} maxLength={200} />}
+          {bien.agency_id === NEW && <TextInput label="Nom de la nouvelle agence" error={fe.agency} value={newAgency} onChange={setNewAgency} maxLength={200} />}
           <Select label="Agent" value={bien.agent_id} onChange={(v) => setB('agent_id', v)} allowEmpty="Aucun"
             options={[...data.contacts.filter((c) => c.kind === 'agent' && !c.archived_at && (!bien.agency_id || bien.agency_id === NEW || !c.organization_id || c.organization_id === bien.agency_id)).map((c) => [c.id, c.name] as const), [NEW, '+ Nouvel agent…'] as const]} />
-          {bien.agent_id === NEW && <TextInput label="Nom du nouvel agent" value={newAgent} onChange={setNewAgent} maxLength={200} />}
+          {bien.agent_id === NEW && <TextInput label="Nom du nouvel agent" error={fe.agent} value={newAgent} onChange={setNewAgent} maxLength={200} />}
           <TextInput label="Prochaine action" wide value={bien.next_action} onChange={(v) => setB('next_action', v || null)} maxLength={300} placeholder="Ex. Demander les PV d’AG" />
           <TextInput label="Date de relance" type="date" value={bien.follow_up_date} onChange={(v) => setB('follow_up_date', v || null)} />
           <TextInput label="Date et heure de visite" type="datetime-local" value={bien.visit_at ? toLocalInput(bien.visit_at) : ''} onChange={(v) => setB('visit_at', v ? new Date(v).toISOString() : null)} />

@@ -5,6 +5,7 @@ import { loanInfo } from '../domain/property.ts';
 import { USAGE_LABELS } from '../domain/labels.ts';
 import { RowMenu, type RowAction } from '../ui/DataTable.tsx';
 import { StatusBadge } from '../ui/components.tsx';
+import { href } from '../ui/router.ts';
 import { estimateRange, occupationLabel, type PropertyRow } from './propertyShared.tsx';
 
 /** Vue « Cartes » ou « Tableau » d'une liste de biens, mémorisée sur cet appareil. */
@@ -25,6 +26,9 @@ export function ViewToggle({ value, onChange }: { value: 'cartes' | 'tableau'; o
     </div>
   );
 }
+
+/** Valeur manquante : un lien vers la saisie plutôt qu'un tiret. */
+const fill = (id: string, label: string) => <a className="card-fill" href={href(`/bien/${id}/modifier`)}>{label}</a>;
 
 const tone = (v: number | null | undefined) => (v == null ? '' : v < 0 ? 'neg' : 'pos');
 
@@ -61,15 +65,15 @@ export function PropertyCards({ rows, kind, onOpen, actions, search, onSearch, e
                 </p>
                 <dl className="prop-card-figures">
                   {residence ? <>
-                    <div><dt>Estimation</dt><dd>{estimateRange(r.p)}</dd></div>
+                    <div><dt>Estimation</dt><dd>{r.p.estimate_low != null ? estimateRange(r.p) : fill(r.p.id, 'Estimer')}</dd></div>
                     <div><dt>Capital restant dû</dt><dd>{r.p.loan_amount ? money(remaining) : 'Sans crédit'}</dd></div>
                   </> : kind === 'owned' ? <>
-                    <div><dt>Loyer</dt><dd>{money(r.rs.activeLeases[0]?.rent_hc ?? r.p.estimated_rent)}</dd></div>
+                    <div><dt>Loyer</dt><dd>{(r.rs.activeLeases[0]?.rent_hc ?? r.p.estimated_rent) != null ? money(r.rs.activeLeases[0]?.rent_hc ?? r.p.estimated_rent) : fill(r.p.id, 'Renseigner')}</dd></div>
                     <div><dt>Cash-flow {y}</dt><dd className={tone(cf)}>{money(cf)}</dd></div>
-                    <div><dt>Estimation</dt><dd>{estimateRange(r.p)}</dd></div>
+                    <div><dt>Estimation</dt><dd>{r.p.estimate_low != null && r.p.estimate_high != null ? estimateRange(r.p) : fill(r.p.id, 'Estimer')}</dd></div>
                   </> : <>
-                    <div><dt>Prix FAI</dt><dd>{money(r.p.asking_price)}</dd></div>
-                    <div><dt>Rendement</dt><dd>{pct(r.m.result?.grossYield)}</dd></div>
+                    <div><dt>Prix FAI</dt><dd>{r.p.asking_price ? money(r.p.asking_price) : fill(r.p.id, 'Saisir le prix')}</dd></div>
+                    <div><dt>Rendement</dt><dd>{r.m.result?.grossYield ? pct(r.m.result.grossYield) : fill(r.p.id, 'Simuler')}</dd></div>
                     <div><dt>Cash-flow / mois</dt><dd className={tone(cf)}>{money(cf)}</dd></div>
                   </>}
                 </dl>
