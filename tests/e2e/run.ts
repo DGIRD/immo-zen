@@ -72,6 +72,8 @@ async function main() {
   const url = siteUrl + 'app/';
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const ctx = await browser.newContext({ locale: 'fr-FR', timezoneId: 'Europe/Paris', viewport: { width: 1360, height: 900 }, acceptDownloads: true });
+  // tests écrits pour la saisie complète du simulateur (la saisie essentielle est testée à part)
+  await ctx.addInitScript(() => { try { if (!localStorage.getItem('immozen:saisie-simple')) localStorage.setItem('immozen:saisie-simple', '0'); } catch { /* page sans stockage */ } });
   // services d'adresses publics simulés (aucun appel réseau pendant les tests)
   await ctx.route('https://data.geopf.fr/geocodage/**', (r) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ features: [
     { geometry: { coordinates: [2.441, 48.861] }, properties: { label: '12 Rue de Paris 93100 Montreuil', name: '12 Rue de Paris', postcode: '93100', city: 'Montreuil', citycode: '93048', type: 'housenumber' } },
@@ -2039,6 +2041,32 @@ async function main() {
     await mp.locator('#main-nav.open').waitFor();
     await mp.screenshot({ path: join(out, '11-mobile-menu.png') });
     await m.close();
+  });
+
+  await step('ergonomie : saisie essentielle, sommaire de la fiche, étapes de la déclaration, graphique du tableau de bord', async () => {
+    await page.goto(url + '#/bien/nouveau');
+    await page.getByRole('button', { name: 'Saisie essentielle' }).click();
+    assert.equal(await page.getByLabel('Frais de dossier').count(), 0, 'hypothèse avancée à zéro masquée');
+    assert.equal(await page.getByLabel('Vacance locative').count(), 0);
+    await page.getByLabel('Prix proposé', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Afficher toutes les hypothèses' }).click();
+    await page.getByLabel('Frais de dossier').waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Saisie complète' }).getAttribute('aria-pressed'), 'true');
+    // sommaire : chaque rubrique à un clic
+    await page.getByRole('navigation', { name: 'Rubriques de la fiche' }).getByRole('button', { name: 'Financement' }).click();
+    await page.waitForFunction(() => { const r = document.getElementById('sim-financement')!.getBoundingClientRect(); return r.top >= 0 && r.top < 300; });
+    // erreur sous le champ : titre manquant
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await page.locator('.field.has-error', { hasText: 'Titre du bien' }).getByText('Donnez un titre au bien.').waitFor();
+    // déclaration : bouton « Étape suivante »
+    await page.goto(url + '#/declaration');
+    await page.getByRole('navigation', { name: 'Étapes de la déclaration' }).getByRole('button', { name: /^Étape suivante/ }).first().click();
+    // tableau de bord : loyers et dépenses sur 12 mois, avec tableau équivalent
+    await page.goto(url + '#/');
+    await page.getByRole('img', { name: /Loyers encaissés et dépenses payées par mois/ }).waitFor();
+    await page.getByText('Voir en tableau').click();
+    assert.equal(await page.locator('.cash-table tbody tr').count(), 12);
+    await page.screenshot({ path: join(out, '64-tableau-de-bord-graphique.png'), fullPage: true });
   });
 
   await step('déconnexion : purge des données locales privées', async () => {

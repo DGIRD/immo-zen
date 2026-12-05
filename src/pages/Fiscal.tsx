@@ -141,7 +141,8 @@ export function FiscalPage() {
   const cur = totalsOf(fiscal), prev = totalsOf(prevFiscal);
   const lmnpLabel = (r: NonNullable<FiscalSummary['reelBic']>['perProperty'][number]) => `résultat comptable ${money2(round2(r.resultBeforeDepreciation - r.depreciationYear))} · avant amortissement ${money2(r.resultBeforeDepreciation)}`;
   const tabs: [TabKey, string][] = [
-    ['verifier', `1. Vérifier${checks.filter((c) => c.level === 'corriger').length ? ` (${checks.filter((c) => c.level === 'corriger').length})` : ''}`],
+    // avancement visible : ✓ quand plus rien n'est à corriger, sinon le nombre de points à corriger
+    ['verifier', `1. Vérifier${checks.filter((c) => c.level === 'corriger').length ? ` (${checks.filter((c) => c.level === 'corriger').length} à corriger)` : ' ✓'}`],
     ['chiffres', '2. Mes chiffres'], ['saisies', `3. Mes saisies${draft ? ' •' : ''}`], ['declarer', '4. Déclarer'], ['justificatifs', '5. Justificatifs'],
   ];
 
@@ -418,6 +419,11 @@ export function FiscalPage() {
               </Section>
             </>
           )}
+          {/* parcours : étape précédente / suivante en bas de chaque onglet */}
+          <nav className="step-nav" aria-label="Étapes de la déclaration">
+            {tabs.findIndex(([k]) => k === tab) > 0 && (() => { const [k, l] = tabs[tabs.findIndex(([x]) => x === tab) - 1]!; return <Button onClick={() => { setTab(k); window.scrollTo?.({ top: 0 }); }}>← {l.replace(/ \(.*\)| [•✓]$/g, '')}</Button>; })()}
+            {tabs.findIndex(([k]) => k === tab) < tabs.length - 1 && (() => { const [k, l] = tabs[tabs.findIndex(([x]) => x === tab) + 1]!; return <Button variant="primary" onClick={() => { setTab(k); window.scrollTo?.({ top: 0 }); }}>Étape suivante : {l.replace(/^\d\. /, '').replace(/ \(.*\)| [•✓]$/g, '')} →</Button>; })()}
+          </nav>
         </>
       )}
     </>

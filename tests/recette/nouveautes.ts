@@ -51,6 +51,8 @@ async function main() {
   const url = `http://127.0.0.1:${port}/app/`;
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium' });
   const ctx = await browser.newContext({ locale: 'fr-FR', timezoneId: 'Europe/Paris', viewport: { width: 1360, height: 900 }, acceptDownloads: true });
+  // tests écrits pour la saisie complète du simulateur (la saisie essentielle est testée à part)
+  await ctx.addInitScript(() => { try { if (!localStorage.getItem('immozen:saisie-simple')) localStorage.setItem('immozen:saisie-simple', '0'); } catch { /* page sans stockage */ } });
   await ctx.route(/data\.geopf\.fr|files\.data\.gouv\.fr|geo\.api\.gouv\.fr/, (r) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"features":[]}' }));
   const page = await ctx.newPage();
   cur = page;
@@ -232,7 +234,7 @@ async function main() {
   await c('DEC-01', async () => {
     await page.goto(url + '#/declaration');
     await page.getByLabel('Année des revenus').selectOption(String(year - 1));
-    const tabs = (await page.getByRole('tab').allInnerTexts()).map((t) => t.replace(/\s*\(\d+\)|\s*•/g, '').trim());
+    const tabs = (await page.getByRole('tab').allInnerTexts()).map((t) => t.replace(/\s*\(\d+( à corriger)?\)|\s*[•✓]/g, '').trim());
     assert.deepEqual(tabs, ['1. Vérifier', '2. Mes chiffres', '3. Mes saisies', '4. Déclarer', '5. Justificatifs']);
     await page.getByRole('tab', { name: /Vérifier/ }).click();
     await page.getByRole('heading', { name: 'Points à vérifier' }).waitFor();
