@@ -1161,6 +1161,8 @@ main.content:focus { outline: none; }
 .cash-axis { stroke: var(--line-strong); }
 .cash-label { font-size: 11px; fill: var(--ink-soft); }
 .cash-plot g.dim path { opacity: .35; }
+.cash-hit { cursor: pointer; outline: none; }
+.cash-hit:focus-visible { stroke: var(--focus, currentColor); stroke-width: 2; }
 .cash-tip { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; gap: .1rem; padding: .45rem .6rem; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: 0 6px 18px rgb(0 0 0 / .12); font-size: .8rem; pointer-events: none; white-space: nowrap; }
 .cash-table { margin-top: .4rem; }
 /* fiche de prospection : mode de saisie, sommaire collant, barre de cash-flow sur téléphone */

@@ -18,7 +18,8 @@ import { ledgerPlans, syncLedgerWith } from './ledgerSync.ts';
  * après une sauvegarde.
  */
 export function RentsPage() {
-  const [leaseFilter, setLeaseFilter] = usePersistentState<string>('loyers-bail', '', (v) => typeof v === 'string');
+  const [leaseFilter, setLeaseFilter] = usePersistentState<string>('loyers-bail', '', (v) => typeof v === 'string',
+    /[?&]mois=\d{4}-\d{2}/.test(location.hash) ? '' : undefined);
   // « + Ajouter › Paiement de loyer » : ouvre directement la saisie
   const [pay, setPay] = useState(() => new URLSearchParams(location.hash.split('?')[1] ?? '').get('ajout') === 'paiement');
   const [importing, setImporting] = useState(false);
