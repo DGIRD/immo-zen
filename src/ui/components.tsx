@@ -95,6 +95,29 @@ function PageActions({ actions }: { actions: ReactNode }) {
   );
 }
 
+/** Bouton « Exporter » : formats proposés dans un petit menu (au lieu d'une rangée de boutons). */
+export function ExportMenu({ items, label = 'Exporter la liste' }: { items: [string, () => void][]; label?: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    addEventListener('mousedown', close); addEventListener('keydown', esc);
+    return () => { removeEventListener('mousedown', close); removeEventListener('keydown', esc); };
+  }, [open]);
+  return (
+    <div className="export-row menu" ref={ref}>
+      <button type="button" className="btn btn-secondary btn-sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>{label} ▾</button>
+      {open && (
+        <div className="menu-list export-list" role="menu">
+          {items.map(([l, f]) => <button key={l} type="button" role="menuitem" onClick={() => { setOpen(false); f(); }}>{l}</button>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Section({ title, actions, children, className = '', info, collapsible, summary, defaultOpen = true }: {
   title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; info?: ReactNode;
   /** Rubrique repliable : le résumé s'affiche à côté du titre quand elle est fermée. */

@@ -15,7 +15,7 @@ import { round2 } from '../../domain/simulator.ts';
 import { DataTable, type Column } from '../../ui/DataTable.tsx';
 import { GridEditor, type GridColumn } from '../../ui/GridEditor.tsx';
 import { expenseDuplicates, findDuplicates, sameExpense } from '../../domain/duplicates.ts';
-import { Button, EmptyState, Help, MobileFold, Modal, NumberInput, PageHeader, Select, TextArea, TextInput, useConfirm, useNarrow } from '../../ui/components.tsx';
+import { Button, EmptyState, Help, MobileFold, Modal, NumberInput, PageHeader, Select, TextArea, TextInput, useConfirm, useNarrow, ExportMenu } from '../../ui/components.tsx';
 import { checkFile, openDocument, useUpload } from './Documents.tsx';
 
 const CATS = [...MAIN_EXPENSE_CATEGORIES, ...OTHER_EXPENSE_CATEGORIES].map((k) => [k, EXPENSE_CATEGORY_LABELS[k]] as [ExpenseCategory, string]);
@@ -190,11 +190,7 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
           {owned.length ? 'Copropriété, taxe foncière, assurances, intérêts, travaux, mobilier, entretien, gestion…' : <>Ajoutez d’abord un bien dans <a href="#/biens">Mes biens</a>.</>}
         </EmptyState>} />
       )}
-      <div className="export-row">
-        <span className="muted">Exporter la liste affichée :</span>
-        <Button size="sm" onClick={() => void exp('xlsx')}>Excel (.xlsx)</Button>
-        <Button size="sm" onClick={() => void exp('csv')}>CSV</Button>
-      </div>
+      <ExportMenu items={[['Excel (.xlsx)', () => void exp('xlsx')], ['CSV', () => void exp('csv')]]} />
       <Help>La nature d’une dépense sert au suivi ; elle ne vaut pas qualification fiscale. Faites valider les cas particuliers (travaux, mobilier) par un professionnel.</Help>
       <ExpenseDialog expense={edit} onClose={() => setEdit(null)} propertyId={property || propertyId} />
       <ExpenseImportDialog open={importing} onClose={() => setImporting(false)} />

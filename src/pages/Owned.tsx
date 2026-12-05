@@ -4,7 +4,7 @@ import type { OccupationStatus } from '../data/types.ts';
 import { OCCUPATION_LABELS } from '../domain/labels.ts';
 import { isOwned } from '../domain/property.ts';
 import { DataTable } from '../ui/DataTable.tsx';
-import { Button, EmptyState, Help, PageHeader, useConfirm } from '../ui/components.tsx';
+import { Button, EmptyState, Help, PageHeader, useConfirm, ExportMenu } from '../ui/components.tsx';
 import { navigate } from '../ui/router.ts';
 import { exportRows, occupationLabel, ownedColumns, usePropertyRows } from './propertyShared.tsx';
 import { usePropertyActions } from './useActions.tsx';
@@ -78,12 +78,7 @@ export function OwnedPage() {
       />
       )}
       <Help>« Loué » et le locataire actif découlent des baux en cours. Encaissements, dépenses et cash-flow réel portent sur l’année en cours (loyers encaissés − dépenses payées, hors dépôt de garantie, avant impôts). Le cash-flow prévu de la simulation peut être affiché via « Colonnes ».</Help>
-      <div className="export-row">
-        <span className="muted">Exporter la liste affichée :</span>
-        <Button size="sm" onClick={() => void exportRows('xlsx', 'mes-biens', columns, rows, data.scenarios)}>Excel (.xlsx)</Button>
-        <Button size="sm" onClick={() => void exportRows('csv', 'mes-biens', columns, rows, data.scenarios)}>CSV</Button>
-        <Button size="sm" onClick={() => void exportRows('json', 'mes-biens', columns, rows, data.scenarios)}>JSON</Button>
-      </div>
+      <ExportMenu items={[['Excel (.xlsx)', () => void exportRows('xlsx', 'mes-biens', columns, rows, data.scenarios)], ['CSV', () => void exportRows('csv', 'mes-biens', columns, rows, data.scenarios)], ['JSON', () => void exportRows('json', 'mes-biens', columns, rows, data.scenarios)]]} />
       {dialog}
     </>
   );

@@ -72,7 +72,7 @@ async function main() {
     const seen: string[] = [];
     // cinq menus ; sous-onglets dans Mes biens et Loyers et dépenses ; tableau de bord par le logo ; compte et paramètres dans le menu du compte
     const pages: [string, string | RegExp, 'menu' | 'onglet' | 'logo' | 'compte', string][] = [
-      ['Tableau de bord', 'Tableau de bord', 'logo', ''], ['Prospection', 'Prospection', 'menu', 'Prospection'], ['Mes biens', 'Mes biens', 'menu', 'Mes biens'],
+      ['Tableau de bord', 'Tableau de bord', 'menu', 'Tableau de bord'], ['Prospection', 'Prospection', 'menu', 'Prospection'], ['Mes biens', 'Mes biens', 'menu', 'Mes biens'],
       ['Locataires et baux', /Locataires et baux|Baux/, 'onglet', 'Mes biens'], ['Documents', 'Documents', 'onglet', 'Mes biens'], ['Contacts', 'Contacts', 'onglet', 'Mes biens'],
       ['Loyers et dépenses', 'Loyers et paiements', 'menu', 'Loyers et dépenses'], ['Dépenses', 'Dépenses', 'onglet', 'Loyers et dépenses'],
       ['Impôts', 'Déclaration fiscale', 'menu', 'Impôts'], ['Mon compte', 'Mon compte', 'compte', ''], ['Paramètres', 'Paramètres', 'compte', ''],
@@ -89,8 +89,8 @@ async function main() {
       seen.push(label);
     }
     const main = (await page.locator('#main-nav .nav-group:not(.nav-mobile-only) a').allTextContents()).map((x) => x.trim()).filter((x) => x !== 'Gestion déléguée');
-    assert.deepEqual(main, ['Prospection', 'Mes biens', 'Loyers et dépenses', 'Impôts']);
-    return `${seen.length} pages ouvertes depuis 4 menus (5 avec la gestion déléguée), leurs sous-onglets, le logo et le menu du compte`;
+    assert.deepEqual(main, ['Tableau de bord', 'Prospection', 'Mes biens', 'Loyers et dépenses', 'Impôts']);
+    return `${seen.length} pages ouvertes depuis 5 menus (6 avec la gestion déléguée), leurs sous-onglets et le menu du compte`;
   });
 
   await c('NAV-03', async () => {
@@ -427,7 +427,7 @@ async function main() {
     const others = d.expenses.filter((e: { property_id: string }) => e.property_id !== p.id).length;
     const mine = d.expenses.filter((e: { property_id: string }) => e.property_id === p.id).length;
     const shown = txt.split('\n').filter((l) => /\d+,\d{2}/.test(l)).length;
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.export-row').getByRole('button', { name: /Excel/ }).click()]);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.export-row').getByRole('button', { name: /Exporter la liste/ }).click().then(() => page.locator('.export-row').getByRole('menuitem', { name: /Excel/ }).click())]);
     return `filtre sur « T2 recette » : ${shown} ligne(s) affichée(s) pour ${mine} dépense(s) du bien (${others} d'autres biens masquées) ; export ${dl.suggestedFilename()}`;
   });
 
@@ -461,8 +461,8 @@ async function main() {
 
   await c('LOY-09', async () => {
     await page.goto(url + '#/loyers');
-    const [x] = await Promise.all([page.waitForEvent('download'), page.locator('.export-row').getByRole('button', { name: /Excel/ }).click()]);
-    const [cv] = await Promise.all([page.waitForEvent('download'), page.locator('.export-row').getByRole('button', { name: 'CSV' }).click()]);
+    const [x] = await Promise.all([page.waitForEvent('download'), page.locator('.export-row').getByRole('button', { name: /Exporter la liste/ }).click().then(() => page.locator('.export-row').getByRole('menuitem', { name: /Excel/ }).click())]);
+    const [cv] = await Promise.all([page.waitForEvent('download'), page.locator('.export-row').getByRole('button', { name: /Exporter la liste/ }).click().then(() => page.locator('.export-row').getByRole('menuitem', { name: 'CSV' }).click())]);
     const text = await readFile((await cv.path())!, 'utf8');
     assert.ok(text.startsWith('﻿'), 'CSV sans BOM UTF-8 (accents mal lus dans Excel)');
     assert.match(text, /é/);

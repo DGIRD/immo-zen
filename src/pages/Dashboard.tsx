@@ -82,7 +82,7 @@ export function DashboardPage() {
           Repérez une annonce, lancez une simulation, puis suivez vos échanges jusqu’à l’acquisition. Vous aviez des simulations dans l’ancienne version ? Voir Paramètres.
         </EmptyState>
       ) : (
-        <>
+        <div className="dashboard">
           {startLeft > 0 && !hideStart && (
             <section className="start-list" aria-labelledby="start-title">
               <div className="section-head"><h2 id="start-title">Bien démarrer <span className="muted small">({start.length - startLeft}/{start.length})</span></h2>
@@ -123,7 +123,7 @@ export function DashboardPage() {
             </div>
           )}
 
-          <div className="two-col">
+          <div className="two-col dash-actions">
             <Section title="À faire">
               {v.followUps.length + v.visits.length + v.tasks.length + v.contactFollow.length + v.overdue.length + v.drafts.length + v.revisions.length === 0 ? <p className="muted">Rien d’urgent cette semaine.</p> : (
                 <ul className={`agenda${allTodo ? '' : ' agenda-short'}`}>
@@ -166,7 +166,7 @@ export function DashboardPage() {
               )}
             </Section>
           </div>
-        </>
+        </div>
       )}
       <PaymentDialog open={!!pay} onClose={() => setPay(null)} leaseId={pay?.leaseId} month={pay?.month} mode="confirmation" />
     </>

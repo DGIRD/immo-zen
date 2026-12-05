@@ -6,7 +6,7 @@ import { todayParis } from '../domain/format.ts';
 import { STATUS_LABELS, STATUS_ORDER } from '../domain/labels.ts';
 import { isProspect } from '../domain/property.ts';
 import { DataTable } from '../ui/DataTable.tsx';
-import { Button, Checkbox, EmptyState, PageHeader, useConfirm } from '../ui/components.tsx';
+import { Button, Checkbox, EmptyState, PageHeader, useConfirm, ExportMenu } from '../ui/components.tsx';
 import { PropertyCards, useViewMode, ViewToggle } from './PropertyCards.tsx';
 import { navigate, useRoute } from '../ui/router.ts';
 import { CompareDialog } from './Compare.tsx';
@@ -71,7 +71,7 @@ export function ProspectionPage() {
     <>
       <PageHeader title="Prospection" subtitle="Les biens que vous étudiez et qui ne sont pas encore acquis."
         actions={<Button variant="primary" onClick={() => navigate('/bien/nouveau')}>Ajouter un bien</Button>} />
-      <div className="list-bar">{view === 'cartes' && filters}<ViewToggle value={view} onChange={setView} />{view === 'cartes' && <span className="muted small">Comparer des biens : affichage Tableau, puis sélection.</span>}</div>
+      <div className="list-bar">{view === 'cartes' && filters}<ViewToggle value={view} onChange={setView} />{view === 'cartes' && <span className="muted small list-hint">Comparer des biens : affichage Tableau, puis sélection.</span>}</div>
       {view === 'cartes' ? (
         <PropertyCards rows={rows} kind="prospect" onOpen={(r) => navigate(`/bien/${r.p.id}`)} actions={rowActions} search={search} onSearch={setSearch} empty={empty} />
       ) : (
@@ -106,12 +106,7 @@ export function ProspectionPage() {
         empty={empty}
       />
       )}
-      <div className="export-row">
-        <span className="muted">Exporter la liste affichée :</span>
-        <Button size="sm" onClick={() => void exportRows('xlsx', 'prospection', columns, rows, data.scenarios)}>Excel (.xlsx)</Button>
-        <Button size="sm" onClick={() => void exportRows('csv', 'prospection', columns, rows, data.scenarios)}>CSV</Button>
-        <Button size="sm" onClick={() => void exportRows('json', 'prospection', columns, rows, data.scenarios)}>JSON</Button>
-      </div>
+      <ExportMenu items={[['Excel (.xlsx)', () => void exportRows('xlsx', 'prospection', columns, rows, data.scenarios)], ['CSV', () => void exportRows('csv', 'prospection', columns, rows, data.scenarios)], ['JSON', () => void exportRows('json', 'prospection', columns, rows, data.scenarios)]]} />
       <CompareDialog rows={compare} onClose={() => setCompare(null)} />
       {dialog}
     </>

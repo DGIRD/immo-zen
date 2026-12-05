@@ -7,6 +7,7 @@ import { useStore } from '../data/store.tsx';
 import { date, dateTime, money } from '../domain/format.ts';
 import { href, navigate } from './router.ts';
 import { sectionOf } from './nav.ts';
+import { personName } from '../domain/personalInfo.ts';
 
 /* ---------- thème ---------- */
 export type ThemeChoice = 'auto' | 'clair' | 'sombre';
@@ -76,7 +77,7 @@ export function AddMenu({ compact = false }: { compact?: boolean }) {
 }
 
 export function AccountMenu() {
-  const { session, signOut, sync, refresh, repo, platform } = useStore();
+  const { session, signOut, sync, refresh, repo, platform, data } = useStore();
   const isAdmin = !!platform?.access.is_admin;
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, () => setOpen(false));
@@ -89,19 +90,22 @@ export function AccountMenu() {
   }, []);
   const [iosHelp, setIosHelp] = useState(false);
   const email = session?.email ?? '';
-  const initial = (email.trim()[0] ?? '?').toUpperCase();
+  // nom du compte (Mon compte › Informations personnelles), à défaut l'adresse e-mail
+  const name = personName(data.settings?.personal_info?.borrower);
+  const label = name || email;
+  const initial = ((name || email).trim()[0] ?? '?').toUpperCase();
   const syncLabel = { loading: 'Synchronisation…', saving: 'Enregistrement…', synced: repo.mode === 'demo' ? 'Enregistré dans ce navigateur' : 'Synchronisé', offline: 'Hors connexion', error: 'Erreur de synchronisation' }[sync.state];
   const go = (to: string) => { setOpen(false); navigate(to); };
   return (
     <div className="menu account-menu" ref={ref}>
-      <button type="button" className="account-toggle" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} title={`Mon compte (${email})`}>
+      <button type="button" className="account-toggle" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} title={`Mon compte, paramètres (${email})`}>
         <span className={`avatar sync-${sync.state}`} aria-hidden="true">{initial}</span>
-        <span className="account-email">{email}</span>
+        <span className="account-email">{label}</span><span className="account-caret" aria-hidden="true">▾</span>
         <span className="sr-only">Mon compte</span>
       </button>
       {open && (
         <div className="menu-list account-list" role="menu">
-          <div className="account-head"><strong>{email}</strong>
+          <div className="account-head"><strong>{label}</strong>{name && <span className="muted small">{email}</span>}
             <button type="button" className={`sync sync-${sync.state}`} onClick={() => void refresh()} title={sync.lastSync ? `Dernière synchronisation ${dateTime(sync.lastSync)}. Cliquer pour resynchroniser.` : 'Cliquer pour resynchroniser.'}>
               <span className="sync-dot" aria-hidden="true" /><span>{syncLabel}</span>
             </button>
@@ -109,7 +113,6 @@ export function AccountMenu() {
           <button type="button" role="menuitem" onClick={() => go('/compte')}>Mon compte</button>
           <button type="button" role="menuitem" onClick={() => go('/abonnement')}>Abonnement</button>
           <button type="button" role="menuitem" onClick={() => go('/parametres')}>Paramètres</button>
-          <button type="button" role="menuitem" onClick={() => go('/')}>Tableau de bord</button>
           {isAdmin && <button type="button" role="menuitem" onClick={() => go('/admin')}>Administration</button>}
           <div className="account-theme" role="group" aria-label="Thème">
             <span className="muted small">Thème</span>
@@ -135,6 +138,7 @@ export function AccountMenu() {
 /* ---------- barre d'onglets (téléphone) ---------- */
 /** Barre du bas (téléphone) : les menus, rubrique active d'après la page. */
 const TABS: [string, string, string, ReactNode][] = [
+  ['accueil', 'Accueil', '/', <path key="h" d="M4 11 12 4l8 7M6 9.5V20h12V9.5" />],
   ['prospection', 'Prospection', '/prospection', <path key="a" d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5 20 20" />],
   ['biens', 'Biens', '/biens', <path key="b" d="M4 20V9l8-5 8 5v11M9 20v-6h6v6" />],
   ['loyers', 'Loyers', '/loyers', <path key="c" d="M4 7h16v10H4zM4 10h16M8 14h3" />],
@@ -151,7 +155,7 @@ export function BottomTabs({ active }: { active: string }) {
   );
   return (
     <nav className="bottom-tabs" aria-label="Navigation rapide">
-      {TABS.slice(0, 2).map(tab)}
+      {TABS.slice(0, 3).map(tab)}
       <div className="bottom-add" ref={ref}>
         <button type="button" aria-haspopup="menu" aria-expanded={adding} onClick={() => setAdding(!adding)} aria-label="Nouveau"><span aria-hidden="true">+</span></button>
         {adding && (
@@ -160,7 +164,7 @@ export function BottomTabs({ active }: { active: string }) {
           </div>
         )}
       </div>
-      {TABS.slice(2).map(tab)}
+      {TABS.slice(3).map(tab)}
     </nav>
   );
 }
