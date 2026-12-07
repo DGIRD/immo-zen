@@ -247,7 +247,7 @@ function newsIndex() {
     </div>`;
   const jsonld = { '@context': 'https://schema.org', '@type': 'CollectionPage', name: "Actualités de l'investissement locatif", inLanguage: 'fr-FR', url: `${SITE}/actualites/`,
     hasPart: news.map((n) => ({ '@type': 'NewsArticle', headline: n.title, url: `${SITE}/actualites/${n.slug}.html`, datePublished: n.date })) };
-  return shell({ title: "Actualités de l'investissement locatif — Immo-Zen", description: 'Budget 2027 et LMNP, révision des loyers, taux de crédit, statut du bailleur privé : les actualités qui comptent pour les propriétaires bailleurs, avec leurs effets chiffrés.', canonical: `${SITE}/actualites/`, body, jsonld, prefix: '../', current: 'actualites', ogType: 'website' });
+  return shell({ title: "Actualités de l'investissement locatif — Immo-Zen", description: 'Budget 2027 et LMNP, plus-values, taxe foncière, DPE, loyers, taux de crédit : les actualités qui comptent pour les propriétaires bailleurs, avec leurs effets chiffrés.', canonical: `${SITE}/actualites/`, body, jsonld, prefix: '../', current: 'actualites', ogType: 'website' });
 }
 
 rmSync(newsOut, { recursive: true, force: true });
