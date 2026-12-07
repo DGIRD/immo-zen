@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Simulateur de cash-flow locatif gratuit : crédit, charges, rendement — Immo-Zen</title>
+  <title>Simulateur de cash-flow locatif gratuit (crédit et charges)</title>
   <meta name="description" content="Calculez gratuitement le cash-flow mensuel d’un investissement locatif : mensualité du crédit, charges, vacance, rendement brut et net, capital remboursé. Sans inscription.">
   <link rel="canonical" href="https://immo-zen.fr/outils/simulateur-cash-flow.html">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Simulateur de cash-flow locatif gratuit : crédit, charges, rendement — Immo-Zen">
+  <meta property="og:title" content="Simulateur de cash-flow locatif gratuit (crédit et charges)">
   <meta property="og:description" content="Calculez gratuitement le cash-flow mensuel d’un investissement locatif : mensualité du crédit, charges, vacance, rendement brut et net, capital remboursé. Sans inscription.">
   <meta property="og:url" content="https://immo-zen.fr/outils/simulateur-cash-flow.html">
   <meta property="og:locale" content="fr_FR">
@@ -15,7 +15,7 @@
   <meta name="theme-color" content="#1F4A45">
   <link rel="icon" href="../icon-192.png">
   <link rel="stylesheet" href="../site.css">
-  <script type="application/ld+json">[{"@context":"https://schema.org","@type":"WebApplication","name":"Simulateur de cash-flow","description":"Calculez gratuitement le cash-flow mensuel d’un investissement locatif : mensualité du crédit, charges, vacance, rendement brut et net, capital remboursé. Sans inscription.","url":"https://immo-zen.fr/outils/simulateur-cash-flow.html","applicationCategory":"FinanceApplication","operatingSystem":"Tous navigateurs","inLanguage":"fr-FR","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"publisher":{"@type":"Organization","name":"Immo-Zen","url":"https://immo-zen.fr"}},{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Quel cash-flow viser pour un premier investissement ?","acceptedAnswer":{"@type":"Answer","text":"Il n’y a pas de seuil universel. Beaucoup d’investisseurs visent un cash-flow proche de zéro ou positif pour que le bien se finance seul ; d’autres acceptent un effort mensuel en échange d’un bien mieux placé. L’essentiel est que l’effort reste supportable même avec un mois de vacance."}},{"@type":"Question","name":"Pourquoi compter de la vacance locative ?","acceptedAnswer":{"@type":"Answer","text":"Entre deux locataires, le logement reste souvent vide quelques semaines. Prévoir un demi-mois à un mois par an évite de surestimer les loyers."}},{"@type":"Question","name":"Les charges récupérables doivent-elles être saisies ?","acceptedAnswer":{"@type":"Answer","text":"Non : les charges récupérables sont refacturées au locataire. Seule la part non récupérable de la copropriété reste à votre charge."}},{"@type":"Question","name":"Le calcul tient-il compte des impôts ?","acceptedAnswer":{"@type":"Answer","text":"Non, le résultat est avant impôts. Dans Immo-Zen, la simulation complète intègre le régime fiscal de chaque bien."}}]}]</script>
+  <script type="application/ld+json">[{"@context":"https://schema.org","@type":"WebApplication","name":"Simulateur de cash-flow","description":"Calculez gratuitement le cash-flow mensuel d’un investissement locatif : mensualité du crédit, charges, vacance, rendement brut et net, capital remboursé. Sans inscription.","url":"https://immo-zen.fr/outils/simulateur-cash-flow.html","applicationCategory":"FinanceApplication","operatingSystem":"Tous navigateurs","inLanguage":"fr-FR","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"publisher":{"@type":"Organization","name":"Immo-Zen","url":"https://immo-zen.fr"}},{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Quel cash-flow viser pour un premier investissement ?","acceptedAnswer":{"@type":"Answer","text":"Il n’y a pas de seuil universel. Beaucoup d’investisseurs visent un cash-flow proche de zéro ou positif pour que le bien se finance seul ; d’autres acceptent un effort mensuel en échange d’un bien mieux placé. L’essentiel est que l’effort reste supportable même avec un mois de vacance."}},{"@type":"Question","name":"Pourquoi compter de la vacance locative ?","acceptedAnswer":{"@type":"Answer","text":"Entre deux locataires, le logement reste souvent vide quelques semaines. Prévoir un demi-mois à un mois par an évite de surestimer les loyers."}},{"@type":"Question","name":"Les charges récupérables doivent-elles être saisies ?","acceptedAnswer":{"@type":"Answer","text":"Non : les charges récupérables sont refacturées au locataire. Seule la part non récupérable de la copropriété reste à votre charge."}},{"@type":"Question","name":"Le calcul tient-il compte des impôts ?","acceptedAnswer":{"@type":"Answer","text":"Non, le résultat est avant impôts. Dans Immo-Zen, la simulation complète intègre le régime fiscal de chaque bien."}}]},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Accueil","item":"https://immo-zen.fr/"},{"@type":"ListItem","position":2,"name":"Outils gratuits","item":"https://immo-zen.fr/outils/"},{"@type":"ListItem","position":3,"name":"Simulateur de cash-flow"}]}]</script>
 </head>
 <body data-supabase-url="%IMMOZEN_SUPABASE_URL%" data-supabase-key="%IMMOZEN_SUPABASE_ANON_KEY%">
   <a class="skip" href="#contenu">Aller au contenu</a>
@@ -118,12 +118,32 @@
 <p>Le résultat est calculé avant impôts : la fiscalité dépend du régime choisi (micro-foncier, réel, LMNP) et de votre taux d’imposition.</p>
 <h2 id="lire">Bien lire le résultat</h2>
 <p>Un cash-flow négatif n’est pas forcément un mauvais investissement : si l’effort mensuel est inférieur au capital remboursé, vous vous enrichissez quand même. La vraie question est de savoir si cet effort est supportable dans la durée, y compris en cas de vacance ou de travaux imprévus.</p>
+<h2 id="exemples">Deux exemples chiffrés</h2>
+<p>Mêmes hypothèses de crédit dans les deux cas : 3,5 % sur 25 ans, assurance de 0,30 % par an, un mois de vacance par an. Ce sont des hypothèses d’illustration, à remplacer par les vôtres dans le simulateur.</p>
+<table>
+  <thead><tr><th>Bien</th><th class="num">Coût total</th><th class="num">Loyer hors charges</th><th class="num">Rendement brut</th><th class="num">Cash-flow mensuel</th></tr></thead>
+  <tbody>
+    <tr><td>T2 en grande ville, 160 000 € empruntés</td><td class="num">169 250 €</td><td class="num">750 €</td><td class="num">5,3 %</td><td class="num">− 316 €</td></tr>
+    <tr><td>Studio en ville moyenne, 70 000 € empruntés</td><td class="num">78 250 €</td><td class="num">520 €</td><td class="num">8,0 %</td><td class="num">+ 5 €</td></tr>
+  </tbody>
+</table>
+<p>Avec un crédit à 3,5 % sur 25 ans, un bien s’autofinance à partir d’environ <strong>8 % de rendement brut</strong>. En dessous, il faut un apport plus élevé ou accepter un effort mensuel. Le détail des deux calculs est dans le guide <a href="../guides/cash-flow-investissement-locatif.html">cash-flow positif en investissement locatif</a>.</p>
+<h2 id="bon">Qu’est-ce qu’un bon cash-flow ?</h2>
+<p>Un bon cash-flow est un cash-flow <strong>supportable même dans le mauvais scénario</strong> : deux mois de vacance, une taxe foncière en hausse, une dépense imprévue de 1 500 €. Refaites la simulation avec ces hypothèses dégradées : si l’effort reste dans votre budget sans toucher à votre épargne de précaution, le projet tient.</p>
+<p>Comparez ensuite le cash-flow au capital remboursé, affiché sous le résultat. Tant que la somme des deux (l’enrichissement) est positive, l’opération crée du patrimoine, à condition de revendre au moins au prix d’achat.</p>
+<h2 id="erreurs">Les erreurs fréquentes</h2>
+<ul>
+<li><strong>Oublier les frais de notaire et les travaux</strong> dans le montant emprunté : la mensualité réelle est plus élevée que prévu.</li>
+<li><strong>Ne compter aucune vacance</strong> : un mois sans locataire tous les deux ou trois ans est courant, davantage pour une petite surface étudiante.</li>
+<li><strong>Prendre le loyer de l’annonce</strong> sans le vérifier : comparez avec les annonces de logements similaires du quartier et, à Paris, avec le <a href="plafond-loyer-paris.html">plafond de loyer</a>.</li>
+<li><strong>Raisonner après impôts trop tôt</strong> : le simulateur donne un cash-flow avant impôts. Au régime réel ou en LMNP au réel, l’impôt des premières années est souvent faible, mais il augmente avec le temps.</li>
+</ul>
 <h2 id="faq">Questions fréquentes</h2>
 <details><summary>Quel cash-flow viser pour un premier investissement ?</summary><p>Il n’y a pas de seuil universel. Beaucoup d’investisseurs visent un cash-flow proche de zéro ou positif pour que le bien se finance seul ; d’autres acceptent un effort mensuel en échange d’un bien mieux placé. L’essentiel est que l’effort reste supportable même avec un mois de vacance.</p></details>
 <details><summary>Pourquoi compter de la vacance locative ?</summary><p>Entre deux locataires, le logement reste souvent vide quelques semaines. Prévoir un demi-mois à un mois par an évite de surestimer les loyers.</p></details>
 <details><summary>Les charges récupérables doivent-elles être saisies ?</summary><p>Non : les charges récupérables sont refacturées au locataire. Seule la part non récupérable de la copropriété reste à votre charge.</p></details>
 <details><summary>Le calcul tient-il compte des impôts ?</summary><p>Non, le résultat est avant impôts. Dans Immo-Zen, la simulation complète intègre le régime fiscal de chaque bien.</p></details>
-        <p class="small disclaimer">Ce calcul donne une estimation à titre indicatif, à jour au 9 novembre 2026. Vérifiez les règles applicables avec les textes officiels (service-public.fr, paris.fr, insee.fr) ou un professionnel avant de décider.</p>
+        <p class="small disclaimer">Ce calcul donne une estimation à titre indicatif, à jour au 7 décembre 2026. Vérifiez les règles applicables avec les textes officiels (service-public.fr, paris.fr, insee.fr) ou un professionnel avant de décider.</p>
         <section class="related" aria-labelledby="related-title">
           <h2 id="related-title">Pour aller plus loin</h2>
           <ul><li><a href="../guides/cash-flow-investissement-locatif.html"><span class="cat">Guide</span>Cash-flow positif ou négatif : quand l’accepter</a></li><li><a href="../guides/calculer-rentabilite-locative.html"><span class="cat">Guide</span>Calculer la rentabilité : brut, net et net-net</a></li><li><a href="../guides/financer-investissement-locatif.html"><span class="cat">Guide</span>Financer : apport, durée, taux d’endettement</a></li><li><a href="calcul-rentabilite-locative.html"><span class="cat">Outil</span>Calcul de rentabilité locative</a></li><li><a href="plafond-loyer-paris.html"><span class="cat">Outil</span>Plafond de loyer à Paris</a></li><li><a href="revision-loyer-irl.html"><span class="cat">Outil</span>Révision de loyer (IRL)</a></li></ul>

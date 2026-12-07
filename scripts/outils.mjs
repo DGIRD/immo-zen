@@ -9,13 +9,17 @@ const select = (label, name, options, extra = '') =>
 const opt = (pairs, selected) => pairs.map(([v, t]) => `<option value="${v}"${String(v) === String(selected) ? ' selected' : ''}>${t}</option>`).join('');
 const row = (label, id) => `<div><dt>${label}</dt><dd id="${id}">—</dd></div>`;
 const share = '<button type="button" class="btn-link" data-share>Copier le lien de cette simulation</button>';
+const seoTitle = (t) => (t.length + 11 <= 65 ? `${t} | Immo-Zen` : t);
+const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const dateLong = (d) => { const [y, m, j] = d.split('-').map(Number); return `${j === 1 ? '1er' : j} ${MOIS_FR[m - 1]} ${y}`; };
 const faq = (items) => items.map(([q, r]) => `<details><summary>${q}</summary><p>${r}</p></details>`).join('\n');
 
 export const TOOLS = [
   {
     slug: 'simulateur-cash-flow',
     short: 'Simulateur de cash-flow',
-    title: 'Simulateur de cash-flow locatif gratuit : crédit, charges, rendement',
+    title: 'Simulateur de cash-flow locatif gratuit (crédit et charges)',
+    updated: '2026-12-07',
     h1: 'Simulateur de cash-flow d’un investissement locatif',
     description: 'Calculez gratuitement le cash-flow mensuel d’un investissement locatif : mensualité du crédit, charges, vacance, rendement brut et net, capital remboursé. Sans inscription.',
     pitch: 'Ce que le bien vous coûte ou vous rapporte chaque mois, crédit et charges compris, avant impôts.',
@@ -75,6 +79,26 @@ export const TOOLS = [
 <p>Le résultat est calculé avant impôts : la fiscalité dépend du régime choisi (micro-foncier, réel, LMNP) et de votre taux d’imposition.</p>
 <h2 id="lire">Bien lire le résultat</h2>
 <p>Un cash-flow négatif n’est pas forcément un mauvais investissement : si l’effort mensuel est inférieur au capital remboursé, vous vous enrichissez quand même. La vraie question est de savoir si cet effort est supportable dans la durée, y compris en cas de vacance ou de travaux imprévus.</p>
+<h2 id="exemples">Deux exemples chiffrés</h2>
+<p>Mêmes hypothèses de crédit dans les deux cas : 3,5 % sur 25 ans, assurance de 0,30 % par an, un mois de vacance par an. Ce sont des hypothèses d’illustration, à remplacer par les vôtres dans le simulateur.</p>
+<table>
+  <thead><tr><th>Bien</th><th class="num">Coût total</th><th class="num">Loyer hors charges</th><th class="num">Rendement brut</th><th class="num">Cash-flow mensuel</th></tr></thead>
+  <tbody>
+    <tr><td>T2 en grande ville, 160 000 € empruntés</td><td class="num">169 250 €</td><td class="num">750 €</td><td class="num">5,3 %</td><td class="num">− 316 €</td></tr>
+    <tr><td>Studio en ville moyenne, 70 000 € empruntés</td><td class="num">78 250 €</td><td class="num">520 €</td><td class="num">8,0 %</td><td class="num">+ 5 €</td></tr>
+  </tbody>
+</table>
+<p>Avec un crédit à 3,5 % sur 25 ans, un bien s’autofinance à partir d’environ <strong>8 % de rendement brut</strong>. En dessous, il faut un apport plus élevé ou accepter un effort mensuel. Le détail des deux calculs est dans le guide <a href="../guides/cash-flow-investissement-locatif.html">cash-flow positif en investissement locatif</a>.</p>
+<h2 id="bon">Qu’est-ce qu’un bon cash-flow ?</h2>
+<p>Un bon cash-flow est un cash-flow <strong>supportable même dans le mauvais scénario</strong> : deux mois de vacance, une taxe foncière en hausse, une dépense imprévue de 1 500 €. Refaites la simulation avec ces hypothèses dégradées : si l’effort reste dans votre budget sans toucher à votre épargne de précaution, le projet tient.</p>
+<p>Comparez ensuite le cash-flow au capital remboursé, affiché sous le résultat. Tant que la somme des deux (l’enrichissement) est positive, l’opération crée du patrimoine, à condition de revendre au moins au prix d’achat.</p>
+<h2 id="erreurs">Les erreurs fréquentes</h2>
+<ul>
+<li><strong>Oublier les frais de notaire et les travaux</strong> dans le montant emprunté : la mensualité réelle est plus élevée que prévu.</li>
+<li><strong>Ne compter aucune vacance</strong> : un mois sans locataire tous les deux ou trois ans est courant, davantage pour une petite surface étudiante.</li>
+<li><strong>Prendre le loyer de l’annonce</strong> sans le vérifier : comparez avec les annonces de logements similaires du quartier et, à Paris, avec le <a href="plafond-loyer-paris.html">plafond de loyer</a>.</li>
+<li><strong>Raisonner après impôts trop tôt</strong> : le simulateur donne un cash-flow avant impôts. Au régime réel ou en LMNP au réel, l’impôt des premières années est souvent faible, mais il augmente avec le temps.</li>
+</ul>
 <h2 id="faq">Questions fréquentes</h2>
 ${faq([
   ['Quel cash-flow viser pour un premier investissement ?', 'Il n’y a pas de seuil universel. Beaucoup d’investisseurs visent un cash-flow proche de zéro ou positif pour que le bien se finance seul ; d’autres acceptent un effort mensuel en échange d’un bien mieux placé. L’essentiel est que l’effort reste supportable même avec un mois de vacance.'],
@@ -86,7 +110,8 @@ ${faq([
   {
     slug: 'calcul-rentabilite-locative',
     short: 'Calcul de rentabilité locative',
-    title: 'Calcul de rentabilité locative gratuit : rendement brut, net et net-net',
+    title: 'Calcul de rentabilité locative gratuit : brute, nette, net-net',
+    updated: '2026-12-07',
     h1: 'Calcul de la rentabilité locative',
     description: 'Calculez gratuitement la rentabilité locative d’un bien : rendement brut, net de charges et net-net après impôts (micro-foncier, réel, micro-BIC), et le prix maximal à payer. Sans inscription.',
     pitch: 'Les trois rendements d’un bien (brut, net et net-net après impôts) et le prix maximal à payer pour atteindre votre objectif.',
@@ -153,6 +178,30 @@ ${faq([
 <li><strong>Micro-BIC</strong> (location meublée de longue durée) : 50 % d’abattement sur les loyers, puis impôt à votre tranche et 18,6 % de prélèvements sociaux depuis la loi de financement de la sécurité sociale pour 2026.</li>
 </ul>
 <p>En location meublée au régime réel (LMNP), l’amortissement du bien efface souvent l’impôt pendant des années : le guide <a href="../guides/location-nue-ou-meublee-lmnp.html">location nue ou meublée</a> compare les quatre régimes sur un même bien.</p>
+<h2 id="exemple">Exemple chiffré</h2>
+<p>Un T2 ancien acheté 150 000 € avec 11 250 € de frais de notaire (7,5 %) et 8 000 € de travaux, loué 750 € par mois hors charges avec un mois de vacance par an, et 1 950 € de charges non récupérables par an (hypothèses d’illustration) :</p>
+<table>
+  <thead><tr><th>Étape</th><th class="num">Montant</th></tr></thead>
+  <tbody>
+    <tr><td>Coût total : 150 000 + 11 250 + 8 000</td><td class="num">169 250 €</td></tr>
+    <tr><td>Loyer annuel : 750 × 12</td><td class="num">9 000 €</td></tr>
+    <tr><td><strong>Rendement brut</strong> : 9 000 ÷ 169 250</td><td class="num"><strong>5,32 %</strong></td></tr>
+    <tr><td>Loyers encaissés (11 mois) − charges : 8 250 − 1 950</td><td class="num">6 300 €</td></tr>
+    <tr><td><strong>Rendement net</strong> : 6 300 ÷ 169 250</td><td class="num"><strong>3,72 %</strong></td></tr>
+  </tbody>
+</table>
+<p>Le rendement net-net dépend ensuite du régime fiscal et de votre tranche d’imposition : le simulateur le calcule pour le micro-foncier, le réel et le micro-BIC. Le guide <a href="../guides/calculer-rentabilite-locative.html">rentabilité locative</a> détaille le même exemple jusqu’au net-net.</p>
+<h2 id="reperes">Quelle rentabilité selon le type de ville ?</h2>
+<table>
+  <thead><tr><th>Type de marché</th><th class="num">Rendement brut courant</th><th>Ce qu’il faut surveiller</th></tr></thead>
+  <tbody>
+    <tr><td>Paris et grandes villes chères</td><td class="num">3 à 4 %</td><td>Cash-flow souvent négatif, valeur patrimoniale élevée, encadrement des loyers</td></tr>
+    <tr><td>Grandes villes régionales</td><td class="num">4 à 6 %</td><td>Équilibre entre rendement et demande locative</td></tr>
+    <tr><td>Villes moyennes</td><td class="num">6 à 8 %</td><td>Dynamisme de l’emploi et de la population, vacance</td></tr>
+    <tr><td>Petites villes et zones peu tendues</td><td class="num">8 % et plus</td><td>Revente plus difficile, risque de vacance et de travaux</td></tr>
+  </tbody>
+</table>
+<p>Ces fourchettes sont des ordres de grandeur, pas des seuils : un rendement élevé rémunère souvent un risque plus élevé. Comparez toujours des biens du même secteur.</p>
 <h2 id="prixmax">Le prix maximal à payer</h2>
 <p>Le calcul inverse la formule du rendement net : coût total maximal = résultat net ÷ rendement visé, puis on retire les travaux, les frais d’agence et le mobilier, et on divise par 1 + frais de notaire. C’est le prix d’achat à viser pour atteindre votre objectif, à justifier dans votre offre par les travaux et les ventes comparables.</p>
 <h2 id="faq">Questions fréquentes</h2>
@@ -166,7 +215,8 @@ ${faq([
   {
     slug: 'plafond-loyer-paris',
     short: 'Plafond de loyer à Paris',
-    title: 'Plafond de loyer à Paris 2026 : calcul par quartier (encadrement des loyers)',
+    title: 'Encadrement des loyers Paris 2026 : calcul du plafond',
+    updated: '2026-12-07',
     h1: 'Calcul du plafond de loyer à Paris',
     description: 'Calculez le loyer maximum autorisé à Paris selon le quartier, le nombre de pièces, l’époque de construction et la location vide ou meublée. Barème de l’arrêté du 12 juin 2026.',
     pitch: 'Le loyer de référence majoré de votre quartier, multiplié par la surface : le loyer hors charges à ne pas dépasser.',
@@ -215,6 +265,10 @@ ${faq([
 </ul>
 <p class="formula">Loyer maximum = loyer de référence majoré (€/m²) × surface habitable (m²)</p>
 <p>Le loyer de référence majoré vaut 120 % du loyer de référence, le loyer minoré 70 %. Le bail doit mentionner le loyer de référence et le loyer de référence majoré.</p>
+<h2 id="arrondissements">Loyers de référence majorés par arrondissement</h2>
+<p>Pour un deux-pièces construit avant 1946, le cas le plus fréquent à Paris, voici la fourchette des loyers de référence majorés selon les quartiers de chaque arrondissement (barème en vigueur du {{PARIS_FROM}} au {{PARIS_TO}}). Le simulateur ci-dessus donne le montant exact pour votre quartier, votre époque de construction et votre nombre de pièces.</p>
+{{PARIS_TABLE}}
+<p>Exemple : un deux-pièces de 40 m² construit avant 1946 et loué vide dans un quartier à {{PARIS_EX_RATE}} €/m² ne peut pas être loué plus de <strong>{{PARIS_EX_RENT}} € hors charges</strong> par mois (hors complément de loyer).</p>
 <h2 id="complement">Le complément de loyer</h2>
 <p>Un loyer au-dessus du plafond n’est possible qu’avec un complément de loyer, justifié par des caractéristiques de localisation ou de confort exceptionnelles par rapport aux logements comparables du quartier. Il doit être mentionné et justifié dans le bail, et le locataire peut le contester dans un délai d’un an après la signature (trois mois auparavant).</p>
 <h2 id="faq">Questions fréquentes</h2>
@@ -228,7 +282,8 @@ ${faq([
   {
     slug: 'revision-loyer-irl',
     short: 'Révision de loyer (IRL)',
-    title: 'Calcul de révision de loyer (IRL 2026) : nouveau loyer et lettre type',
+    title: 'Calcul de révision de loyer IRL 2026 : nouveau loyer',
+    updated: '2026-12-07',
     h1: 'Calcul de la révision de loyer (IRL)',
     description: 'Calculez le nouveau loyer après révision annuelle selon l’indice de référence des loyers (IRL) de l’INSEE, avec le dernier indice publié et une lettre type à envoyer au locataire.',
     pitch: 'Le nouveau loyer selon le dernier indice publié par l’INSEE, avec la lettre à envoyer à votre locataire.',
@@ -265,6 +320,9 @@ ${faq([
     body: `<h2 id="calcul">Le calcul</h2>
 <p class="formula">Nouveau loyer = loyer actuel × IRL du trimestre de référence ÷ IRL du même trimestre un an plus tôt</p>
 <p>L’indice retenu est le dernier publié par l’INSEE à la date de révision pour le trimestre mentionné au bail. L’INSEE publie l’IRL vers le 15 avril (1er trimestre), le 15 juillet (2e), le 15 octobre (3e) et le 15 janvier (4e).</p>
+<h2 id="indices">Les derniers indices publiés</h2>
+{{IRL_TABLE}}
+<p>Exemple : un loyer de 750 € révisé avec l’indice du {{IRL_EX_Q}} passe à <strong>{{IRL_EX_RENT}} €</strong> (750 × {{IRL_EX_NEW}} ÷ {{IRL_EX_OLD}}). Le guide <a href="../guides/revision-loyer-irl.html">révision du loyer avec l’IRL</a> explique quel trimestre retenir et fournit une lettre type.</p>
 <h2 id="regles">Les règles à respecter</h2>
 <ul>
 <li>Le bail doit contenir une clause de révision ; la révision a lieu au plus une fois par an, à la date anniversaire ou à la date prévue au bail.</li>
@@ -285,7 +343,8 @@ const DISCLAIMER = (date) => `<p class="small disclaimer">Ce calcul donne une es
 
 const OPTIN_FOR = { 'simulateur-cash-flow': 'calcul-cash-flow', 'plafond-loyer-paris': 'calcul-plafond', 'revision-loyer-irl': 'calcul-irl' };
 
-export function toolPage(t, { site, dateFr, lastIrl }) {
+export function toolPage(t, { site, dateFr, lastIrl, tokens = {} }) {
+  const fill = (html) => html.replace('{{LAST_IRL}}', lastIrl).replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => tokens[k] ?? m);
   const canonical = `${site}/outils/${t.slug}.html`;
   const guides = t.guides.map(([s, l]) => `<li><a href="../guides/${s}.html"><span class="cat">Guide</span>${l}</a></li>`).join('');
   const others = TOOLS.filter((x) => x.slug !== t.slug).map((x) => `<li><a href="${x.slug}.html"><span class="cat">Outil</span>${x.short}</a></li>`).join('');
@@ -299,8 +358,8 @@ export function toolPage(t, { site, dateFr, lastIrl }) {
       </div>
       ${OPTIN_FOR[t.slug] ? optinForm({ source: OPTIN_FOR[t.slug], prefix: '../', heading: 'h2' }) : ''}
       <div class="prose tool-prose">
-${t.body.replace('{{LAST_IRL}}', lastIrl)}
-        ${DISCLAIMER(dateFr)}
+${fill(t.body)}
+        ${DISCLAIMER(t.updated ? dateLong(t.updated) : dateFr)}
         <section class="related" aria-labelledby="related-title">
           <h2 id="related-title">Pour aller plus loin</h2>
           <ul>${guides}${others}</ul>
@@ -315,9 +374,11 @@ ${t.body.replace('{{LAST_IRL}}', lastIrl)}
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
     publisher: { '@type': 'Organization', name: 'Immo-Zen', url: site },
   };
-  const qa = [...t.body.replace('{{LAST_IRL}}', lastIrl).matchAll(/<details><summary>([\s\S]*?)<\/summary><p>([\s\S]*?)<\/p><\/details>/g)]
+  const qa = [...fill(t.body).matchAll(/<details><summary>([\s\S]*?)<\/summary><p>([\s\S]*?)<\/p><\/details>/g)]
     .map(([, q, r]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: r } }));
-  return { canonical, body, title: `${t.title} — Immo-Zen`, description: t.description, jsonld: [jsonld, { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: qa }] };
+  const crumbs = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Accueil', item: `${site}/` }, { '@type': 'ListItem', position: 2, name: 'Outils gratuits', item: `${site}/outils/` }, { '@type': 'ListItem', position: 3, name: t.short }] };
+  return { canonical, body, title: seoTitle(t.title), description: t.description, jsonld: [jsonld, { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: qa }, crumbs] };
 }
 
 export function toolsIndex({ site }) {
@@ -332,5 +393,5 @@ export function toolsIndex({ site }) {
       </ul>
     </div>`;
   const jsonld = { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Outils gratuits Immo-Zen', url: canonical, inLanguage: 'fr-FR' };
-  return { canonical, body, title: 'Outils gratuits : rentabilité, cash-flow, plafond de loyer, révision IRL — Immo-Zen', description: 'Calculettes gratuites et sans inscription pour l’investissement locatif : calcul de rentabilité locative, simulateur de cash-flow, plafond de loyer à Paris, révision de loyer avec l’IRL.', jsonld };
+  return { canonical, body, title: 'Outils gratuits pour investir dans le locatif | Immo-Zen', description: 'Calculettes gratuites et sans inscription pour l’investissement locatif : calcul de rentabilité locative, simulateur de cash-flow, plafond de loyer à Paris, révision de loyer avec l’IRL.', jsonld };
 }

@@ -111,3 +111,18 @@ test('mentions légales et CGU : noindex et hors plan du site (la marque doit re
   }
   assert.match(readFileSync(join(site, 'index.html'), 'utf8'), /<h1>[^<]*Immo-Zen/);
 });
+
+test('SEO : titres courts, fil d’Ariane structuré, tableaux des outils et encadré « Ce qui change »', () => {
+  for (const dir of ['guides', 'outils', 'actualites']) {
+    for (const f of readdirSync(join(site, dir)).filter((x) => x.endsWith('.html'))) {
+      const html = readFileSync(join(site, dir, f), 'utf8');
+      const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '';
+      assert.ok(title.replace(/&[a-z#0-9]+;/g, 'x').length <= 65, `${dir}/${f} : titre de ${title.length} caractères`);
+      if (f !== 'index.html') assert.match(html, /"@type":"BreadcrumbList"/, `${dir}/${f}`);
+    }
+  }
+  assert.match(readFileSync(join(site, 'outils', 'revision-loyer-irl.html'), 'utf8'), /<td>3e trimestre 2026<\/td><td class="num">148,06<\/td>/);
+  assert.match(readFileSync(join(site, 'outils', 'plafond-loyer-paris.html'), 'utf8'), /<td>Paris 20e<\/td>/);
+  assert.doesNotMatch(readFileSync(join(site, 'outils', 'plafond-loyer-paris.html'), 'utf8'), /\{\{[A-Z_]+\}\}/);
+  assert.match(readFileSync(join(site, 'guides', 'location-nue-ou-meublee-lmnp.html'), 'utf8'), /id="news-title">Ce qui change<\/h2>[\s\S]*?actualites\/budget-2027/);
+});
