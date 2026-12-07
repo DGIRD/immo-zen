@@ -101,7 +101,7 @@ async function main() {
 
   await step('site vitrine : raison d’être, calculateur, contact, lien vers l’espace client', async () => {
     await page.goto(siteUrl);
-    await page.getByRole('heading', { level: 1, name: /Achetez au bon prix/ }).waitFor();
+    await page.getByRole('heading', { level: 1, name: /achetez au bon prix/i }).waitFor();
     const fig = page.locator('#cf');
     const before = await fig.innerText();
     await page.getByLabel('Loyer hors charges').fill('1200');
