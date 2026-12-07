@@ -277,7 +277,7 @@ for (const t of TOOLS) {
   writeFileSync(join(outilsDir, 'index.html'), shell({ ...p, prefix: '../', current: 'outils', ogType: 'website' }));
 }
 
-const urls = [`${SITE}/`, `${SITE}/outils/`, ...TOOLS.map((t) => `${SITE}/outils/${t.slug}.html`), `${SITE}/guides/`, ...all.map((a) => `${SITE}/guides/${a.slug}.html`), `${SITE}/mentions-legales.html`, `${SITE}/conditions-generales.html`]
+const urls = [`${SITE}/`, `${SITE}/outils/`, ...TOOLS.map((t) => `${SITE}/outils/${t.slug}.html`), `${SITE}/guides/`, ...all.map((a) => `${SITE}/guides/${a.slug}.html`)]  // mentions légales et CGU : noindex, hors plan du site
   .map((u) => [u, SITEMAP_LASTMOD]);
 urls.push([`${SITE}/actualites/`, news[0]?.lastmod ?? SITEMAP_LASTMOD], ...news.map((n) => [`${SITE}/actualites/${n.slug}.html`, n.lastmod]));
 writeFileSync(join(root, 'site/sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, d]) => `  <url><loc>${u}</loc><lastmod>${d}</lastmod></url>`).join('\n')}\n</urlset>\n`);

@@ -37,7 +37,7 @@ test('actualités : articles datés au plan du site, liens vers guides et outils
 
 test('outils gratuits : pages au plan du site, indices IRL repris de l’application', () => {
   const sitemap = readFileSync(join(site, 'sitemap.xml'), 'utf8');
-  for (const p of ['outils/', 'outils/simulateur-cash-flow.html', 'outils/calcul-rentabilite-locative.html', 'conditions-generales.html', 'outils/plafond-loyer-paris.html', 'outils/revision-loyer-irl.html']) assert.match(sitemap, new RegExp(`immo-zen.fr/${p.replace('.', '\\.')}<`));
+  for (const p of ['outils/', 'outils/simulateur-cash-flow.html', 'outils/calcul-rentabilite-locative.html', 'outils/plafond-loyer-paris.html', 'outils/revision-loyer-irl.html']) assert.match(sitemap, new RegExp(`immo-zen.fr/${p.replace('.', '\\.')}<`));
   const irl = readFileSync(join(site, 'outils', 'irl.js'), 'utf8');
   assert.match(irl, /"2026-T3":148\.06/);
   const paris = readFileSync(join(site, 'outils', 'plafonds-paris-2026.js'), 'utf8');
@@ -101,4 +101,13 @@ test('calcul de rentabilité : l’exemple du guide (5,32 % brut, 3,72 % net, 2,
   // gestion par une agence : frais sur les loyers encaissés
   assert.equal(Math.round(calcul({ ...base, gestion: 0.08 }).resultat), 6300 - 660);
   assert.equal(calcul({ ...base, prix: 0, travaux: 0 }).brut, 0, 'pas de division par zéro');
+});
+
+test('mentions légales et CGU : noindex et hors plan du site (la marque doit renvoyer vers l’accueil)', () => {
+  const sitemap = readFileSync(join(site, 'sitemap.xml'), 'utf8');
+  for (const p of ['mentions-legales.html', 'conditions-generales.html']) {
+    assert.match(readFileSync(join(site, p), 'utf8'), /<meta name="robots" content="noindex, follow">/, p);
+    assert.doesNotMatch(sitemap, new RegExp(p.replace('.', '\\.')), p);
+  }
+  assert.match(readFileSync(join(site, 'index.html'), 'utf8'), /<h1>[^<]*Immo-Zen/);
 });
