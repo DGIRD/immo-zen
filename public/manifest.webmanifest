@@ -1,5 +1,6 @@
 {
   "name": "Immo-Zen",
+  "id": "./",
   "short_name": "Immo-Zen",
   "description": "Prospectez, investissez et gérez vos locations sereinement.",
   "start_url": "./",

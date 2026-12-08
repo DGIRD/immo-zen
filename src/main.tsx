@@ -7,8 +7,11 @@ import { createSupabaseRepo } from './data/supabaseRepo.ts';
 import { StoreProvider } from './data/store.tsx';
 import './styles.css';
 import { applyTheme, readTheme } from './ui/Shell.tsx';
+import { isAndroidApp } from './domain/androidApp.ts';
 
 applyTheme(readTheme());
+// Application Android (Play Store) : à retenir avant que le routeur ou la connexion ne réécrive l'URL.
+if (isAndroidApp()) document.documentElement.dataset.android = 'app';
 
 const repo = isDemoMode() ? createDemoRepo() : createSupabaseRepo(config.supabaseUrl, config.supabaseAnonKey);
 

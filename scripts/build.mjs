@@ -6,12 +6,15 @@
 //   IMMOZEN_SUPABASE_URL        URL du projet Supabase
 //   IMMOZEN_GOOGLE_CLIENT_ID    ID client OAuth Google (public), bouton « avec Google » des inscriptions du site
 //   IMMOZEN_SUPABASE_ANON_KEY   clé publique (anon / publishable) – JAMAIS la clé service_role
+//   IMMOZEN_ANDROID_SHA256      empreintes SHA-256 des certificats de l'application Android (Play Console › Intégrité de
+//                               l'application), séparées par des virgules : publie /.well-known/assetlinks.json
 //   IMMOZEN_BASE_PATH           chemin de publication (ex. /idf-invest/ sur GitHub Pages), défaut ./
 import * as esbuild from 'esbuild';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assetLinks } from './assetlinks.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const serve = process.argv.includes('--serve');
@@ -101,6 +104,14 @@ function writeSite() {
   const siteJs = join(out, 'site.js');
   writeFileSync(siteJs, readFileSync(siteJs, 'utf8').replaceAll('%IMMOZEN_GOOGLE_CLIENT_ID%', env.IMMOZEN_GOOGLE_CLIENT_ID));
   for (const icon of ['icon-192.png', 'icon-512.png']) cpSync(join(root, 'public', icon), join(out, icon));
+  writeAssetLinks();
+}
+
+function writeAssetLinks() {
+  const links = assetLinks(process.env.IMMOZEN_ANDROID_SHA256);
+  if (!links) return;
+  mkdirSync(join(out, '.well-known'), { recursive: true });
+  writeFileSync(join(out, '.well-known', 'assetlinks.json'), JSON.stringify(links, null, 2) + '\n');
 }
 
 rmSync(out, { recursive: true, force: true });

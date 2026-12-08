@@ -9,6 +9,7 @@ import { FISCAL_PACK_PRICE, planUsage, sizeLabel, TIERS, tierDef, type TierDef }
 import { Button, Help, KeyValue, NotAvailable, Pill, Section, Tabs } from '../ui/components.tsx';
 import { useRoute } from '../ui/router.ts';
 import { AccountHeader } from './Account.tsx';
+import { isAndroidApp } from '../domain/androidApp.ts';
 
 export const planPrice = (p: Plan) => `${money2(p.amount_cents / 100)} / ${p.billing_interval === 'month' ? 'mois' : 'an'}`;
 
@@ -91,12 +92,14 @@ export function SubscriptionPage() {
   // formule payée (indépendante de l'accès effectif, ouvert à tous pendant la phase de lancement)
   const paidTier = running ? subPlan?.tier ?? null : null;
   const rank = (code: string | null | undefined) => TIERS.findIndex((t) => t.code === code);
-  const showPack = !!packValid || paidTier === 'essentiel' || paidTier === 'patrimoine' || (plan.enforce && (plan.tier === 'essentiel' || plan.tier === 'patrimoine'));
+  // Application Android (Play Store) : aucun achat ni lien vers un paiement externe (règles Google Play)
+  const android = isAndroidApp();
+  const showPack = !android && (!!packValid || paidTier === 'essentiel' || paidTier === 'patrimoine' || (plan.enforce && (plan.tier === 'essentiel' || plan.tier === 'patrimoine')));
 
   return (
     <>
       <AccountHeader tab="abonnement" />
-      <p className="muted">Votre formule, ce qu’elle comprend, et le passage à une autre formule.</p>
+      <p className="muted">{android ? 'Votre formule et ce qu’elle comprend.' : 'Votre formule, ce qu’elle comprend, et le passage à une autre formule.'}</p>
       {back === 'ok' && <p className="note" role="status">Paiement transmis. L’abonnement s’active dès que Stripe le confirme : quelques secondes par carte, jusqu’à quelques jours ouvrés par prélèvement SEPA. Rechargez la page si besoin.</p>}
       {back === 'pack' && <p className="note" role="status">Paiement du pack fiscal transmis : la déclaration fiscale s’ouvre dès que Stripe confirme le paiement.</p>}
       {back === 'annule' && <p className="note" role="status">Paiement annulé : aucun montant n’a été prélevé.</p>}
@@ -121,19 +124,25 @@ export function SubscriptionPage() {
           ...(packValid ? [['Pack fiscal', `valable jusqu’au ${date(packValid)}`] as [string, string]] : []),
         ]} />
         {access.reason === 'essai' && plan.enforce && <p className="muted">Offre {tierDef(plan.trial_tier ?? 'decouverte').label} : 30 jours gratuits, sans carte bancaire. À son terme, sans abonnement, vos données restent consultables et exportables mais ne sont plus modifiables : rien n’est supprimé.</p>}
-        {access.reason === 'decouverte_terminee' && <p className="form-error">Votre offre Découverte de 30 jours est terminée : vos données restent consultables et exportables. Choisissez une formule pour continuer à les modifier.</p>}
+        {access.reason === 'decouverte_terminee' && <p className="form-error">Votre offre Découverte de 30 jours est terminée : vos données restent consultables et exportables.{android ? '' : ' Choisissez une formule pour continuer à les modifier.'}</p>}
         {s?.cancel_at_period_end && s.status !== 'canceled' && <p className="muted">Résiliation programmée : l’abonnement reste actif jusqu’au {date(s.current_period_end)}, puis le compte passe en consultation seule, sans nouveau prélèvement.</p>}
         {s?.status === 'past_due' && <p className="form-error">Le dernier prélèvement a échoué. Stripe va le retenter ; mettez à jour votre moyen de paiement pour éviter l’interruption.</p>}
         {plan.enforce && plan.tier === 'decouverte' && access.has_access && <p>Pendant l’offre Découverte, les ajouts au-delà des limites sont bloqués ; vos données restent modifiables et exportables.</p>}
       </Section>
 
-      {running && (
+      {android && (
+        <Section title="Application Android">
+          <p className="muted">L’abonnement ne se souscrit ni ne se modifie dans l’application Android. Votre formule, vos données et vos factures restent les mêmes sur tous vos appareils.</p>
+        </Section>
+      )}
+
+      {running && !android && (
         <Section title="Gérer mon abonnement">
           <p>Factures, moyen de paiement et résiliation se font dans l’espace client sécurisé de Stripe. Pour changer de formule, choisissez-la ci-dessous : une formule supérieure s’applique immédiatement, au prorata ; une formule inférieure prend effet à la fin de la période payée.</p>
           <Button variant="primary" disabled={!!busy} onClick={() => void go('portal')}>{busy === 'portal' ? 'Ouverture…' : 'Ouvrir l’espace client'}</Button>
         </Section>
       )}
-      <Section title={running ? 'Changer de formule' : 'Choisir une formule'} actions={<Tabs tabs={[['year', 'Annuel : 2 mois offerts'], ['month', 'Mensuel']]} value={period} onChange={setPeriod} />}>
+      {!android && <Section title={running ? 'Changer de formule' : 'Choisir une formule'} actions={<Tabs tabs={[['year', 'Annuel : 2 mois offerts'], ['month', 'Mensuel']]} value={period} onChange={setPeriod} />}>
         <div className="plans tiers">
           {TIERS.filter((t) => t.code !== 'decouverte').map((t) => {
             const o = offer(t.code);
@@ -173,7 +182,7 @@ export function SubscriptionPage() {
         )}
         {!running && <Help>Offre Découverte gratuite pendant 30 jours à la création du compte : 1 bien détenu, 5 biens en prospection avec leur simulation, 100 Mo de documents ; ensuite, sans abonnement, consultation et export seulement. Paiement sécurisé par Stripe (carte bancaire, Apple Pay, Google Pay ou prélèvement SEPA) : Immo-Zen ne voit jamais vos coordonnées bancaires. Sans engagement : résiliation en ligne à tout moment, effective à la fin de la période payée.</Help>}
         {!running && s?.stripe_customer_id && <Button size="sm" disabled={!!busy} onClick={() => void go('portal')}>Mes factures</Button>}
-      </Section>
+      </Section>}
 
       {showPack && (
         <Section title="Pack fiscal">
@@ -205,7 +214,7 @@ export function SubscriptionPage() {
               </tbody>
             </table></div>
           )}
-          <Help>Les factures sont aussi envoyées par e-mail à chaque paiement et restent consultables dans l’espace client Stripe.</Help>
+          <Help>{android ? 'Les factures sont aussi envoyées par e-mail à chaque paiement.' : 'Les factures sont aussi envoyées par e-mail à chaque paiement et restent consultables dans l’espace client Stripe.'}</Help>
         </Section>
       )}
     </>
