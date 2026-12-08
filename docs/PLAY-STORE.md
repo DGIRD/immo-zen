@@ -80,8 +80,8 @@ numéro de version Play (`versionCode`) est le numéro d'exécution du workflow,
 
 ### Textes de la fiche
 
-- **Description courte** (80 caractères max) : `Prospection, rentabilité, loyers, déclaration : tout votre locatif au même endroit`
-  (82 caractères)
+- **Description courte** (80 caractères max) : `Prospection, rentabilité, loyers, impôts : votre locatif au même endroit`
+  (72 caractères)
 - **Description complète** :
 
 > Immo-Zen simplifie l'investissement locatif, de la recherche d'un bien à sa gestion au quotidien.
