@@ -15,6 +15,7 @@ import { navigate } from '../../ui/router.ts';
 import { useChargeEditing } from './ChargeEdit.tsx';
 import { applyPaymentEdit, METHODS, PaymentDialog, ReceiptDialog, receiptsCovering, sendLabel, usePaymentActions, useReceiptActions, useRental, useResendReceipt } from './common.tsx';
 import { saveLedgerGrid } from './gridSave.ts';
+import { inPeriod, PeriodSelect } from './PeriodSelect.tsx';
 import { previewEdits } from '../../domain/gridEdits.ts';
 import { issueMonthDocs, useExcessDialog } from './monthActions.tsx';
 
@@ -27,15 +28,6 @@ import { issueMonthDocs, useExcessDialog } from './monthActions.tsx';
 export type Filter = 'a_traiter' | 'reste_du' | 'reglee' | 'a_venir' | 'anomalies' | 'toutes';
 
 export const DupPill = ({ title }: { title: string }) => <span className="pill pill-warn dup-flag" title={title}>doublon possible</span>;
-
-/** Filtre de période : un mois précis (AAAA-MM), le mois en cours, les 3 derniers mois ou une année. */
-function inPeriod(m: string, f: string, today: string): boolean {
-  const cur = today.slice(0, 7);
-  if (f === 'mois') return m === cur;
-  if (f === '3mois') { const [y, mm] = cur.split('-').map(Number) as [number, number]; const d = new Date(Date.UTC(y, mm - 3, 1)).toISOString().slice(0, 7); return m >= d && m <= cur; }
-  if (f.startsWith('annee:')) return m.startsWith(f.slice(6));
-  return m === f;
-}
 
 const TONE: Record<RowStatus, string> = { reglee: 'won', partielle: 'hot', reportee: 'closed', impayee: 'bad', a_venir: 'early', annulee: 'closed', hors_periode: 'closed' };
 const RECEIVED_LABELS = { oui: 'Oui', partiel: 'Partiel', non: 'Non' } as const;
@@ -484,14 +476,7 @@ export function RentLedger({ leaseFilter = '', onLeaseFilter, fixedLease = false
             {filter === 'toutes' && (
               <label className="checkbox small"><input type="checkbox" checked={withCancelled} onChange={(e) => setWithCancelled(e.target.checked)} /><span>Inclure les annulés</span></label>
             )}
-            <label className="inline-select">Période
-              <select value={month} onChange={(e) => setMonth(e.target.value)}>
-                <option value="">Toutes</option>
-                <option value="mois">Ce mois-ci</option>
-                <option value="3mois">3 derniers mois</option>
-                {[...new Set(months.map((m) => m.slice(0, 4)))].map((y) => <option key={y} value={`annee:${y}`}>Année {y}</option>)}
-                <optgroup label="Un mois précis">{/^\d{4}-\d{2}$/.test(month) && !months.includes(month) && <option value={month}>{monthLabel(`${month}-01`)}</option>}{months.map((m) => <option key={m} value={m}>{monthLabel(`${m}-01`)}</option>)}</optgroup>
-              </select></label>
+            <PeriodSelect value={month} onChange={setMonth} months={months} />
             <Button size="sm" className="desktop-only" onClick={() => setGrid(gridRows.length ? 'lignes' : 'paiements')} disabled={!gridRows.length && !scopePayments.length}>Modifier en grille</Button>
             {toolbarExtra}
           </>}

@@ -8,6 +8,7 @@ import { defaultNature, monthLabel, EXPENSE_CATEGORY_LABELS, EXPENSE_NATURE_LABE
 import { ExpenseImportDialog } from './ExpenseImport.tsx';
 import { IncomeCleanupDialog } from './IncomeCleanup.tsx';
 import { ExpensePie } from './ExpensePie.tsx';
+import { inPeriod, PERIOD_RE, periodLabel, PeriodSelect } from './PeriodSelect.tsx';
 import { breakdown, inCategory, namedCategories, othersLabels, OTHERS, type BreakdownKey } from '../../domain/expenseBreakdown.ts';
 import { coveredIncomeIds, incomeDuplicates } from '../../domain/incomeOverlap.ts';
 import { expenseYears, isDepreciable } from '../../domain/fiscal.ts';
@@ -44,7 +45,11 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
   // ?mois=AAAA-MM (clic sur le graphique du tableau de bord) : dépenses payées de ce mois, tous biens, toutes catégories
   const askedMonth = propertyId ? null : new URLSearchParams(location.hash.split('?')[1] ?? '').get('mois');
   const fromChart = !!askedMonth && /^\d{4}-\d{2}$/.test(askedMonth);
-  const [year, setYear] = usePersistentState<string>(remember && `${remember}-annee`, todayParis().slice(0, 4), (v) => typeof v === 'string' && /^(\d{4}(-\d{2})?|)$/.test(v), fromChart ? askedMonth! : undefined);
+  // Période (comme Loyers et paiements) ; ancien filtre « Année » (AAAA) repris en « annee:AAAA »
+  const [storedPeriod, setPeriod] = usePersistentState<string>(remember && `${remember}-annee`, `annee:${todayParis().slice(0, 4)}`, (v) => typeof v === 'string' && (PERIOD_RE.test(v) || /^\d{4}$/.test(v)), fromChart ? askedMonth! : undefined);
+  const period = /^\d{4}$/.test(storedPeriod) ? `annee:${storedPeriod}` : storedPeriod;
+  const today = todayParis();
+  const inPer = (e: Expense) => inPeriod(e.expense_date.slice(0, 7), period, today);
   const [status, setStatus] = usePersistentState<'' | 'paye' | 'a_payer' | 'doublons'>(remember && `${remember}-statut`, '', str, fromChart ? 'paye' : undefined);
   const [category, setCategory] = usePersistentState<'' | BreakdownKey>(remember && `${remember}-categorie`, '', str, fromChart ? '' : undefined);
   const [grid, setGrid] = useState(false);
@@ -55,17 +60,17 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
   const [cleanup, setCleanup] = useState(false);
   const titles = new Map(data.properties.map((p) => [p.id, p.title]));
   const owned = data.properties.filter((p) => p.status === 'acquis' && (p.usage ?? 'locatif') === 'locatif');
-  const years = useMemo(() => [...new Set([todayParis().slice(0, 4), ...data.expenses.map((e) => e.expense_date.slice(0, 4))])].sort().reverse(), [data.expenses]);
+  const months = useMemo(() => [...new Set([todayParis().slice(0, 7), ...data.expenses.map((e) => e.expense_date.slice(0, 7))])].sort().reverse(), [data.expenses]);
   const hasLegacyRent = data.expenses.some(isIncome);
   const catFilter = hasLegacyRent ? [...CATS, LEGACY_LOYER] : CATS;
   // parts du camembert : catégories et couleurs fixées sur toutes les dépenses ; parts selon les autres filtres
   const named = useMemo(() => namedCategories(data.expenses), [data.expenses]);
-  const base = data.expenses.filter((e) => (!property || e.property_id === property) && (!year || e.expense_date.startsWith(year))
+  const base = data.expenses.filter((e) => (!property || e.property_id === property) && inPer(e)
     && (!status || (status === 'doublons' ? dups.ids.has(e.id) : e.payment_status === status)));
   const slices = breakdown(base, named);
   const othersHint = othersLabels(base, named).join(', ');
   const rows = base.filter((e) => inCategory(e, category, named));
-  const extraShown = dups.extra.filter((e) => (!property || e.property_id === property) && (!year || e.expense_date.startsWith(year)));
+  const extraShown = dups.extra.filter((e) => (!property || e.property_id === property) && inPer(e));
   const t = expenseTotals(rows, covered);
 
   const columns: Column<Expense>[] = [
@@ -132,7 +137,7 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
   }
   const exportCols: ExportColumn<Expense>[] = columns.filter((c) => c.id !== 'proof' && c.id !== 'delete').map((c) => ({ label: c.label, value: c.value, kind: c.kind }));
   const exp = async (f: 'xlsx' | 'csv') => {
-    const name = `immo-zen-depenses-${year || 'toutes'}-${stamp()}`;
+    const name = `immo-zen-depenses-${(period.replace('annee:', '') || 'toutes').replace(/\s/g, '-')}-${stamp()}`;
     if (f === 'csv') downloadBlob(new Blob([toCsv(exportCols, rows)], { type: 'text/csv;charset=utf-8' }), `${name}.csv`);
     else downloadBlob(await toXlsx([{ name: 'Dépenses', columns: exportCols, rows }]), `${name}.xlsx`);
   };
@@ -149,7 +154,7 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
           <Button variant="primary" disabled={!owned.length} title={owned.length ? undefined : 'Ajoutez d’abord un bien dans Mes biens'} onClick={() => setEdit('new')}>Ajouter une dépense</Button>
         </>} />
       <div className="figures">
-        <div className="figure"><span className="figure-label">Total {/^\d{4}-\d{2}$/.test(year) ? monthLabel(`${year}-01`) : year || 'toutes années'}</span><span className="figure-value">{money2(t.total)}</span><span className="figure-hint">dont à payer {money2(t.toPay)}</span></div>
+        <div className="figure"><span className="figure-label">Total {periodLabel(period)}</span><span className="figure-value">{money2(t.total)}</span><span className="figure-hint">dont à payer {money2(t.toPay)}</span></div>
         <div className="figure"><span className="figure-label">Charges</span><span className="figure-value">{money2(t.byNature.charge)}</span><span className="figure-hint">récupérables {money2(t.recoverable)}</span></div>
         <div className="figure"><span className="figure-label">Immobilisations</span><span className="figure-value">{money2(t.byNature.immobilisation)}</span></div>
         <div className="figure"><span className="figure-label">Capital et trésorerie</span><span className="figure-value">{money2(round2(t.byNature.remboursement_capital + t.byNature.tresorerie))}</span><span className="figure-hint">hors charges</span></div>
@@ -172,15 +177,13 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
         <GridEditor rows={[...rows].sort((a, b) => b.expense_date.localeCompare(a.expense_date))} columns={gridCols} rowKey={(e) => e.id}
           rowLabel={(e) => `dépense du ${date(e.expense_date)}`}
           flag={(e) => (dups.ids.has(e.id) ? <span className="pill pill-warn dup-flag">doublon possible</span> : null)}
-          note="Lignes affichées selon les filtres (bien, année, catégorie, paiement). La nature suit la catégorie, sauf si vous l’aviez choisie à la main ; justificatifs, notes et amortissement se modifient dans la fiche."
+          note="Lignes affichées selon les filtres (bien, période, catégorie, paiement). La nature suit la catégorie, sauf si vous l’aviez choisie à la main ; justificatifs, notes et amortissement se modifient dans la fiche."
           onSave={saveGrid} onClose={() => setGrid(false)} />
       ) : (
       <DataTable id="depenses" rows={rows} columns={columns} rowKey={(e) => e.id} initialSort={{ id: 'date', dir: 'desc' }} onOpen={(e) => setEdit(e)}
         toolbar={<>
           <label className="inline-select">Bien<select value={property} onChange={(e) => setProperty(e.target.value)}><option value="">Tous</option>{owned.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
-          <label className="inline-select">Année<select value={year} onChange={(e) => setYear(e.target.value)}><option value="">Toutes</option>{years.map((y) => <option key={y} value={y}>{y}</option>)}
-            {/* un mois précis : choisi depuis le graphique du tableau de bord */}
-            {/^\d{4}-\d{2}$/.test(year) && <option value={year}>{monthLabel(`${year}-01`)}</option>}</select></label>
+          <PeriodSelect value={period} onChange={setPeriod} months={months} />
           <label className="inline-select">Catégorie<select value={category} onChange={(e) => setCategory(e.target.value as '' | BreakdownKey)}><option value="">Toutes</option>{catFilter.map(([k, l]) => <option key={k} value={k}>{k === 'loyer' ? 'Loyer (anciennes recettes)' : l}</option>)}{slices.some((s) => s.key === OTHERS) && <option value={OTHERS}>Autres (regroupées)</option>}</select></label>
           <label className="inline-select">Afficher<select value={status} onChange={(e) => setStatus(e.target.value as '' | 'paye' | 'a_payer' | 'doublons')}><option value="">Toutes</option><option value="paye">Payées</option><option value="a_payer">À payer</option><option value="doublons">Doublons possibles ({dups.ids.size})</option></select></label>
           <Button size="sm" className="desktop-only" onClick={() => setGrid(true)} disabled={!rows.length}>Modifier en grille</Button>
