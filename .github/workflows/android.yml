@@ -71,7 +71,9 @@ jobs:
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then echo "Secret ANDROID_UPLOAD_KEYSTORE_BASE64 manquant (voir docs/PLAY-STORE.md)."; exit 1; fi
           cd build-android
-          echo "$KEYSTORE_BASE64" | base64 -d > immozen-upload.jks
+          # ne garder que l'alphabet base64 (retours à la ligne Windows, BOM ou UTF-16 ajoutés par PowerShell)
+          printf '%s' "$KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > immozen-upload.jks
+          keytool -list -keystore immozen-upload.jks -storepass "$BUBBLEWRAP_KEYSTORE_PASSWORD" > /dev/null || { echo "Keystore illisible : vérifier le secret ANDROID_UPLOAD_KEYSTORE_BASE64 et le mot de passe."; exit 1; }
           bubblewrap build --skipPwaValidation
           rm -f immozen-upload.jks
           mkdir -p ../out
