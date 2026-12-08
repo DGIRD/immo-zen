@@ -421,7 +421,7 @@ async function main() {
     const d = await db(page);
     const p = d.properties.find((x: { title: string }) => x.title === 'T2 recette');
     await page.goto(url + '#/depenses?bien=' + p.id);
-    await page.getByLabel('Année').selectOption('').catch(() => undefined);
+    await page.getByLabel('Période').selectOption('').catch(() => undefined);
     await page.locator('main h1').waitFor(); await page.waitForTimeout(300);
     const txt = T(await page.locator('main').innerText());
     const where = d.expenses.filter((e: { property_id: string }) => e.property_id === p.id).map((e: { expense_date: string; label: string; amount: number }) => `${e.expense_date} ${e.label} ${e.amount}`).join(' / ');

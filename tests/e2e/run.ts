@@ -889,7 +889,7 @@ async function main() {
     await dlg.getByLabel('Catégorie ligne 8').selectOption('entretien');
     await dlg.getByRole('button', { name: 'Importer 6 ligne(s)' }).click();
     await page.getByText('6 ligne(s) importée(s)').waitFor();
-    await page.getByLabel('Année').selectOption('2024');
+    await page.getByLabel('Période').selectOption('annee:2024');
     await page.locator('tbody tr', { hasText: 'Taxe foncière' }).first().waitFor();
     assert.equal(await page.getByText('Recettes importées').count(), 0, 'aucune recette « Loyer » créée');
     // filtre par catégorie
@@ -960,7 +960,7 @@ async function main() {
     assert.equal(await page.locator('.quick-add select[aria-label="Catégorie"] option[value="loyer"]').count(), 0);
     // ancienne recette « Loyer » (données d'avant ce changement) en double d'un paiement du bail : affichée, non additionnée, puis nettoyée
     await injectLegacyRent(page, 'Parking détenu', todayIso, 645.5, 'VIR LOYER (ancien import)');
-    await page.getByLabel('Année').selectOption(String(y));
+    await page.getByLabel('Période').selectOption(`annee:${y}`);
     const row = page.locator('table.dt-table tbody tr', { hasText: 'déjà dans les loyers' });
     await row.waitFor();
     assert.match((await page.locator('.figure', { hasText: 'Recettes importées' }).innerText()).replace(/[\u202f\u00a0]/g, ' '), /hors 645,50 € déjà dans les loyers/);
@@ -1220,7 +1220,7 @@ async function main() {
 
     // dépenses : doublon à l'ajout rapide, suppression des doublons, grille
     await page.goto(url + '#/depenses');
-    await page.getByLabel('Année').selectOption('');
+    await page.getByLabel('Période').selectOption('');
     const quick = page.getByRole('form', { name: 'Ajout rapide d’une dépense' });
     const add = async () => {
       await quick.getByLabel('Date').fill('2026-02-03');
@@ -1592,7 +1592,7 @@ async function main() {
     await page.getByRole('button', { name: 'Signer le mandat' }).waitFor();
     await setRegime('reel_foncier');
     await page.goto(url + '#/depenses');
-    await page.getByLabel('Année').selectOption(lastYear);
+    await page.getByLabel('Période').selectOption(`annee:${lastYear}`);
     // les deux lignes ajoutées sont les seules du 15/06 de l'année
     const added = page.getByRole('button', { name: new RegExp(`^Supprimer la dépense du 15/06/${lastYear}`) });
     for (let i = 0; i < 2; i++) {
@@ -2071,7 +2071,12 @@ async function main() {
     const curMonth = await page.evaluate(() => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 7));
     await page.getByRole('link', { name: /^Voir les dépenses de/ }).last().click();
     await page.waitForURL(new RegExp(`#/depenses\\?mois=${curMonth}$`));
-    assert.equal(await page.locator('label.inline-select', { hasText: 'Année' }).locator('select').inputValue(), curMonth, 'dépenses filtrées sur le mois cliqué');
+    assert.equal(await page.locator('label.inline-select', { hasText: 'Période' }).locator('select').inputValue(), curMonth, 'dépenses filtrées sur le mois cliqué');
+    // Dépenses : même filtre « Période » que les loyers (mois en cours, 3 derniers mois, années, un mois précis)
+    const depPeriod = page.locator('label.inline-select', { hasText: 'Période' }).locator('select');
+    assert.equal(await depPeriod.locator('optgroup[label="Un mois précis"] option').count() > 0, true, 'dépenses : mois précis proposés');
+    await depPeriod.selectOption('mois');
+    await page.locator('.figure', { hasText: 'Total ce mois-ci' }).waitFor();
     await page.goBack();
     await page.getByRole('link', { name: /^Voir les loyers de/ }).last().click();
     await page.waitForURL(new RegExp(`#/loyers\\?mois=${curMonth}$`));
