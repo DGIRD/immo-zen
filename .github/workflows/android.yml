@@ -70,6 +70,10 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then echo "Secret ANDROID_UPLOAD_KEYSTORE_BASE64 manquant (voir docs/PLAY-STORE.md)."; exit 1; fi
+          # mots de passe : retirer retours à la ligne, octets nuls et BOM éventuels (secrets saisis depuis PowerShell)
+          clean() { printf '%s' "$1" | tr -d '\r\n\000' | LC_ALL=C sed 's/^\xEF\xBB\xBF//; s/^\xFF\xFE//'; }
+          export BUBBLEWRAP_KEYSTORE_PASSWORD="$(clean "$BUBBLEWRAP_KEYSTORE_PASSWORD")"
+          export BUBBLEWRAP_KEY_PASSWORD="$(clean "$BUBBLEWRAP_KEY_PASSWORD")"
           cd build-android
           # ne garder que l'alphabet base64 (retours à la ligne Windows, BOM ou UTF-16 ajoutés par PowerShell)
           printf '%s' "$KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > immozen-upload.jks
