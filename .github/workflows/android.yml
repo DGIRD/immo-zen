@@ -39,6 +39,8 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;$BUILD_TOOLS" "platforms;android-36" > /dev/null
+          # Bubblewrap attend bin/ (outils en ligne de commande) à la racine du SDK, comme dans le SDK qu'il installe lui-même
+          [ -e "$ANDROID_HOME/bin" ] || sudo ln -s "$ANDROID_HOME/cmdline-tools/latest/bin" "$ANDROID_HOME/bin"
       - name: Bubblewrap
         run: |
           npm install -g "@bubblewrap/cli@$BUBBLEWRAP_VERSION" --no-audit --no-fund
