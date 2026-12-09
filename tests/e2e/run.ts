@@ -2113,6 +2113,23 @@ async function main() {
     await c2.close();
   });
 
+  await step('application Android (Play Store) : aucun achat ni lien vers les formules', async () => {
+    const a = await browser.newContext({ locale: 'fr-FR', timezoneId: 'Europe/Paris', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const ap = await a.newPage();
+    await ap.goto(url + '#/abonnement');
+    await ap.getByRole('heading', { name: 'Ma formule' }).waitFor();
+    assert.equal(await ap.getByRole('heading', { name: /Choisir une formule|Changer de formule/ }).count(), 1, 'navigateur : formules proposées');
+    await ap.goto(url + '?source=android#/abonnement');
+    await ap.getByRole('heading', { name: 'Application Android' }).waitFor();
+    assert.equal(await ap.getByRole('heading', { name: /Choisir une formule|Changer de formule|Pack fiscal/ }).count(), 0, 'Android : aucune formule à acheter');
+    assert.equal(await ap.getByRole('button', { name: /Choisir|Passer à|Ouvrir l’espace client/ }).count(), 0, 'Android : aucun bouton de paiement');
+    // l'URL de démarrage est mémorisée : la navigation suivante reste en mode Android
+    await ap.goto(url + '#/abonnement');
+    await ap.getByRole('heading', { name: 'Application Android' }).waitFor();
+    await ap.screenshot({ path: join(out, '70-android-abonnement.png'), fullPage: true });
+    await a.close();
+  });
+
   await step('déconnexion : purge des données locales privées', async () => {
     await page.goto(url);
     await page.evaluate(() => localStorage.setItem('immozen:cache:test', '{"x":1}'));

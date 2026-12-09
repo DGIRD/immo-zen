@@ -26,5 +26,15 @@ export const MENTIONS_URL = '../mentions-legales.html';
 /** Conditions générales d'utilisation et de vente du site vitrine, vues depuis l'application. */
 export const CGU_URL = '../conditions-generales.html';
 
+/** Page publique « Supprimer votre compte » (exigée par Google Play), vue depuis l'application. */
+export const DELETION_URL = '../suppression-compte.html';
+
+/** E-mail prérempli de demande de suppression du compte, à envoyer depuis l'adresse du compte. */
+export function deletionMailto(email?: string | null): string {
+  const subject = 'Suppression de mon compte Immo-Zen';
+  const body = `Bonjour,\n\nJe demande la suppression de mon compte Immo-Zen${email ? ` (${email})` : ''} et de toutes ses données.\n\nMerci.`;
+  return `mailto:${EDITEUR.contact}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
 /** Texte exact de la case d'accord (conseils et offres par e-mail), conservé comme preuve du consentement. */
 export const MARKETING_CONSENT = 'J’accepte de recevoir les conseils et offres d’Immo-Zen par e-mail (environ un par mois, désinscription en un clic).';

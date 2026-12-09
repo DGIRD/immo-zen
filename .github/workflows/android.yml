@@ -1,0 +1,91 @@
+# Application Android (Google Play) : Trusted Web Activity générée par Bubblewrap à partir de android/twa-manifest.json.
+# Lancement à la main : Actions › « Application Android » › Run workflow. Produit un fichier .aab signé avec la clé
+# d'importation, à déposer dans la Play Console (voir docs/PLAY-STORE.md).
+# Secrets du dépôt requis :
+#   ANDROID_UPLOAD_KEYSTORE_BASE64   keystore de la clé d'importation (immozen-upload.jks), encodé en base64
+#   ANDROID_UPLOAD_KEYSTORE_PASSWORD mot de passe du keystore
+#   ANDROID_UPLOAD_KEY_PASSWORD      mot de passe de la clé (alias immozen-upload)
+name: Application Android
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Version affichée (ex. 1.0.0)"
+        required: true
+        default: "1.0.0"
+  # contrôle du build sur les PR qui touchent l'application Android
+  pull_request:
+    paths: ['android/**', '.github/workflows/android.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    env:
+      BUBBLEWRAP_VERSION: 1.28.1
+      BUILD_TOOLS: "36.1.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Outils Android (build-tools et plateforme 36)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;$BUILD_TOOLS" "platforms;android-36" > /dev/null
+          # Bubblewrap attend bin/ (outils en ligne de commande) à la racine du SDK, comme dans le SDK qu'il installe lui-même
+          [ -e "$ANDROID_HOME/bin" ] || sudo ln -s "$ANDROID_HOME/cmdline-tools/latest/bin" "$ANDROID_HOME/bin"
+      - name: Bubblewrap
+        run: |
+          npm install -g "@bubblewrap/cli@$BUBBLEWRAP_VERSION" --no-audit --no-fund
+          mkdir -p ~/.bubblewrap
+          printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JAVA_HOME" "$ANDROID_HOME" > ~/.bubblewrap/config.json
+      - name: Projet Android
+        env:
+          VERSION_NAME: ${{ inputs.version_name || '1.0.0' }}
+          # numéro de version Play : doit augmenter à chaque envoi, on prend le numéro d'exécution du workflow
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          if ! [[ "$VERSION_NAME" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]]; then echo "Version invalide : $VERSION_NAME (attendu : 1.0.0)"; exit 1; fi
+          mkdir -p build-android
+          node -e '
+            const fs = require("fs");
+            const m = JSON.parse(fs.readFileSync("android/twa-manifest.json", "utf8"));
+            m.appVersionName = process.env.VERSION_NAME;
+            m.appVersionCode = Number(process.env.VERSION_CODE);
+            fs.writeFileSync("build-android/twa-manifest.json", JSON.stringify(m, null, 2));
+          '
+          cd build-android
+          bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json
+      - name: Signature et build (.aab)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          VERSION_NAME: ${{ inputs.version_name || '1.0.0' }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "Secret ANDROID_UPLOAD_KEYSTORE_BASE64 manquant (voir docs/PLAY-STORE.md)."; exit 1; fi
+          # mots de passe : retirer retours à la ligne, octets nuls et BOM éventuels (secrets saisis depuis PowerShell)
+          clean() { printf '%s' "$1" | tr -d '\r\n\000' | LC_ALL=C sed 's/^\xEF\xBB\xBF//; s/^\xFF\xFE//'; }
+          export BUBBLEWRAP_KEYSTORE_PASSWORD="$(clean "$BUBBLEWRAP_KEYSTORE_PASSWORD")"
+          export BUBBLEWRAP_KEY_PASSWORD="$(clean "$BUBBLEWRAP_KEY_PASSWORD")"
+          cd build-android
+          # ne garder que l'alphabet base64 (retours à la ligne Windows, BOM ou UTF-16 ajoutés par PowerShell)
+          printf '%s' "$KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > immozen-upload.jks
+          keytool -list -keystore immozen-upload.jks -storepass "$BUBBLEWRAP_KEYSTORE_PASSWORD" > /dev/null || { echo "Keystore illisible : vérifier le secret ANDROID_UPLOAD_KEYSTORE_BASE64 et le mot de passe."; exit 1; }
+          bubblewrap build --skipPwaValidation
+          rm -f immozen-upload.jks
+          mkdir -p ../out
+          cp app-release-bundle.aab "../out/immo-zen-$VERSION_NAME-$VERSION_CODE.aab"
+          cp app-release-signed.apk "../out/immo-zen-$VERSION_NAME-$VERSION_CODE.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: immo-zen-android-${{ inputs.version_name || '1.0.0' }}-${{ github.run_number }}
+          path: out/

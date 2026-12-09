@@ -36,6 +36,9 @@ jobs:
           IMMOZEN_SUPABASE_URL: ${{ vars.IMMOZEN_SUPABASE_URL || 'https://sbxnjvjsapnsdeenmvtm.supabase.co' }}
           IMMOZEN_SUPABASE_ANON_KEY: ${{ vars.IMMOZEN_SUPABASE_ANON_KEY || 'sb_publishable_hiwOqpGzB5MTy7lZSNH_Ow_ZYxw85ha' }}
           IMMOZEN_GOOGLE_CLIENT_ID: ${{ vars.IMMOZEN_GOOGLE_CLIENT_ID || '401872979501-mka6bglibc08rfj54jvn876mi779m1uv.apps.googleusercontent.com' }}
+          # Application Android (Play Store) : empreintes SHA-256 des certificats (clé d'importation et clé Google Play),
+          # séparées par des virgules ; publie https://immo-zen.fr/.well-known/assetlinks.json. Voir docs/PLAY-STORE.md.
+          IMMOZEN_ANDROID_SHA256: ${{ vars.IMMOZEN_ANDROID_SHA256 }}
         run: |
           if [ -z "$IMMOZEN_SUPABASE_URL" ]; then echo "Variable IMMOZEN_SUPABASE_URL manquante : refus de publier un site en mode démonstration."; exit 1; fi
           npm run build

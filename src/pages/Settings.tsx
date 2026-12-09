@@ -11,7 +11,7 @@ import { DEFAULT_INPUTS, DEFAULT_SETTING_FIELDS, ENGINE_VERSION, type Simulation
 import { Button, Checkbox, Help, Modal, NumberInput, PageHeader, Section, Select, TextArea, TextInput, useConfirm } from '../ui/components.tsx';
 import type { ReminderTemplate } from '../data/types.ts';
 import { DEFAULT_REMINDER_TEMPLATES, TEMPLATE_VARIABLES } from '../domain/rental.ts';
-import { EDITEUR, MENTIONS_URL, CGU_URL } from '../domain/legal.ts';
+import { EDITEUR, MENTIONS_URL, CGU_URL, DELETION_URL, deletionMailto } from '../domain/legal.ts';
 import { loadSampleData } from './sample.ts';
 
 export function SettingsPage() {
@@ -156,6 +156,17 @@ export function SettingsPage() {
           <Button onClick={() => void store.signOut()}>Se déconnecter de cet appareil</Button>
         </div>
         <p className="muted small">La déconnexion efface la copie locale de vos données sur cet appareil.</p>
+        {repo.mode === 'supabase' && (
+          <details className="account-delete">
+            <summary>Supprimer mon compte</summary>
+            <p className="small">La suppression efface définitivement votre compte, vos biens, locataires, loyers, dépenses et documents (les factures d’abonnement sont conservées dix ans, comme la loi l’impose). Exportez d’abord vos données avec « Sauvegarde et import » ci-dessus si vous souhaitez les garder. Un abonnement en cours est résilié sans nouveau prélèvement.</p>
+            <div className="row">
+              <a className="btn btn-danger" href={deletionMailto(session?.email)}>Demander la suppression par e-mail</a>
+              <a className="btn" href={DELETION_URL} target="_blank" rel="noopener">En savoir plus</a>
+            </div>
+            <p className="muted small">L’e-mail est préparé dans votre messagerie : envoyez-le depuis l’adresse de votre compte. La suppression est faite sous 30 jours au plus tard, confirmée par e-mail.</p>
+          </details>
+        )}
       </Section>
 
       <Section collapsible defaultOpen={false} title="Mentions légales">
