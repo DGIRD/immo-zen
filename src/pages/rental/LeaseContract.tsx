@@ -14,6 +14,7 @@ import { href, navigate } from '../../ui/router.ts';
 import { useUpload } from './Documents.tsx';
 import { AddressFields } from '../../ui/AddressFields.tsx';
 import { RentComplementFields } from '../../ui/RentComplement.tsx';
+import { LeaseESignSection } from '../esign/LeaseESign.tsx';
 import type { Lease, Property } from '../../data/types.ts';
 
 const KIND_HELP: Record<ContractKind, string> = {
@@ -98,6 +99,8 @@ export function LeaseContractPage({ id }: { id: string }) {
         <div className="form-error" role="alert"><strong>À corriger avant d’éditer le contrat :</strong><ul>{doc.errors.map((e) => <li key={e}>{e}</li>)}</ul></div>
       )}
       {doc.warnings.length > 0 && <div className="note"><strong>Points à vérifier :</strong><ul>{doc.warnings.map((w) => <li key={w}>{w}</li>)}</ul></div>}
+
+      <LeaseESignSection c={c} ctx={ctx} blocked={doc.errors.length > 0} save={() => save(true)} />
 
       <div className="contract-layout">
         <div>

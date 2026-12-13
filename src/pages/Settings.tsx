@@ -13,6 +13,7 @@ import type { ReminderTemplate } from '../data/types.ts';
 import { DEFAULT_REMINDER_TEMPLATES, TEMPLATE_VARIABLES } from '../domain/rental.ts';
 import { EDITEUR, MENTIONS_URL, CGU_URL, DELETION_URL, deletionMailto } from '../domain/legal.ts';
 import { loadSampleData } from './sample.ts';
+import { LandlordSignatureEditor } from './esign/LandlordSignature.tsx';
 
 export function SettingsPage() {
   const store = useStore();
@@ -122,6 +123,10 @@ export function SettingsPage() {
       </Section>
 
       <RentalSettingsSection />
+
+      <Section collapsible defaultOpen={false} title="Ma signature (baux signés électroniquement)">
+        <LandlordSignatureEditor />
+      </Section>
 
       <Section collapsible defaultOpen={false} title="Sauvegarde et import">
         <p>Téléchargez une copie complète de vos biens, scénarios, contacts, tâches et échanges au format JSON. Ce fichier peut être réimporté.</p>

@@ -26,6 +26,8 @@ import { TenantPortalPage, TenantPreviewPage } from './pages/TenantPortal.tsx';
 import { readInviteCode, rememberInviteCode } from './domain/tenantPortal.ts';
 import { LeaseFormPage, LeasesPage } from './pages/rental/Leases.tsx';
 import { RentsPage } from './pages/rental/Rents.tsx';
+import { SignLeasePage } from './pages/SignLease.tsx';
+import { SignaturesPage } from './pages/esign/SignRequests.tsx';
 import { Layout, NAV } from './ui/Layout.tsx';
 import { EmptyState, Button, PageHeader } from './ui/components.tsx';
 import { navigate, useRoute } from './ui/router.ts';
@@ -37,6 +39,8 @@ export function App() {
   const [a, b, c] = route.path;
 
   if (!authReady) return <div className="boot">Immo-Zen</div>;
+  // signature d'un bail par le locataire : lien personnel, sans compte
+  if (a === 'signer') return <SignLeasePage token={route.query.get('jeton') ?? ''} />;
   if (a === 'nouveau-mot-de-passe' && session) return <NewPasswordPage />;
   if (!session) {
     // invitation à l'espace locataire : le code est conservé pendant la création du compte
@@ -90,6 +94,7 @@ export function App() {
   else if (a === 'loyers') { active = 'loyers'; page = <RentsPage />; }
   else if (a === 'depenses') { active = 'depenses'; page = <ExpensesPage key={key} propertyId={route.query.get('bien') ?? undefined} />; }
   else if (a === 'documents') { active = 'documents'; page = <DocumentsPage />; }
+  else if (a === 'signatures') { active = 'signatures'; page = <SignaturesPage />; }
   else if (a === 'declaration' || a === 'synthese') {
     active = 'fiscal';
     page = plan.features.fiscal ? (b === 'teletransmission' && tdfcVisible() ? <TeletransmissionPage key={key} /> : <FiscalPage />) : (

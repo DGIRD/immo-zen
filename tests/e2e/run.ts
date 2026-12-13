@@ -173,7 +173,7 @@ async function main() {
     // sous-onglets
     await page.locator('#main-nav').getByRole('link', { name: 'Mes biens' }).click();
     await page.locator('.section-tabs a', { hasText: 'Contacts' }).waitFor();
-    assert.deepEqual((await page.locator('.section-tabs a').allInnerTexts()).map((x) => x.trim()), ['Mes biens', 'Locataires et baux', 'Documents', 'Contacts']);
+    assert.deepEqual((await page.locator('.section-tabs a').allInnerTexts()).map((x) => x.trim()), ['Mes biens', 'Locataires et baux', 'Documents', 'Signatures', 'Contacts']);
     await page.locator('#main-nav').getByRole('link', { name: 'Loyers et dépenses' }).click();
     await page.locator('.section-tabs a', { hasText: 'Loyers et paiements' }).waitFor();
     assert.deepEqual((await page.locator('.section-tabs a').allInnerTexts()).map((x) => x.trim()), ['Loyers et paiements', 'Dépenses']);
@@ -2094,6 +2094,78 @@ async function main() {
     await page.getByRole('menuitem', { name: /Relevé bancaire/ }).click();
     await page.getByRole('heading', { name: 'Importer un relevé bancaire (dépenses et loyers)' }).waitFor();
     await page.keyboard.press('Escape');
+  });
+
+  await step('signature électronique du bail : signature du bailleur, lien du locataire, code, horodatage, bail signé et suivi', async () => {
+    const draw = async (p: Page, canvas: import('playwright').Locator) => {
+      const b = (await canvas.boundingBox())!;
+      await p.mouse.move(b.x + 30, b.y + b.height * 0.6);
+      await p.mouse.down();
+      for (let i = 1; i <= 24; i++) await p.mouse.move(b.x + 30 + i * 12, b.y + b.height * (0.5 + 0.25 * Math.sin(i / 2)));
+      await p.mouse.up();
+    };
+    await page.goto(leaseUrl + '/contrat');
+    await page.getByRole('heading', { name: 'Contrat de bail', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Signer et envoyer pour signature électronique' }).click();
+    const dlg = page.locator('dialog[open]');
+    await dlg.getByRole('heading', { name: 'Signer et envoyer le bail' }).waitFor();
+    assert.ok(await dlg.getByRole('button', { name: 'Signer et envoyer' }).isDisabled(), 'signature du bailleur obligatoire');
+    await draw(page, dlg.locator('.sign-pad canvas'));
+    await dlg.getByRole('button', { name: 'Enregistrer ma signature' }).click();
+    await dlg.getByRole('img', { name: 'Votre signature enregistrée' }).waitFor();
+    await dlg.getByLabel(/J’ai relu le contrat et je le signe/).check();
+    await dlg.getByRole('button', { name: 'Signer et envoyer' }).click();
+    await dlg.getByText(/Votre signature est apposée/).waitFor();
+    await page.screenshot({ path: join(out, '66-signature-envoi.png'), fullPage: true });
+    const link = await dlg.getByRole('textbox', { name: /Lien de signature de/ }).first().inputValue();
+    assert.match(link, /#\/signer\?jeton=[\w-]{43}$/);
+    await dlg.getByRole('button', { name: 'Terminer' }).click();
+    await page.locator('.sign-request').getByText('En cours').waitFor();
+    await page.locator('.sign-request').getByText(/Signé le \d{2}\/\d{2}\/\d{4} à \d{2}:\d{2}:\d{2}/).first().waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Signer et envoyer pour signature électronique' }).count(), 0, 'une seule signature en cours par bail');
+
+    // le locataire ouvre son lien (sans compte), lit le bail, reçoit son code et signe
+    const tp = await ctx.newPage();
+    await tp.goto(link);
+    await tp.getByText('Recevoir votre code').waitFor();
+    assert.ok(await tp.getByRole('button', { name: 'Recevoir mon code' }).isDisabled(), 'lecture du bail avant le code');
+    const [popup] = await Promise.all([tp.waitForEvent('popup'), tp.getByRole('button', { name: 'Ouvrir le bail' }).click()]);
+    await popup.close();
+    await tp.getByRole('button', { name: 'Recevoir mon code' }).click();
+    const info = await tp.getByText(/Mode démonstration : votre code est \d{6}/).innerText();
+    const code = /(\d{6})/.exec(info)![1]!;
+    await tp.getByLabel('Code reçu par e-mail').fill(code === '000000' ? '111111' : '000000');
+    await draw(tp, tp.locator('.sign-pad canvas'));
+    await tp.getByLabel(/J’ai lu l’intégralité du bail/).check();
+    await tp.getByRole('button', { name: 'Signer le bail' }).click();
+    await tp.getByText('Code incorrect.').waitFor();
+    await tp.getByLabel('Code reçu par e-mail').fill(code);
+    await tp.getByRole('button', { name: 'Signer le bail' }).click();
+    await tp.getByText(/Bail signé par toutes les parties/).waitFor();
+    await tp.getByRole('button', { name: 'Télécharger le bail signé' }).waitFor();
+    await tp.screenshot({ path: join(out, '67-signature-locataire.png'), fullPage: true });
+    await tp.close();
+
+    // suivi : signé par tous, bail signé rangé dans les documents, PDF scellé avec dossier de preuve
+    await page.goto(url + '#/signatures');
+    await page.getByRole('heading', { name: 'Signatures électroniques' }).waitFor();
+    const card = page.locator('.sign-request').first();
+    await card.getByText('Signé par tous').waitFor();
+    assert.equal(await card.getByText(/^Signé le \d{2}\/\d{2}\/\d{4} à \d{2}:\d{2}:\d{2} \(heure de Paris\)$/).count(), await card.locator('.sign-signers li').count(), 'date et heure pour chaque signataire');
+    await card.getByRole('button', { name: /Journal horodaté/ }).click();
+    await card.getByRole('cell', { name: 'Code erroné saisi' }).waitFor();
+    await page.screenshot({ path: join(out, '68-signatures-suivi.png'), fullPage: true });
+    const signed = await page.evaluate(() => {
+      const d = JSON.parse(localStorage.getItem('immozen:demo:esign')!);
+      const r = d.requests.at(-1);
+      const file = localStorage.getItem('immozen:demo:file:' + r.signed_path) ?? '';
+      const docs = JSON.parse(localStorage.getItem('immozen:demo:v1')!).documents.filter((x: { storage_path: string }) => x.storage_path === r.signed_path);
+      return { status: r.status, pdf: atob(file.split(',')[1] ?? ''), pages: (atob(file.split(',')[1] ?? '').match(/\/Type \/Page\b/g) ?? []).length, docs: docs.length, shared: docs[0]?.shared_with_tenant };
+    });
+    assert.equal(signed.status, 'signe');
+    assert.ok(signed.pdf.startsWith('%PDF-') && signed.pages >= 3, `PDF scellé avec dossier de preuve (${signed.pages} pages)`);
+    assert.equal(signed.docs, 1);
+    assert.equal(signed.shared, true, 'bail signé partagé dans l’espace locataire');
   });
 
   await step('ergonomie : choix du profil à l’arrivée, étapes adaptées', async () => {

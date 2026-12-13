@@ -36,6 +36,8 @@ export interface ContractContext {
   property: Property;
   tenants: Tenant[];
   today: string;
+  /** Version destinée à la signature électronique (pas de date ni de mention manuscrite). */
+  electronic?: boolean;
 }
 
 export const CONTRACT_KIND_LABELS: Record<ContractKind, string> = {
@@ -544,8 +546,12 @@ function civilSections(c: LeaseContract, ctx: ContractContext): DocSection[] {
 function signatureSection(c: LeaseContract, ctx: ContractContext, preneurs?: string[]): DocSection {
   const copies = 1 + (preneurs?.length ?? (ctx.tenants.length || 1));
   return { title: 'Signatures', blocks: [
-    { t: 'p', text: `Fait à ${c.signed_place || ctx.property.city || '…'}, le ${frDate(c.signed_on ?? ctx.today)}, en ${copies} exemplaires originaux, dont un remis à chaque signataire.` },
-    { t: 'p', text: 'Signature précédée de la mention manuscrite « lu et approuvé ».' },
+    ...(ctx.electronic ? [
+      { t: 'p' as const, text: `Fait à ${c.signed_place || ctx.property.city || '…'}. Contrat signé électroniquement par chacune des parties (articles 1366 et 1367 du Code civil et règlement (UE) n° 910/2014), aux dates et heures indiquées sous chaque signature et dans le dossier de preuve annexé. Un exemplaire électronique original est remis à chaque signataire.` },
+    ] : [
+      { t: 'p' as const, text: `Fait à ${c.signed_place || ctx.property.city || '…'}, le ${frDate(c.signed_on ?? ctx.today)}, en ${copies} exemplaires originaux, dont un remis à chaque signataire.` },
+      { t: 'p' as const, text: 'Signature précédée de la mention manuscrite « lu et approuvé ».' },
+    ]),
     { t: 'sign', parties: [`Le bailleur${ctx.lease.landlord_name ? ` : ${ctx.lease.landlord_name}` : ''}`, ...(preneurs ?? ctx.tenants.map((t) => `Le locataire : ${tenantFull(t)}`))] },
   ] };
 }
