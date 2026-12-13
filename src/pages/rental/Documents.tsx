@@ -15,7 +15,7 @@ export const ALLOWED_TYPES: Record<string, string> = {
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'Word', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'Excel',
   'text/plain': 'Texte',
 };
-export const MAX_SIZE = 10 * 1024 * 1024;
+export const MAX_SIZE = 20 * 1024 * 1024;
 const EXT_TYPES: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', txt: 'text/plain' };
 
@@ -29,7 +29,7 @@ export const safeName = (n: string) => n.normalize('NFD').replace(/[̀-ͯ]/g, ''
 
 export function checkFile(f: File): string | null {
   if (!fileType(f)) return `Type de fichier non accepté (${f.name}). Formats acceptés : ${Object.values(ALLOWED_TYPES).join(', ')}.`;
-  if (f.size > MAX_SIZE) return `Fichier trop volumineux (${size(f.size)}) : 10 Mo maximum.`;
+  if (f.size > MAX_SIZE) return `Fichier trop volumineux (${size(f.size)}) : 20 Mo maximum.`;
   if (f.size === 0) return 'Fichier vide.';
   return null;
 }
@@ -176,7 +176,7 @@ export function DocumentList({ filter, scope }: { filter?: { property_id?: strin
           { label: d.shared_with_tenant ? 'Ne plus partager avec le locataire' : 'Partager avec le locataire', onSelect: () => void toggleShare(d) },
           { label: 'Supprimer', danger: true, onSelect: () => void remove(d) },
         ]}
-        empty={<EmptyState title="Aucun document" action={<Button variant="primary" onClick={() => setUpload(true)}>Ajouter un document</Button>}>PDF, images, Word, Excel ou texte, 10 Mo maximum par fichier.</EmptyState>} />
+        empty={<EmptyState title="Aucun document" action={<Button variant="primary" onClick={() => setUpload(true)}>Ajouter un document</Button>}>PDF, images, Word, Excel ou texte, 20 Mo maximum par fichier.</EmptyState>} />
       </div>
       <UploadDialog open={upload} onClose={() => { setUpload(false); setDropped(null); }} defaults={uploadDefaults} initialFile={dropped} />
       {dialog}
@@ -227,7 +227,7 @@ function UploadDialog({ open, onClose, defaults, initialFile }: { open: boolean;
         <div className="field field-full">
           <label htmlFor="doc-file">Fichier</label>
           <input id="doc-file" ref={input} type="file" accept={Object.keys(ALLOWED_TYPES).join(',') + ',.heic'} onChange={(e) => pick(e.target.files?.[0] ?? null)} />
-          <small className={error ? 'field-error' : 'muted'}>{error ?? (file && !input.current?.files?.length ? `Fichier déposé : ${file.name}` : 'PDF, JPEG, PNG, WebP, HEIC, Word, Excel ou texte ; 10 Mo maximum.')}</small>
+          <small className={error ? 'field-error' : 'muted'}>{error ?? (file && !input.current?.files?.length ? `Fichier déposé : ${file.name}` : 'PDF, JPEG, PNG, WebP, HEIC, Word, Excel ou texte ; 20 Mo maximum.')}</small>
         </div>
         <TextInput label="Titre" required wide value={title} onChange={setTitle} maxLength={200} />
         <Select label="Catégorie" value={category} onChange={(v) => setCategory(v ?? 'autre')} options={Object.entries(DOC_CATEGORY_LABELS) as [DocumentCategory, string][]} />

@@ -149,10 +149,10 @@ select tests.fails($q$ insert into public.documents (title, storage_path, mime_t
   'documents : chemin hors du dossier de l''utilisateur refusé');
 select tests.fails($q$ insert into public.documents (title, storage_path, mime_type, size_bytes) values ('x', '11111111-1111-1111-1111-111111111111/a/x.exe', 'application/x-msdownload', 10) $q$,
   'documents : type de fichier non autorisé refusé');
-select tests.fails($q$ insert into public.documents (title, storage_path, mime_type, size_bytes) values ('x', '11111111-1111-1111-1111-111111111111/a/x.pdf', 'application/pdf', 20000000) $q$,
-  'documents : fichier de plus de 10 Mo refusé');
+select tests.fails($q$ insert into public.documents (title, storage_path, mime_type, size_bytes) values ('x', '11111111-1111-1111-1111-111111111111/a/x.pdf', 'application/pdf', 20971521) $q$,
+  'documents : fichier de plus de 20 Mo refusé');
 insert into public.documents (id, property_id, title, storage_path, mime_type, size_bytes)
-  values ('ffffffff-0000-0000-0000-000000000001', 'aaaaaaaa-1111-0000-0000-000000000001', 'Bail signé', '11111111-1111-1111-1111-111111111111/ffffffff-0000-0000-0000-000000000001/bail.pdf', 'application/pdf', 1000);
+  values ('ffffffff-0000-0000-0000-000000000001', 'aaaaaaaa-1111-0000-0000-000000000001', 'Bail signé', '11111111-1111-1111-1111-111111111111/ffffffff-0000-0000-0000-000000000001/bail.pdf', 'application/pdf', 15000000);
 insert into storage.objects (bucket_id, name) values ('documents', '11111111-1111-1111-1111-111111111111/ffffffff-0000-0000-0000-000000000001/bail.pdf');
 select tests.ok((select count(*) from storage.objects) = 1, 'stockage : dépôt dans son propre dossier');
 
