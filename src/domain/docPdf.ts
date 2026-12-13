@@ -4,6 +4,7 @@
  */
 import { pdfSafe } from '../../supabase/functions/_shared/receiptPdf.ts';
 import type { Block } from './leaseContract.ts';
+import type { SignBox } from '../../supabase/functions/_shared/esignPdf.ts';
 
 /** Tableau : en-têtes, lignes, largeurs relatives et alignement par colonne ; `total` met la dernière ligne en gras. */
 export interface TableBlock { t: 'table'; head: string[]; rows: string[][]; widths?: number[]; align?: ('l' | 'r')[]; total?: boolean; caption?: string }
@@ -18,6 +19,8 @@ export interface PdfDoc {
   /** Pages dessinées à la main après les sections (formulaires), numérotées avec le reste. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   extraPages?: (ctx: { pdf: any; lib: any; font: any; bold: any }) => Promise<void>;
+  /** Rempli pendant le rendu : position des cadres de signature (signature électronique). */
+  signBoxes?: SignBox[];
 }
 
 const W = 595.28, H = 841.89, M = 50;
@@ -132,6 +135,7 @@ export async function buildDocPdf(lib: PdfLib, doc: PdfDoc): Promise<Uint8Array>
           for (const [j, who] of b.parties.slice(i, i + 2).entries()) {
             const x = M + j * (bw + 20);
             page.drawRectangle({ x, y: y - 80, width: bw, height: 80, borderColor: rule, borderWidth: 0.8 });
+            doc.signBoxes?.push({ party: i + j, page: pdf.getPageCount() - 1, x, y: y - 80, width: bw, height: 80, label: who });
             for (const [k, l] of wrap(who, font, 9, bw - 12).slice(0, 2).entries()) page.drawText(l, { x: x + 6, y: y - 13 - k * 11, size: 9, font, color: grey });
           }
           y -= 92;

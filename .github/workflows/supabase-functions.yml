@@ -1,4 +1,4 @@
-# Déploiement des fonctions serveur Supabase (daily, marche, platform, stripe-webhook, assistant, dvf, annonce, tdfc) et de leurs secrets.
+# Déploiement des fonctions serveur Supabase (daily, marche, platform, stripe-webhook, assistant, dvf, annonce, signature, tdfc) et de leurs secrets.
 # Les secrets de télétransmission (TDFC_*, dont la clé privée) se saisissent directement dans Supabase
 # (Edge Functions → Secrets), jamais dans GitHub : voir docs/EDI-TDFC.md.
 # Lancement manuel : Actions → « Fonctions serveur Supabase » → Run workflow.
@@ -93,6 +93,8 @@ jobs:
         run: supabase functions deploy dvf --yes --project-ref "$PROJECT_REF"
       - name: Fonction annonce (lecture d'une annonce à partir de son lien)
         run: supabase functions deploy annonce --yes --project-ref "$PROJECT_REF"
+      - name: Fonction signature (signature électronique des baux)
+        run: supabase functions deploy signature --yes --project-ref "$PROJECT_REF" --no-verify-jwt
       - uses: actions/setup-node@v4
         with:
           node-version: 22

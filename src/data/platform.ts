@@ -10,6 +10,7 @@ import { demoPlan, type PlanInfo, type TierCode } from '../domain/plans.ts';
 import { createDemoMarket, createSupabaseMarket, type MarketApi } from './market.ts';
 import { todayParis } from '../domain/format.ts';
 import { createDemoTdfc, createSupabaseTdfc, type TdfcApi } from './tdfc.ts';
+import { createDemoEsign, createSupabaseEsign, type EsignApi } from './esign.ts';
 import { createDemoManagement, createSupabaseManagement, type ManagementApi } from './management.ts';
 
 export type SubscriptionStatus = 'none' | 'trialing' | 'active' | 'past_due' | 'unpaid' | 'canceled' | 'incomplete' | 'incomplete_expired' | 'paused';
@@ -89,6 +90,8 @@ export interface PlatformApi {
   market: MarketApi;
   /** Télétransmission EDI-TDFC de la liasse LMNP. */
   tdfc: TdfcApi;
+  /** Signature électronique des baux. */
+  esign: EsignApi;
   /** Gestion déléguée (administrateur seul, en attendant la carte professionnelle). */
   management: ManagementApi;
   admin: {
@@ -213,6 +216,7 @@ export function createSupabasePlatform(sb: SupabaseClient): PlatformApi {
     },
     market: createSupabaseMarket(sb),
     tdfc: createSupabaseTdfc(sb),
+    esign: createSupabaseEsign(sb),
     management: createSupabaseManagement(sb),
     admin: {
       async users() { return check(await sb.rpc('iz_admin_users')) as AdminUser[]; },
@@ -287,6 +291,7 @@ export function createDemoPlatform(storage: Storage, userId: () => string | null
     async setSupportAccess(until) { const d = read(); d.supportUntil = until; write(d); },
     market: createDemoMarket(storage, () => todayParis()),
     tdfc: createDemoTdfc(storage),
+    esign: createDemoEsign(storage, userId, email),
     management: createDemoManagement(storage, userId),
     admin: {
       async users() {

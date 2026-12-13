@@ -26,3 +26,8 @@ verify_jwt = true
 [functions.tdfc]
 # Appelée par l'application avec la session de l'utilisateur ; signe avec la clé secrète TDFC_PRIVATE_KEY.
 verify_jwt = true
+
+[functions.signature]
+# Appelée par l'application : le bailleur avec sa session (vérifiée dans la fonction), le locataire
+# sans compte avec le jeton de son lien de signature.
+verify_jwt = false
