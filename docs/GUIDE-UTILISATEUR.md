@@ -145,7 +145,7 @@ Ajout et suppression rapides : la ligne au-dessus du tableau ajoute une dépense
 
 ## Documents
 
-PDF, images, Word, Excel ou texte, 10 Mo maximum, rattachés à un bien, un bail ou une dépense. Ils sont privés : chaque ouverture passe par un lien valable 60 secondes. Un document rattaché à un bail peut être partagé avec le locataire (colonne « Espace locataire »). Supprimer un document supprime aussi le fichier.
+PDF, images, Word, Excel ou texte, 20 Mo maximum, rattachés à un bien, un bail ou une dépense. Ils sont privés : chaque ouverture passe par un lien valable 60 secondes. Un document rattaché à un bail peut être partagé avec le locataire (colonne « Espace locataire »). Supprimer un document supprime aussi le fichier.
 
 ## Mes biens
 

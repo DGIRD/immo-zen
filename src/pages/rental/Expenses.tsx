@@ -282,7 +282,7 @@ export function ExpenseDialog({ expense, onClose, propertyId }: { expense: Expen
             setErr(m);
             setFile(f && !m ? f : null);
           }} />
-          <small className="muted">Enregistré dans Documents (catégorie Facture), 10 Mo maximum.</small>
+          <small className="muted">Enregistré dans Documents (catégorie Facture), 20 Mo maximum.</small>
         </div>
         <TextArea label="Notes" value={d.notes} onChange={(v) => set('notes', v || null)} rows={2} />
       </div>
