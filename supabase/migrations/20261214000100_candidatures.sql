@@ -159,7 +159,8 @@ begin
   get diagnostics n = row_count;
   return n;
 end $$;
-revoke all on function public.iz_purge_applications() from public;
+revoke all on function public.iz_purge_applications() from public, anon, authenticated;
+revoke all on function public.iz_application_file_deleted() from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------
 -- Droits
