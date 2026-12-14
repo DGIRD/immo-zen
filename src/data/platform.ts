@@ -11,6 +11,7 @@ import { createDemoMarket, createSupabaseMarket, type MarketApi } from './market
 import { todayParis } from '../domain/format.ts';
 import { createDemoTdfc, createSupabaseTdfc, type TdfcApi } from './tdfc.ts';
 import { createDemoEsign, createSupabaseEsign, type EsignApi } from './esign.ts';
+import { createDemoCandidatures, createSupabaseCandidatures, type CandidaturesApi } from './candidatures.ts';
 import { createDemoManagement, createSupabaseManagement, type ManagementApi } from './management.ts';
 
 export type SubscriptionStatus = 'none' | 'trialing' | 'active' | 'past_due' | 'unpaid' | 'canceled' | 'incomplete' | 'incomplete_expired' | 'paused';
@@ -92,6 +93,8 @@ export interface PlatformApi {
   tdfc: TdfcApi;
   /** Signature électronique des baux. */
   esign: EsignApi;
+  /** Candidatures des locataires par lien public. */
+  candidatures: CandidaturesApi;
   /** Gestion déléguée (administrateur seul, en attendant la carte professionnelle). */
   management: ManagementApi;
   admin: {
@@ -217,6 +220,7 @@ export function createSupabasePlatform(sb: SupabaseClient): PlatformApi {
     market: createSupabaseMarket(sb),
     tdfc: createSupabaseTdfc(sb),
     esign: createSupabaseEsign(sb),
+    candidatures: createSupabaseCandidatures(sb),
     management: createSupabaseManagement(sb),
     admin: {
       async users() { return check(await sb.rpc('iz_admin_users')) as AdminUser[]; },
@@ -292,6 +296,7 @@ export function createDemoPlatform(storage: Storage, userId: () => string | null
     market: createDemoMarket(storage, () => todayParis()),
     tdfc: createDemoTdfc(storage),
     esign: createDemoEsign(storage, userId, email),
+    candidatures: createDemoCandidatures(storage, userId, email),
     management: createDemoManagement(storage, userId),
     admin: {
       async users() {

@@ -31,3 +31,7 @@ verify_jwt = true
 # Appelée par l'application : le bailleur avec sa session (vérifiée dans la fonction), le locataire
 # sans compte avec le jeton de son lien de signature.
 verify_jwt = false
+
+[functions.candidature]
+# Appelée par le candidat, sans compte, avec le jeton du lien de candidature diffusé par le bailleur.
+verify_jwt = false
