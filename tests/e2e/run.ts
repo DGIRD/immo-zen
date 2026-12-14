@@ -173,7 +173,7 @@ async function main() {
     // sous-onglets
     await page.locator('#main-nav').getByRole('link', { name: 'Mes biens' }).click();
     await page.locator('.section-tabs a', { hasText: 'Contacts' }).waitFor();
-    assert.deepEqual((await page.locator('.section-tabs a').allInnerTexts()).map((x) => x.trim()), ['Mes biens', 'Locataires et baux', 'Documents', 'Signatures', 'Contacts']);
+    assert.deepEqual((await page.locator('.section-tabs a').allInnerTexts()).map((x) => x.trim()), ['Mes biens', 'Locataires et baux', 'Candidatures', 'Documents', 'Signatures', 'Contacts']);
     await page.locator('#main-nav').getByRole('link', { name: 'Loyers et dépenses' }).click();
     await page.locator('.section-tabs a', { hasText: 'Loyers et paiements' }).waitFor();
     assert.deepEqual((await page.locator('.section-tabs a').allInnerTexts()).map((x) => x.trim()), ['Loyers et paiements', 'Dépenses']);
@@ -2166,6 +2166,88 @@ async function main() {
     assert.ok(signed.pdf.startsWith('%PDF-') && signed.pages >= 3, `PDF scellé avec dossier de preuve (${signed.pages} pages)`);
     assert.equal(signed.docs, 1);
     assert.equal(signed.shared, true, 'bail signé partagé dans l’espace locataire');
+  });
+
+  await step('candidatures : lien public, colocataires, garant Visale, justificatifs, bail généré en un clic', async () => {
+    await page.goto(url + '#/candidatures');
+    await page.getByRole('heading', { name: 'Candidatures', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Créer un lien' }).click();
+    const dlg = page.locator('dialog[open]');
+    await dlg.getByRole('heading', { name: 'Nouveau lien de candidature' }).waitFor();
+    await dlg.getByLabel('Titre affiché aux candidats *').fill('T2 lumineux – candidatures');
+    await dlg.getByLabel('Location').selectOption('vide');
+    await dlg.getByLabel('Loyer hors charges').fill('900');
+    await dlg.getByLabel('Provision sur charges').fill('60');
+    await dlg.getByLabel('Dépôt de garantie').fill('2000');
+    await dlg.getByLabel('Locataires').selectOption('2');
+    await dlg.getByRole('button', { name: 'Créer le lien' }).click();
+    await dlg.getByText(/au plus \(un mois de loyer hors charges\)/).waitFor();
+    await dlg.getByLabel('Dépôt de garantie').fill('900');
+    await dlg.getByRole('button', { name: 'Créer le lien' }).click();
+    await page.locator('.apply-links').getByText('T2 lumineux – candidatures').waitFor();
+    const token = await page.evaluate(() => JSON.parse(localStorage.getItem('immozen:demo:candidatures')!).links[0].token as string);
+    assert.match(token, /^[0-9a-f]{64}$/);
+
+    // le candidat (sans compte) remplit le formulaire et dépose ses justificatifs
+    const cp = await ctx.newPage();
+    await cp.goto(url + '#/candidater?lien=' + token);
+    await cp.getByRole('heading', { name: 'T2 lumineux – candidatures' }).waitFor();
+    await cp.getByText(/soit 960 € par mois/).waitFor();
+    const pdf = (n: string) => ({ name: n, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 justificatif ' + n) });
+    const c1 = cp.locator('fieldset.apply-person').first();
+    await c1.getByLabel('Prénom *', { exact: true }).first().fill('Inès');
+    await c1.getByLabel('Nom *', { exact: true }).first().fill('Candidate');
+    await c1.getByLabel('E-mail *', { exact: true }).first().fill('ines@example.test');
+    await c1.getByLabel('Téléphone *', { exact: true }).first().fill('06 11 22 33 44');
+    await c1.getByLabel('Situation professionnelle *').first().selectOption('cdi');
+    await c1.getByLabel('Revenus nets *').first().fill('32000');
+    await c1.getByLabel('Revenus exprimés').first().selectOption('annuel');
+    await c1.getByLabel('Type de justificatif').first().selectOption('identite');
+    await c1.locator('input[type=file]').first().setInputFiles(pdf('cni.pdf'));
+    await c1.getByLabel('Type de justificatif').first().selectOption('bulletins_salaire');
+    await c1.locator('input[type=file]').first().setInputFiles([pdf('paie-10.pdf'), pdf('paie-11.pdf'), pdf('paie-12.pdf')]);
+    await c1.getByText('paie-12.pdf').waitFor();
+    await c1.getByRole('button', { name: 'Ajouter un garant' }).click();
+    const g = c1.locator('fieldset.apply-guarantor');
+    await g.getByLabel('Type de garantie').selectOption('visale');
+    await g.getByLabel('Numéro du visa Visale *').fill('V000123456');
+    await g.locator('input[type=file]').setInputFiles(pdf('visa-visale.pdf'));
+    await cp.getByRole('button', { name: 'Envoyer ma candidature' }).click();
+    await cp.getByText('Cochez la case pour envoyer votre dossier.').waitFor();
+    await cp.getByLabel(/J’atteste l’exactitude des informations/).check();
+    await cp.screenshot({ path: join(out, '69-candidature-formulaire.png'), fullPage: true });
+    await cp.getByRole('button', { name: 'Envoyer ma candidature' }).click();
+    await cp.getByRole('heading', { name: 'Candidature envoyée' }).waitFor();
+    await cp.close();
+
+    // le bailleur voit le dossier et génère le bail en un clic
+    await page.goto(url + '#/candidatures');
+    await page.reload();
+    const card = page.locator('.apply-card').first();
+    await card.getByText('Inès Candidate').waitFor();
+    await card.getByText(/taux d’effort 36 %/).waitFor();
+    await card.getByText(/Suppression automatique le/).waitFor();
+    await card.getByRole('button', { name: 'Voir le dossier' }).click();
+    await card.getByText('visa-visale.pdf').waitFor();
+    assert.equal(await card.locator('.apply-file-list li').count(), 5, 'cinq justificatifs reçus');
+    await page.screenshot({ path: join(out, '69b-candidatures-bailleur.png'), fullPage: true });
+    await card.getByRole('button', { name: 'Générer le bail' }).click();
+    const conf = page.locator('dialog[open]');
+    await conf.getByText(/Garant : garantie Visale \(Action Logement\), visa n° V000123456/).waitFor();
+    await conf.getByRole('button', { name: 'Générer le bail' }).click();
+    await page.getByRole('heading', { name: 'Contrat de bail', exact: true }).waitFor();
+    await page.getByText('Inès Candidate').first().waitFor();
+    const lease = await page.evaluate(() => {
+      const db = JSON.parse(localStorage.getItem('immozen:demo:v1')!);
+      const l = db.leases.at(-1);
+      const t = db.tenants.find((x: { email: string }) => x.email === 'ines@example.test');
+      return { rent: l.rent_hc, deposit: l.deposit_amount, guarantor: l.contract?.guarantor, linked: db.lease_tenants.some((x: { lease_id: string; tenant_id: string }) => x.lease_id === l.id && x.tenant_id === t?.id), phone: t?.phone };
+    });
+    assert.deepEqual(lease, { rent: 900, deposit: 900, guarantor: 'garantie Visale (Action Logement), visa n° V000123456', linked: true, phone: '06 11 22 33 44' });
+    await page.goto(url + '#/candidatures');
+    await page.reload();
+    await page.getByRole('tab', { name: /Retenues \(1\)/ }).click();
+    await page.locator('.apply-card').getByRole('button', { name: 'Ouvrir le bail' }).waitFor();
   });
 
   await step('ergonomie : choix du profil à l’arrivée, étapes adaptées', async () => {

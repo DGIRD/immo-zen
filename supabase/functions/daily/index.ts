@@ -104,6 +104,10 @@ Deno.serve(async (req) => {
     }
 
     if (tasks.includes('storage')) {
+      // candidatures non retenues de plus de 3 mois (référentiel CNIL) : dossiers supprimés, justificatifs mis en file ci-dessous
+      const { data: purged, error: purgeError } = await sb.rpc('iz_purge_applications');
+      if (purgeError) log('Purge des candidatures indisponible', { error: purgeError.message });
+      else out.applicationsPurged = purged;
       const { data: rows } = await sb.from('storage_deletions').select('storage_path, attempts').lt('attempts', 5).limit(100);
       let removed = 0;
       for (const r of (rows ?? []) as { storage_path: string; attempts: number }[]) {
