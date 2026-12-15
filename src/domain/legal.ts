@@ -10,8 +10,8 @@ export const EDITEUR = {
   siren: '132 762 634',
   rcs: 'RCS Créteil 132 762 634',
   tva: 'FR94132762634',
-  president: 'DG Holding, SAS au capital de 1 000 € (RCS Créteil 132 015 025), représentée par David Girardeau',
-  directeurPublication: 'David Girardeau',
+  president: 'DG Holding, SAS au capital de 1 000 € (RCS Créteil 132 015 025)',
+  directeurPublication: 'le représentant légal de DG Holding, présidente d’Immo-Zen',
   contact: 'contact@immo-zen.fr',
 } as const;
 
