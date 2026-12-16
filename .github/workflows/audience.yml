@@ -1,0 +1,30 @@
+# Rapport d'audience Google (Search Console) : clics, impressions et positions par semaine, page et requête.
+# Même compte de service que l'indexation (secret GSC_SERVICE_ACCOUNT). Lecture seule.
+# Lancement manuel : Actions → « Audience Google » → Run workflow. Rapport dans le résumé du run et en artefact.
+name: Audience Google
+on:
+  schedule:
+    - cron: '43 5 * * 1' # chaque lundi vers 6 h 43 (heure de Paris en hiver)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rapport:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rapport Search Console (90 jours)
+        env:
+          GSC_SERVICE_ACCOUNT: ${{ secrets.GSC_SERVICE_ACCOUNT }}
+          GSC_SITE: ${{ vars.GSC_SITE }}
+        run: node scripts/audience-google.mjs --jours=90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audience-google
+          path: audience-google.json
+          retention-days: 90
