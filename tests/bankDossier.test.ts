@@ -81,3 +81,18 @@ test('points forts et pièces justificatives selon le dossier', () => {
   assert.deepEqual(sci.map((g) => g.title), ['Société emprunteuse', 'Caution personnelle', 'Projet']);
   assert.ok(sci[0]!.items.some((x) => /Kbis/.test(x)));
 });
+
+test('page de garde : accord au féminin pour une maison, sigle du contrat conservé', () => {
+  const out = simulate(inputs);
+  assert.ok(out.ok);
+  const maison = bankDossierDoc({ property: { title: 'Maison', city: 'Antony', property_type: 'maison', rooms: 5, furnished: true }, inputs, result: out.result, editedOn: '2026-12-16' });
+  assert.match(maison.cover.pitch[0]!, /^Acquisition d’une maison de 5 pièces .*, destinée à la location meublée\.$/);
+  const appart = bankDossierDoc({ property: { title: 'T3', property_type: 'appartement', furnished: false }, inputs, result: out.result, editedOn: '2026-12-16' });
+  assert.match(appart.cover.pitch[0]!, /^Acquisition d’un appartement .*, destiné à la location nue\.$/);
+  const borrower = { names: 'A et B', people: [
+    { name: 'A', age: 40, job: 'Ingénieur', contract: 'CDI, 12 ans d’ancienneté', income: 4000 },
+    { name: 'B', age: 38, job: 'Infirmière', contract: 'Fonctionnaire titulaire', income: 2800 },
+  ] };
+  const st = dossierStrengths({ property: { title: 'T3' }, inputs, result: out.result, borrower });
+  assert.ok(st.some((s) => s.includes('CDI, 12 ans d’ancienneté (A) ; fonctionnaire titulaire (B)')), st.join('\n'));
+});

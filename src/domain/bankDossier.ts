@@ -111,6 +111,10 @@ export function debtRatio(b: Borrower, newPayment: number, newRent: number): Deb
 const pctW = (b: Pick<Borrower, 'rentWeight'>) => `${String(Math.round(rentWeightOf(b) * 1000) / 10).replace('.', ',')} %`;
 const kv = (rows: [string, string][]): PdfBlock => ({ t: 'kv', rows: rows.filter(([, v]) => v && v !== '—') });
 const TYPE: Record<string, string> = { appartement: 'Appartement', maison: 'Maison', immeuble: 'Immeuble', local: 'Local', parking: 'Parking', terrain: 'Terrain' };
+/** Types de bien au féminin (accord de l'article et du participe dans la présentation du projet). */
+const FEMININE = new Set(['maison']);
+/** Met en minuscule la première lettre, sauf pour un sigle (« CDI, 12 ans » reste tel quel). */
+const lowerFirst = (s: string) => (/^[A-ZÀ-Ý]{2}/.test(s) ? s : `${s.charAt(0).toLowerCase()}${s.slice(1)}`);
 
 export interface Kpi { label: string; value: string; sub?: string; tone?: 'pos' | 'neg' }
 export interface DossierCover {
@@ -190,7 +194,7 @@ export function dossierStrengths(o: { property: DossierProperty; inputs: Simulat
   const co = o.company?.name?.trim() ? o.company : null;
   const out: string[] = [];
   const stable = (b.people ?? []).filter((x) => STABLE.test(x.contract));
-  const jobs = stable.length ? `${stable.map((x) => `${x.contract.charAt(0).toLowerCase()}${x.contract.slice(1)}${x.name && (b.people?.length ?? 0) > 1 ? ` (${x.name})` : ''}`).join(' ; ')}` : '';
+  const jobs = stable.length ? `${stable.map((x) => `${lowerFirst(x.contract)}${x.name && (b.people?.length ?? 0) > 1 ? ` (${x.name})` : ''}`).join(' ; ')}` : '';
   if (co) {
     const proj = sciIsProjection(i, r, { ...IS_DEFAULTS, ...o.isOptions }, Math.min(10, Math.max(1, i.loanYears || 10)));
     const dscr = debtServiceCoverage(r), be = breakEvenOccupancy(r);
@@ -255,7 +259,7 @@ export function bankDossierDoc(o: { property: DossierProperty; inputs: Simulatio
 
   // 1. page de garde : le projet en bref et les chiffres clés
   const pitch = [
-    `Acquisition ${p.property_type ? `d’un ${(TYPE[p.property_type] ?? p.property_type).toLowerCase()}` : 'd’un bien'}${p.rooms ? ` de ${p.rooms} pièce${p.rooms > 1 ? 's' : ''}` : ''}${i.surface ? ` (${String(i.surface).replace('.', ',')} m2)` : ''}${p.city ? ` à ${p.city}` : ''}${p.furnished ? ', destiné à la location meublée' : p.furnished === false ? ', destiné à la location nue' : ', destiné à la location'}.`,
+    `Acquisition ${p.property_type ? `${FEMININE.has(p.property_type) ? 'd’une' : 'd’un'} ${(TYPE[p.property_type] ?? p.property_type).toLowerCase()}` : 'd’un bien'}${p.rooms ? ` de ${p.rooms} pièce${p.rooms > 1 ? 's' : ''}` : ''}${i.surface ? ` (${String(i.surface).replace('.', ',')} m2)` : ''}${p.city ? ` à ${p.city}` : ''}, destiné${p.property_type && FEMININE.has(p.property_type) ? 'e' : ''} à la location${p.furnished ? ' meublée' : p.furnished === false ? ' nue' : ''}.`,
     `Coût total du projet ${money(r.totalCost)}, financé par ${r.equity > 0 ? `un apport de ${money(r.equity)}${co?.blockedAccount ? ' en compte courant d’associé' : ''} et ` : ''}un prêt de ${money(r.loanAmount)} sur ${i.loanYears} ans.`,
     ...(co ? [
       `Emprunteur : ${coName}, soumise à l’impôt sur les sociétés${b.names ? ` ; ${b.names} se porte${/ et /.test(b.names) ? 'nt' : ''} caution personnelle et solidaire` : ''}.`,
