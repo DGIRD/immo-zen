@@ -337,6 +337,175 @@ ${faq([
   ['Et en cas de travaux d’amélioration ?', 'Une majoration de loyer pour travaux est possible si le bail la prévoit, selon des règles distinctes de la révision annuelle.'],
 ])}`,
   },
+  {
+    slug: 'plafonnement-amortissement-lmnp-2027',
+    short: 'LMNP 2027 : suis-je concerné ?',
+    title: 'Plafonnement LMNP 2027 : simulateur gratuit de l’impact',
+    updated: '2026-12-16',
+    h1: 'Plafonnement des amortissements LMNP en 2027 : êtes-vous concerné ?',
+    description: 'Simulez l’effet du plafonnement des amortissements LMNP prévu par le budget 2027 (2,5 % par an, 7 000 € par foyer, exception pour les locations commencées au plus tard le 1er octobre 2026) : amortissement perdu et impôt en plus. Gratuit, sans inscription.',
+    pitch: 'L’amortissement que vous perdriez et l’impôt en plus chaque année, bien par bien, selon la version du budget votée par le Sénat.',
+    card: 'Amortissement perdu et impôt en plus avec le plafond de 2,5 % et 7 000 € par foyer.',
+    script: 'lmnp-2027.js',
+    guides: [['location-nue-ou-meublee-lmnp', 'Location nue ou meublée : quel régime fiscal ?'], ['declaration-lmnp-liasse-2031', 'Déclarer ses revenus LMNP : la liasse 2031']],
+    form: `<form class="calc tool-form" id="calc-lmnp2027" aria-labelledby="form-title">
+          <h2 id="form-title">Vos biens meublés au régime réel</h2>
+          <fieldset class="calc-grid bien"><legend>Bien 1</legend>
+            ${field('Valeur amortissable du bâti (hors terrain)', 'b1_base', '200000', '€')}
+            ${field('Durée d’amortissement actuelle', 'b1_duree', '30', 'ans')}
+            ${select('Début de la location', 'b1_debut', opt([['avant', 'Jusqu’au 1er oct. 2026'], ['apres', 'Après le 1er oct. 2026']], 'apres'))}
+            ${select('Type de location', 'b1_type', opt([['classique', 'Longue durée'], ['tourisme', 'Meublé de tourisme']], 'classique'))}
+          </fieldset>
+          <fieldset class="calc-grid bien"><legend>Bien 2</legend>
+            ${field('Valeur amortissable du bâti (hors terrain)', 'b2_base', '0', '€')}
+            ${field('Durée d’amortissement actuelle', 'b2_duree', '30', 'ans')}
+            ${select('Début de la location', 'b2_debut', opt([['avant', 'Jusqu’au 1er oct. 2026'], ['apres', 'Après le 1er oct. 2026']], 'avant'))}
+            ${select('Type de location', 'b2_type', opt([['classique', 'Longue durée'], ['tourisme', 'Meublé de tourisme']], 'classique'))}
+          </fieldset>
+          <fieldset class="calc-grid bien"><legend>Bien 3</legend>
+            ${field('Valeur amortissable du bâti (hors terrain)', 'b3_base', '0', '€')}
+            ${field('Durée d’amortissement actuelle', 'b3_duree', '30', 'ans')}
+            ${select('Début de la location', 'b3_debut', opt([['avant', 'Jusqu’au 1er oct. 2026'], ['apres', 'Après le 1er oct. 2026']], 'avant'))}
+            ${select('Type de location', 'b3_type', opt([['classique', 'Longue durée'], ['tourisme', 'Meublé de tourisme']], 'classique'))}
+          </fieldset>
+          <p class="small">Laissez à 0 les biens que vous n’avez pas. La valeur du bâti exclut le terrain (souvent 15 à 25 % du prix) et le mobilier.</p>
+          <h2>Votre foyer</h2>
+          <div class="calc-grid">
+            ${field('Résultat de vos meublés avant amortissements', 'resultat', '9000', '€ / an')}
+            ${select('Tranche marginale d’imposition', 'tmi', opt([[0, '0 %'], [11, '11 %'], [30, '30 %'], [41, '41 %'], [45, '45 %']], 30))}
+          </div>
+          <p class="small">Résultat avant amortissements : loyers encaissés moins charges, intérêts d’emprunt et taxe foncière, pour l’ensemble de vos meublés au réel.</p>
+        </form>`,
+    out: `<div class="tool-out" aria-live="polite">
+          <p class="calc-label">Impôt en plus chaque année</p>
+          <p class="calc-figure" id="lm-result">—</p>
+          <p class="calc-verdict" id="lm-verdict"></p>
+          <dl class="tool-dl">
+            ${row('Amortissement annuel aujourd’hui', 'lm-actuel')}
+            ${row('Amortissement avec le plafonnement', 'lm-apres')}
+            ${row('Amortissement perdu chaque année', 'lm-perte')}
+            ${row('Revenu imposable aujourd’hui', 'lm-imp-avant')}
+            ${row('Revenu imposable avec le plafonnement', 'lm-imp-apres')}
+          </dl>
+          <div class="calc-cta">
+            <p>Dans Immo-Zen, chaque meublé a son plan d’amortissement, et la déclaration prépare votre liasse 2031 au réel.</p>
+            <a class="btn btn-main" href="../app/">Essayer Immo-Zen gratuitement 30 jours</a>
+          </div>
+          ${share}
+        </div>`,
+    body: `<h2 id="mesure">Ce que prévoit le budget 2027</h2>
+<p>Le projet de loi de finances pour 2027 veut limiter l’amortissement des loueurs en meublé non professionnels (LMNP) au régime réel. Dans la version adoptée par le Sénat le 9 décembre 2026 :</p>
+<ul>
+<li><strong>Taux maximal</strong> : l’amortissement annuel d’un bien ne dépasse plus 2,5 % de sa valeur (1,5 % en meublé de tourisme).</li>
+<li><strong>Plafond par foyer</strong> : 7 000 € par an pour l’ensemble des biens concernés (5 000 € en meublé de tourisme).</li>
+<li><strong>Exception</strong> : les locations commencées au plus tard le 1er octobre 2026 restent hors du plafonnement, tant que le propriétaire ne change pas.</li>
+</ul>
+<p>Ce n’est pas encore la loi : le texte repasse à l’Assemblée nationale, où le gouvernement choisira les amendements du Sénat qu’il garde. Le simulateur applique la version du Sénat. Suivez l’évolution dans notre article <a href="../actualites/budget-2027-lmnp-plafonnement-amortissements.html">sur le plafonnement des amortissements LMNP</a>.</p>
+<h2 id="methode">Comment le calcul est fait</h2>
+<ul>
+<li><strong>Amortissement actuel</strong> d’un bien = valeur du bâti ÷ durée d’amortissement.</li>
+<li><strong>Avec le plafonnement</strong> : pour un bien loué après le 1er octobre 2026, l’amortissement est limité à 2,5 % de la valeur (1,5 % en tourisme), puis le total des biens concernés est limité à 7 000 € par foyer. Les biens loués avant restent inchangés.</li>
+<li><strong>Impôt en plus</strong> : l’amortissement ne peut pas créer de déficit. Seule la part qui réduisait vraiment votre revenu imposable compte, multipliée par votre tranche et 18,6 % de prélèvements sociaux.</li>
+</ul>
+<p>Le mobilier et les travaux, amortis sur des durées plus courtes, ne sont pas pris en compte : le texte vise d’abord le bien lui-même.</p>
+<h2 id="exemple">Exemple chiffré</h2>
+<p>Un T2 meublé loué depuis janvier 2027, bâti de 200 000 € amorti sur 30 ans, 9 000 € de résultat avant amortissement, foyer imposé à 30 % (hypothèses d’illustration) :</p>
+<table>
+  <thead><tr><th>Étape</th><th class="num">Montant</th></tr></thead>
+  <tbody>
+    <tr><td>Amortissement actuel : 200 000 ÷ 30</td><td class="num">6 667 €</td></tr>
+    <tr><td>Avec le plafonnement : 2,5 % × 200 000</td><td class="num">5 000 €</td></tr>
+    <tr><td>Revenu imposable : 9 000 − 6 667, puis 9 000 − 5 000</td><td class="num">2 333 € → 4 000 €</td></tr>
+    <tr><td><strong>Impôt en plus</strong> : 1 667 × (30 % + 18,6 %)</td><td class="num"><strong>810 € par an</strong></td></tr>
+  </tbody>
+</table>
+<p>Le même bien loué depuis 2025 ne serait pas concerné, grâce à l’exception votée par le Sénat.</p>
+<h2 id="faq">Questions fréquentes</h2>
+${faq([
+  ['Le plafonnement s’applique-t-il dès 2027 ?', 'Dans le texte, il s’appliquerait aux revenus de 2027, déclarés au printemps 2028. Il faut d’abord que la loi de finances soit définitivement adoptée et promulguée.'],
+  ['J’ai acheté avant le 1er octobre 2026 mais loué après : suis-je protégé ?', 'Non, dans la version du Sénat c’est le début de la location qui compte, pas la date d’achat.'],
+  ['Le micro-BIC est-il concerné ?', 'Non : au micro-BIC, il n’y a pas d’amortissement, seulement un abattement forfaitaire. Avec le plafonnement, l’écart entre micro-BIC et réel se réduit pour certains biens.'],
+  ['Que deviennent les amortissements reportés ?', 'Le texte du gouvernement prévoyait de supprimer le report des amortissements non utilisés, avec une période de transition pour le stock existant. Le simulateur ne calcule que l’effet sur une année.'],
+])}`,
+  },
+  {
+    slug: 'calcul-plus-value-immobiliere',
+    short: 'Plus-value immobilière avant et après 2028',
+    title: 'Calcul plus-value immobilière : avant et après la réforme 2028',
+    updated: '2026-12-16',
+    h1: 'Calcul de la plus-value immobilière : régime actuel et réforme 2028',
+    description: 'Calculez gratuitement l’impôt sur la plus-value d’un bien locatif avec les abattements actuels, et comparez avec la réforme votée par le Sénat (20 % après 2 ans, sans abattement, ventes à partir de 2028). Sans inscription.',
+    pitch: 'L’impôt sur la plus-value de votre bien locatif avec les règles actuelles, et le même calcul avec la réforme votée par le Sénat.',
+    card: 'Impôt sur la plus-value aujourd’hui et avec la réforme 2028 votée par le Sénat.',
+    script: 'plus-value.js',
+    guides: [['rentabilite-patrimoine-projet-de-vie', 'Rentabilité, patrimoine et projet de vie'], ['location-nue-ou-meublee-lmnp', 'Location nue ou meublée : quel régime fiscal ?']],
+    form: `<form class="calc tool-form" id="calc-plusvalue" aria-labelledby="form-title">
+          <h2 id="form-title">L’achat</h2>
+          <div class="calc-grid">
+            ${field('Prix d’achat', 'achat', '150000', '€')}
+            <label>Date d’achat<span class="in"><input type="date" name="date_achat" value="2012-06-01"></span></label>
+            ${field('Frais d’acquisition réels (facultatif)', 'frais', '0', '€')}
+            ${field('Travaux réels (facultatif)', 'travaux', '0', '€')}
+          </div>
+          <p class="small">Sans justificatif, le calcul retient le plus favorable : forfait de 7,5 % du prix pour les frais, et de 15 % pour les travaux après cinq ans de détention.</p>
+          <h2>La vente</h2>
+          <div class="calc-grid">
+            ${field('Prix de vente', 'vente', '250000', '€')}
+            <label>Date de vente<span class="in"><input type="date" name="date_vente" value="2027-06-01"></span></label>
+            ${field('Amortissements déduits en LMNP', 'amort', '0', '€')}
+            ${field('Inflation annuelle retenue (réforme)', 'inflation', '1,5', '% / an')}
+          </div>
+          <p class="small">La réforme revaloriserait le prix d’achat de l’inflation, mais l’indice n’est pas fixé : l’inflation saisie est une hypothèse. Mettez 0 pour le cas le plus défavorable.</p>
+        </form>`,
+    out: `<div class="tool-out" aria-live="polite">
+          <p class="calc-label">Écart d’impôt avec la réforme</p>
+          <p class="calc-figure" id="pv-result">—</p>
+          <p class="calc-verdict" id="pv-verdict"></p>
+          <dl class="tool-dl">
+            ${row('Durée de détention', 'pv-annees')}
+            ${row('Plus-value brute', 'pv-brute')}
+            ${row('Impôt sur le revenu (19 %)', 'pv-ir')}
+            ${row('Prélèvements sociaux (17,2 %)', 'pv-ps')}
+            ${row('Surtaxe (plus de 50 000 €)', 'pv-surtaxe')}
+            ${row('Total aujourd’hui', 'pv-actuel')}
+            ${row('Total avec la réforme', 'pv-reforme')}
+          </dl>
+          <div class="calc-cta">
+            <p>Dans Immo-Zen, chaque bien garde son prix, ses frais et ses travaux : votre plus-value se calcule le jour où vous y pensez.</p>
+            <a class="btn btn-main" href="../app/">Essayer Immo-Zen gratuitement 30 jours</a>
+          </div>
+          ${share}
+        </div>`,
+    body: `<h2 id="actuel">Les règles actuelles</h2>
+<ul>
+<li><strong>Plus-value brute</strong> = prix de vente − prix d’achat − frais d’acquisition − travaux. En location meublée (LMNP), les amortissements déduits s’y ajoutent depuis la loi de finances pour 2025.</li>
+<li><strong>Taux</strong> : 19 % d’impôt sur le revenu et 17,2 % de prélèvements sociaux, soit 36,2 %.</li>
+<li><strong>Abattements pour durée de détention</strong> à partir de la 6e année : 6 % par an pour l’impôt (exonération après 22 ans), 1,65 % puis 9 % par an pour les prélèvements sociaux (exonération après 30 ans).</li>
+<li><strong>Surtaxe</strong> de 2 % à 6 % quand la plus-value imposable dépasse 50 000 €.</li>
+</ul>
+<h2 id="reforme">La réforme votée par le Sénat</h2>
+<p>Le 24 novembre 2026, le Sénat a voté pour les ventes à partir du 1er janvier 2028 : un taux global de 20 % après deux ans de détention (32 % avant), la suppression des abattements et de la surtaxe, et un prix d’achat revalorisé de l’inflation. Le gouvernement y est opposé et le texte n’est pas définitif. Le simulateur suppose que les forfaits de frais et de travaux sont conservés. Le détail est dans notre article <a href="../actualites/plus-value-immobiliere-reforme-senat-2028.html">sur la réforme des plus-values</a>.</p>
+<h2 id="exemple">Exemple chiffré</h2>
+<p>Un appartement acheté 150 000 € en juin 2012 et vendu 250 000 € en juin 2027 (15 ans de détention, forfaits de 7,5 % et 15 %, hypothèses d’illustration) :</p>
+<table>
+  <thead><tr><th>Étape</th><th class="num">Montant</th></tr></thead>
+  <tbody>
+    <tr><td>Plus-value brute : 250 000 − 150 000 − 11 250 − 22 500</td><td class="num">66 250 €</td></tr>
+    <tr><td>Impôt sur le revenu, après 60 % d’abattement</td><td class="num">5 035 €</td></tr>
+    <tr><td>Prélèvements sociaux, après 16,5 % d’abattement</td><td class="num">9 515 €</td></tr>
+    <tr><td><strong>Total aujourd’hui</strong></td><td class="num"><strong>14 550 €</strong></td></tr>
+    <tr><td><strong>Avec la réforme</strong>, sans revalorisation : 66 250 × 20 %</td><td class="num"><strong>13 250 €</strong></td></tr>
+  </tbody>
+</table>
+<p>Après 15 ans, les deux régimes sont proches. Plus la détention est courte, plus la réforme est favorable ; au-delà de 22 ans, elle coûte plus cher.</p>
+<h2 id="faq">Questions fréquentes</h2>
+${faq([
+  ['La résidence principale est-elle concernée ?', 'Non. Sa vente reste exonérée dans les deux régimes.'],
+  ['Faut-il vendre avant 2028 ?', 'Pas sur la base d’un vote du Sénat : la mesure peut être retirée avant l’adoption définitive du budget, et l’indice d’inflation retenu change tout le calcul. Elle concerne surtout les détentions de plus de 20 ans.'],
+  ['Pourquoi ajouter les amortissements LMNP ?', 'Depuis la loi de finances pour 2025, les amortissements déduits pendant la location meublée sont réintégrés dans la plus-value lors de la revente, sauf exceptions (résidences services notamment).'],
+  ['Le calcul est-il exact pour ma vente ?', 'C’est une estimation : il ne gère ni les exonérations particulières (première cession d’un logement, faibles revenus), ni les biens détenus en SCI, ni le calcul exact des années de détention par le notaire.'],
+])}`,
+  }
 ];
 
 const DISCLAIMER = (date) => `<p class="small disclaimer">Ce calcul donne une estimation à titre indicatif, à jour au ${date}. Vérifiez les règles applicables avec les textes officiels (service-public.fr, paris.fr, insee.fr) ou un professionnel avant de décider.</p>`;
@@ -393,5 +562,5 @@ export function toolsIndex({ site }) {
       </ul>
     </div>`;
   const jsonld = { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Outils gratuits Immo-Zen', url: canonical, inLanguage: 'fr-FR' };
-  return { canonical, body, title: 'Outils gratuits pour investir dans le locatif | Immo-Zen', description: 'Calculettes gratuites et sans inscription pour l’investissement locatif : calcul de rentabilité locative, simulateur de cash-flow, plafond de loyer à Paris, révision de loyer avec l’IRL.', jsonld };
+  return { canonical, body, title: 'Outils gratuits pour investir dans le locatif | Immo-Zen', description: 'Calculettes gratuites et sans inscription pour l’investissement locatif : calcul de rentabilité locative, simulateur de cash-flow, plafond de loyer à Paris, révision de loyer avec l’IRL, plafonnement LMNP 2027 et plus-value immobilière avant et après 2028.', jsonld };
 }
