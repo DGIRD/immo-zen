@@ -209,6 +209,20 @@
     headers: { apikey: supa.key, ...(supa.key.startsWith('eyJ') ? { Authorization: `Bearer ${supa.key}` } : {}), 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+
+  // ---------- mesure d'audience sans cookie ni identifiant → iz_track_visit (page, domaine d'origine, UTM, mobile ou ordinateur)
+  if (supaReady() && location.hostname.endsWith('immo-zen.fr') && !navigator.webdriver) {
+    try {
+      const q = new URLSearchParams(location.search);
+      let ref = null;
+      try { const h = document.referrer ? new URL(document.referrer).hostname : ''; ref = h && !h.endsWith('immo-zen.fr') ? h : null; } catch { /* référent illisible */ }
+      fetch(`${supa.url}/rest/v1/rpc/iz_track_visit`, {
+        method: 'POST', keepalive: true,
+        headers: { apikey: supa.key, ...(supa.key.startsWith('eyJ') ? { Authorization: `Bearer ${supa.key}` } : {}), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_path: location.pathname, p_referrer: ref, p_utm_source: q.get('utm_source'), p_utm_medium: q.get('utm_medium'), p_utm_campaign: q.get('utm_campaign'), p_utm_content: q.get('utm_content'), p_device: matchMedia('(max-width: 760px)').matches ? 'mobile' : 'desktop' }),
+      }).catch(() => {});
+    } catch { /* la mesure ne doit jamais gêner la page */ }
+  }
   // paramètres du calcul d'économies (accueil) : lus depuis l'adresse au chargement
   const savingsForm = document.getElementById('savings-calc');
   if (savingsForm && location.search) {

@@ -15,7 +15,7 @@ test('en-tête identique sur toutes les pages du site vitrine', () => {
   assert.ok(guides.length >= 10);
   for (const f of guides) assert.equal(header(readFileSync(join(site, 'guides', f), 'utf8')), siteHeader({ prefix: '../', current: 'guides' }), f);
   const outils = readdirSync(join(site, 'outils')).filter((f) => f.endsWith('.html'));
-  assert.equal(outils.length, 5);
+  assert.equal(outils.length, 7);
   for (const f of outils) assert.equal(header(readFileSync(join(site, 'outils', f), 'utf8')), siteHeader({ prefix: '../', current: 'outils' }), f);
   const actus = readdirSync(join(site, 'actualites')).filter((f) => f.endsWith('.html'));
   assert.ok(actus.length >= 5);
@@ -37,7 +37,7 @@ test('actualités : articles datés au plan du site, liens vers guides et outils
 
 test('outils gratuits : pages au plan du site, indices IRL repris de l’application', () => {
   const sitemap = readFileSync(join(site, 'sitemap.xml'), 'utf8');
-  for (const p of ['outils/', 'outils/simulateur-cash-flow.html', 'outils/calcul-rentabilite-locative.html', 'outils/plafond-loyer-paris.html', 'outils/revision-loyer-irl.html']) assert.match(sitemap, new RegExp(`immo-zen.fr/${p.replace('.', '\\.')}<`));
+  for (const p of ['outils/', 'outils/simulateur-cash-flow.html', 'outils/calcul-rentabilite-locative.html', 'outils/plafond-loyer-paris.html', 'outils/revision-loyer-irl.html', 'outils/plafonnement-amortissement-lmnp-2027.html', 'outils/calcul-plus-value-immobiliere.html']) assert.match(sitemap, new RegExp(`immo-zen.fr/${p.replace('.', '\\.')}<`));
   const irl = readFileSync(join(site, 'outils', 'irl.js'), 'utf8');
   assert.match(irl, /"2026-T3":148\.06/);
   const paris = readFileSync(join(site, 'outils', 'plafonds-paris-2026.js'), 'utf8');
@@ -125,4 +125,29 @@ test('SEO : titres courts, fil d’Ariane structuré, tableaux des outils et enc
   assert.match(readFileSync(join(site, 'outils', 'plafond-loyer-paris.html'), 'utf8'), /<td>Paris 20e<\/td>/);
   assert.doesNotMatch(readFileSync(join(site, 'outils', 'plafond-loyer-paris.html'), 'utf8'), /\{\{[A-Z_]+\}\}/);
   assert.match(readFileSync(join(site, 'guides', 'location-nue-ou-meublee-lmnp.html'), 'utf8'), /id="news-title">Ce qui change<\/h2>[\s\S]*?actualites\/budget-2027/);
+});
+
+test('outils 2027 : plafonnement LMNP et plus-value (exemples des pages)', async () => {
+  const { createRequire } = await import('node:module');
+  const req = createRequire(import.meta.url);
+  const g = globalThis as unknown as Record<string, any>;
+  const load = (f: string, name: string) => { const m = req(join(site, 'outils', f)); return m?.calcul ? m : g[name]; };
+  g.ImmoZenLmnp2027 = load('lmnp-2027.js', 'ImmoZenLmnp2027');
+  g.ImmoZenPlusValue = load('plus-value.js', 'ImmoZenPlusValue');
+  const lm = g.ImmoZenLmnp2027.calcul({ biens: [{ base: 200000, duree: 30, avant: false, tourisme: false }], resultat: 9000, tmi: 0.3 });
+  assert.equal(Math.round(lm.impot), 810);
+  const exempte = g.ImmoZenLmnp2027.calcul({ biens: [{ base: 200000, duree: 30, avant: true, tourisme: false }], resultat: 9000, tmi: 0.3 });
+  assert.equal(exempte.impot, 0);
+  const deux = g.ImmoZenLmnp2027.calcul({ biens: [{ base: 200000, duree: 30, avant: false }, { base: 150000, duree: 25, avant: false }], resultat: 20000, tmi: 0.3 });
+  assert.equal(deux.apres, 7000);
+  const pv = g.ImmoZenPlusValue;
+  const r = pv.calcul({ prixAchat: 150000, prixVente: 250000, achat: '2012-06-01', vente: '2027-06-01', inflation: 0 });
+  assert.equal(r.annees, 15);
+  assert.equal(Math.round(r.actuel.total), 14550);
+  const ex = pv.calcul({ prixAchat: 150000, prixVente: 250000, achat: '2011-06-01', vente: '2026-06-02', inflation: 0 });
+  assert.equal(Math.round(ex.actuel.total), 14550);
+  assert.equal(ex.reforme.total, 13250);
+  assert.equal(pv.surtaxe(55000), 850);
+  assert.equal(pv.abattementPS(22), 0.28);
+  assert.equal(pv.abattementIR(22), 1);
 });

@@ -122,6 +122,42 @@
     set('rt-cta-text', 'Dans Immo-Zen, chaque bien repéré a sa simulation complète (crédit, cash-flow, régime fiscal) et se compare côte à côte avec les autres, avec le prix des ventes réelles du quartier.');
   });
 
+  // ---------- 1 ter. Plafonnement des amortissements LMNP 2027
+  wire($('calc-lmnp2027'), (f) => {
+    const biens = [1, 2, 3].map((i) => ({ base: num(f.get(`b${i}_base`)), duree: num(f.get(`b${i}_duree`)), avant: f.get(`b${i}_debut`) === 'avant', tourisme: f.get(`b${i}_type`) === 'tourisme' }));
+    const r = window.ImmoZenLmnp2027.calcul({ biens, resultat: num(f.get('resultat')), tmi: num(f.get('tmi')) / 100 });
+    set('lm-result', r.impot > 0.5 ? `+ ${eur.format(Math.round(r.impot))} / an` : '0 €');
+    set('lm-verdict', !r.lignes.length ? 'Saisissez la valeur du bâti et la durée d’amortissement d’au moins un bien.'
+      : !r.concerne ? 'Dans la version votée par le Sénat, vos biens ne seraient pas touchés par le plafonnement.'
+      : r.impot > 0.5 ? `Vous perdriez ${eur.format(Math.round(r.perte))} d’amortissement par an, dont ${eur.format(Math.round(r.surplus))} deviendraient imposables.`
+      : `Vous perdriez ${eur.format(Math.round(r.perte))} d’amortissement par an, sans impôt en plus tant que votre résultat reste couvert.`);
+    set('lm-actuel', eur.format(Math.round(r.actuel)));
+    set('lm-apres', eur.format(Math.round(r.apres)));
+    set('lm-perte', eur.format(Math.round(r.perte)));
+    set('lm-imp-avant', eur.format(Math.round(r.imposableAvant)));
+    set('lm-imp-apres', eur.format(Math.round(r.imposableApres)));
+  });
+
+  // ---------- 1 quater. Plus-value immobilière : régime actuel et réforme 2028
+  wire($('calc-plusvalue'), (f) => {
+    const achat = f.get('date_achat'), vente = f.get('date_vente');
+    if (!achat || !vente) { set('pv-result', '—'); return; }
+    const r = window.ImmoZenPlusValue.calcul({ prixAchat: num(f.get('achat')), prixVente: num(f.get('vente')), fraisReels: num(f.get('frais')), travauxReels: num(f.get('travaux')), amortissements: num(f.get('amort')), achat, vente, inflation: num(f.get('inflation')) / 100 });
+    const e = r.ecart;
+    set('pv-result', `${e > 0 ? '+' : e < 0 ? '−' : ''} ${eur.format(Math.abs(Math.round(e)))}`.trim());
+    $('pv-result')?.classList.toggle('neg', e > 0);
+    set('pv-verdict', r.actuel.pvBrute <= 0 ? 'Pas de plus-value imposable avec ces montants.'
+      : e < 0 ? `La réforme vous ferait payer ${eur.format(Math.abs(Math.round(e)))} de moins sur cette vente.`
+      : e > 0 ? `La réforme vous ferait payer ${eur.format(Math.round(e))} de plus sur cette vente.` : 'Même impôt dans les deux régimes.');
+    set('pv-annees', `${r.annees} an${r.annees > 1 ? 's' : ''}`);
+    set('pv-brute', eur.format(Math.round(r.actuel.pvBrute)));
+    set('pv-ir', eur.format(Math.round(r.actuel.ir)));
+    set('pv-ps', eur.format(Math.round(r.actuel.ps)));
+    set('pv-surtaxe', eur.format(Math.round(r.actuel.surtaxe)));
+    set('pv-actuel', eur.format(Math.round(r.actuel.total)));
+    set('pv-reforme', `${eur.format(Math.round(r.reforme.total))} (${r.reforme.taux === 0.2 ? '20' : '32'} %)`);
+  });
+
   // ---------- 2. Plafond de loyer à Paris
   const P = window.PLAFONDS_PARIS;
   const arr = $('pl-arr'), qsel = $('pl-quartier');
