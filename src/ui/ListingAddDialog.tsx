@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { bookmarkletCode, cleanListingUrl } from '../domain/listingHandoff.ts';
+import { EXTENSION_STORE_URL, extensionVersion } from '../domain/extensionBridge.ts';
 import { Button, Modal, TextInput } from './components.tsx';
 import { navigate } from './router.ts';
 
@@ -24,7 +25,9 @@ export function ListingAddDialog({ open, onClose }: { open: boolean; onClose: ()
         <TextInput label="Lien de l’annonce" type="url" full value={url} onChange={(v) => { setUrl(v); setError(null); }} error={error ?? undefined}
           placeholder="https://" hint="Immo-Zen lit l’annonce et remplit la fiche : prix, surface, pièces, adresse, DPE, charges, taxe foncière. Vérifiez ensuite chaque valeur." />
       </form>
-      <BookmarkletHelp />
+      {extensionVersion()
+        ? <p className="muted small">Extension Immo-Zen installée : SeLoger, Leboncoin et les autres portails sont lus dans votre navigateur.</p>
+        : <BookmarkletHelp />}
     </Modal>
   );
 }
@@ -36,6 +39,7 @@ export function BookmarkletHelp() {
   useEffect(() => { ref.current?.setAttribute('href', bookmarkletCode(location.origin + location.pathname)); }, []);
   return (
     <div className="bookmarklet-help">
+      {EXTENSION_STORE_URL && <p className="small"><strong>Le plus simple : l’extension Immo-Zen</strong> pour Chrome et Edge. Une fois installée, coller le lien suffit, même pour SeLoger et Leboncoin. <a href={EXTENSION_STORE_URL} target="_blank" rel="noopener noreferrer">Installer l’extension</a></p>}
       <h3>SeLoger, Leboncoin… : le favori « Envoyer à Immo-Zen »</h3>
       <p className="small">Certains sites refusent la lecture automatique. Sur ordinateur, glissez ce bouton dans votre barre de favoris, une seule fois :</p>
       <p><a ref={ref} className="btn btn-secondary btn-sm bookmarklet" onClick={(e) => e.preventDefault()} draggable
