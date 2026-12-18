@@ -132,7 +132,9 @@ function fromJsonLd(html: string, d: ListingData) {
     if (types.some((t) => /breadcrumb|organization|website|webpage|person|searchaction|imageobject/.test(t)) && !o.floorSize && !o.offers) continue;
     if (types.some((t) => /offer|product|residence|apartment|house|singlefamily|accommodation|realestatelisting|place/.test(t)) || o.floorSize || o.numberOfRooms) {
       set('title', clean(str(o.name)));
-      const price = within(parseAmount(str(o.price)) ?? qv(o.priceSpecification), PLAUSIBLE.price);
+      // offre imbriquée sans type (« offers »: { « price »: … }) : lue ici, elle n'est pas parcourue comme un nœud à part
+      const offer = ([] as unknown[]).concat(o.offers ?? []).find((x): x is Json => !!x && typeof x === 'object');
+      const price = within(parseAmount(str(o.price)) ?? qv(o.priceSpecification) ?? parseAmount(str(offer?.price)), PLAUSIBLE.price);
       set('price', price);
       set('surface', within(qv(o.floorSize), PLAUSIBLE.surface));
       set('rooms', within(qv(o.numberOfRooms), PLAUSIBLE.rooms));
@@ -282,8 +284,25 @@ export function sanitizeListing(raw: unknown): Partial<ListingData> {
   };
 }
 
-export const LISTING_AI_PROMPT = `Tu lis une annonce immobilière française. Réponds uniquement par un objet JSON, sans texte autour, avec ces clés (null si l'annonce ne le dit pas, n'invente rien) :
+export const LISTING_AI_PROMPT = `Tu lis une annonce immobilière française. Réponds par un objet JSON avec ces clés (null si l'annonce ne le dit pas, n'invente rien) :
 title (titre court), price (prix de vente affiché en euros, honoraires inclus), surface (surface habitable en m²), rooms (nombre de pièces), bedrooms,
 property_type (appartement, maison, immeuble, parking, local, terrain ou autre), zip (code postal à 5 chiffres), city, address (rue si indiquée),
 dpe (lettre A à G), copro_charges_annual (charges de copropriété par an, en euros), property_tax_annual (taxe foncière par an), agency_fees (honoraires à la charge de l'acquéreur, en euros),
 floor (étage, 0 pour rez-de-chaussée), furnished (true ou false).`;
+
+const nullable = (type: 'string' | 'number' | 'integer' | 'boolean') => ({ anyOf: [{ type }, { type: 'null' }] });
+/** Format de réponse imposé à la lecture assistée (sorties structurées de l'API Claude). */
+export const LISTING_AI_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['title', 'price', 'surface', 'rooms', 'bedrooms', 'property_type', 'zip', 'city', 'address', 'dpe',
+    'copro_charges_annual', 'property_tax_annual', 'agency_fees', 'floor', 'furnished'],
+  properties: {
+    title: nullable('string'), price: nullable('number'), surface: nullable('number'), rooms: nullable('integer'), bedrooms: nullable('integer'),
+    property_type: { anyOf: [{ type: 'string', enum: ['appartement', 'maison', 'immeuble', 'parking', 'local', 'terrain', 'autre'] }, { type: 'null' }] },
+    zip: nullable('string'), city: nullable('string'), address: nullable('string'),
+    dpe: { anyOf: [{ type: 'string', enum: ['A', 'B', 'C', 'D', 'E', 'F', 'G'] }, { type: 'null' }] },
+    copro_charges_annual: nullable('number'), property_tax_annual: nullable('number'), agency_fees: nullable('number'),
+    floor: nullable('integer'), furnished: nullable('boolean'),
+  },
+} as const;

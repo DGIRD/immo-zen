@@ -12,6 +12,7 @@ import { navigate, useRoute } from '../ui/router.ts';
 import { CompareDialog } from './Compare.tsx';
 import { exportRows, prospectColumns, usePropertyRows, type PropertyRow } from './propertyShared.tsx';
 import { usePropertyActions } from './useActions.tsx';
+import { ListingAddDialog } from '../ui/ListingAddDialog.tsx';
 
 type Scope = 'en_cours' | 'clos' | 'archive' | 'tous' | PropertyStatus;
 const CLOSED: PropertyStatus[] = ['refuse', 'abandonne'];
@@ -26,6 +27,7 @@ export function ProspectionPage() {
   const [scope, setScope] = useState<Scope>(() => (initial && (STATUS_ORDER as string[]).includes(initial) && initial !== 'acquis' ? initial as PropertyStatus : 'en_cours'));
   const [dueOnly, setDueOnly] = useState(false);
   const [compare, setCompare] = useState<PropertyRow[] | null>(null);
+  const [fromListing, setFromListing] = useState(false);
   const all = usePropertyRows(isProspect);
   const columns = useMemo(() => prospectColumns(), []);
   const today = todayParis();
@@ -70,7 +72,11 @@ export function ProspectionPage() {
   return (
     <>
       <PageHeader title="Prospection" subtitle="Les biens que vous étudiez et qui ne sont pas encore acquis."
-        actions={<Button variant="primary" onClick={() => navigate('/bien/nouveau')}>Ajouter un bien</Button>} />
+        actions={<>
+          <Button onClick={() => setFromListing(true)}>Ajouter depuis une annonce</Button>
+          <Button variant="primary" onClick={() => navigate('/bien/nouveau')}>Ajouter un bien</Button>
+        </>} />
+      <ListingAddDialog open={fromListing} onClose={() => setFromListing(false)} />
       <div className="list-bar">{view === 'cartes' && filters}<ViewToggle value={view} onChange={setView} />{view === 'cartes' && <span className="muted small list-hint">Comparer des biens : affichage Tableau, puis sélection.</span>}</div>
       {view === 'cartes' ? (
         <PropertyCards rows={rows} kind="prospect" onOpen={(r) => navigate(`/bien/${r.p.id}`)} actions={rowActions} search={search} onSearch={setSearch} empty={empty} />
