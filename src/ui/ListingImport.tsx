@@ -6,6 +6,7 @@ import { TYPE_LABELS } from '../domain/labels.ts';
 import { money } from '../domain/format.ts';
 import { Button, Checkbox, Help } from './components.tsx';
 import { BookmarkletHelp } from './ListingAddDialog.tsx';
+import { extensionVersion, readViaExtension } from '../domain/extensionBridge.ts';
 
 /** Caractéristiques proposées au remplissage, dans l'ordre d'affichage. */
 export const LISTING_APPLY_FIELDS: [ListingField, string][] = [
@@ -76,6 +77,20 @@ export function ListingImport({ url, current, onApply, auto }: {
     return { l, assisted };
   }
 
+  /**
+   * Lecture d'un lien : par l'extension Immo-Zen si elle est installée (la page est ouverte dans le navigateur de
+   * l'utilisateur, comme dans une visite normale), sinon, ou pour un site qu'elle ne couvre pas, par le serveur.
+   */
+  async function readLink(u: string): Promise<{ l: ListingData; url: string | null; assisted: boolean }> {
+    if (extensionVersion()) {
+      const r = await readViaExtension(u);
+      if (r.ok) { const a = await analyse({ html: r.html }); if (!nothing(a.l)) return { ...a, url: r.url }; }
+      else if (r.reason === 'captcha') throw new Error('Le site de l’annonce a demandé une vérification qui n’a pas été faite. Réessayez, ou collez le texte de l’annonce.');
+    }
+    const r = await store.repo.platform.readListing({ url: u });
+    return { l: r.listing, url: r.url ?? u, assisted: r.assisted };
+  }
+
   // lecture automatique à l'ouverture (une seule fois, y compris en double rendu de développement)
   const started = useRef(false);
   useEffect(() => {
@@ -86,7 +101,7 @@ export function ListingImport({ url, current, onApply, auto }: {
       try {
         let res: { l: ListingData; url: string | null; assisted: boolean };
         if (auto.html) { const a = await analyse({ html: auto.html }); res = { ...a, url: auto.url }; }
-        else if (auto.url) { const r = await store.repo.platform.readListing({ url: auto.url }); res = { l: r.listing, url: r.url ?? auto.url, assisted: r.assisted }; }
+        else if (auto.url) res = await readLink(auto.url);
         else return;
         if (nothing(res.l)) { setError(NOTHING_MSG); setPaste(true); return; }
         // nouvelle fiche : le type affiché n'est qu'une valeur par défaut, celui de l'annonce le remplace
@@ -108,8 +123,8 @@ export function ListingImport({ url, current, onApply, auto }: {
     if (!/^https?:\/\//i.test(u)) { setError('Collez d’abord le lien de l’annonce (commençant par https://) dans « Lien de l’annonce ».'); return; }
     setBusy(true);
     try {
-      const r = await store.repo.platform.readListing({ url: u });
-      show(r.listing, r.url, r.assisted);
+      const r = await readLink(u);
+      show(r.l, r.url, r.assisted);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setPaste(true); // repli : texte collé
@@ -129,7 +144,7 @@ export function ListingImport({ url, current, onApply, auto }: {
   return (
     <div className="listing-import" role="region" aria-label="Remplir depuis l’annonce">
       <div className="row">
-        <Button size="sm" variant="primary" disabled={busy} onClick={() => void readUrl()}>{busy && !paste ? 'Lecture de l’annonce…' : 'Remplir depuis l’annonce'}</Button>
+        <Button size="sm" variant="primary" disabled={busy} onClick={() => void readUrl()}>{busy && !paste ? (extensionVersion() ? 'Lecture dans votre navigateur…' : 'Lecture de l’annonce…') : 'Remplir depuis l’annonce'}</Button>
         <button type="button" className="link small" onClick={() => setPaste((p) => !p)} aria-expanded={paste}>{paste ? 'Masquer le texte collé' : 'ou coller le texte de l’annonce'}</button>
       </div>
       <Help>Immo-Zen lit l’annonce et propose prix, surface, pièces, adresse, DPE, charges et taxe foncière. Vous choisissez ce qui est repris.</Help>

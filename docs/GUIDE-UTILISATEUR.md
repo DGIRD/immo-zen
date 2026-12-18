@@ -28,7 +28,7 @@ La **fiche** regroupe caractéristiques, éléments de vigilance, commentaires, 
 
 Immo-Zen lit les données de la page, puis, si des informations clés manquent, une **lecture assistée** (IA) complète ce qui manque : ces valeurs portent la mention « IA ». Chaque lecture compte dans le quota quotidien de l'assistant.
 
-Certains portails (SeLoger, Leboncoin…) refusent la lecture automatique. Deux solutions :
+Certains portails (SeLoger, Leboncoin…) refusent la lecture par le serveur. Avec l'**extension Immo-Zen** pour Chrome et Edge (voir docs/EXTENSION.md), coller le lien suffit : l'annonce est ouverte et lue dans votre navigateur, puis l'onglet se referme. Si le portail demande une vérification, l'onglet s'affiche pour que vous la fassiez. Sans l'extension, deux solutions :
 - sur ordinateur, le **favori « Envoyer à Immo-Zen »** (à glisser une fois dans la barre de favoris depuis « Ajouter depuis une annonce ») : sur la page d'une annonce, un clic ouvre Immo-Zen avec une nouvelle fiche remplie. La page est lue par votre navigateur, telle que vous la voyez ;
 - partout, **« ou coller le texte de l'annonce »** : copiez tout le texte de la page (Ctrl+A puis Ctrl+C, ou « Tout sélectionner » sur téléphone) et collez-le.
 
