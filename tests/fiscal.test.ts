@@ -248,3 +248,20 @@ test('décomposition : amortissement à partir de la mise en location (F3 Vincen
   assert.ok(Math.abs(by('Frais de notaire').cumulated - 1134) <= 1, String(by('Frais de notaire').cumulated));
   assert.ok(Math.abs(by('Frais d’agence').cumulated - 681) <= 1, String(by('Frais d’agence').cumulated));
 });
+
+test('SCI à l’IR déclarée : bien sorti de la 2044 du foyer, 2072 de la société et part de chaque associé', async () => {
+  const { declarationGuide } = await import('../src/domain/taxGuide.ts');
+  const p = prop({ ownership_mode: 'sci_ir', entity_id: 'sci1' });
+  const entity = { id: 'sci1', user_id: 'u', name: 'SCI Tilleuls', kind: 'sci_ir' as const, siren: null, fiscal_year_end: '12-31', created_on: null,
+    members: [{ name: 'Jean', share: 60 }, { name: 'Anne', share: 40 }], notes: null, archived_at: null, version: 1, created_at: '', updated_at: '' };
+  const s = fiscalSummary(2025, { ...data(p, [exp('loyer', 10000), exp('assurance', 200)]), entities: [entity] }, () => ({}));
+  assert.equal(s.reelFoncier, null, 'plus dans la 2044 du foyer');
+  assert.equal(s.sciIr.length, 1);
+  const sci = s.sciIr[0]!;
+  assert.equal(sci.r263, sci.r215 - sci.r240 - sci.r250);
+  assert.equal(sci.shares[0]!.amount + sci.shares[1]!.amount, sci.r263);
+  assert.equal(sci.shares[0]!.amount, Math.round(sci.r263 * 0.6 * 100) / 100);
+  const guide = declarationGuide(s, [p]);
+  assert.ok(guide.some((g) => g.id === 'sci-ir-sci1' && g.notes.some((x) => /Jean \(60 %\)/.test(x))));
+  assert.ok(!guide.some((g) => g.id === 'sci-ir'), 'pas de doublon avec l’ancienne étape');
+});
