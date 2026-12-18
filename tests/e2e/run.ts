@@ -935,6 +935,26 @@ async function main() {
     await row.waitFor();
     assert.ok(await row.getByRole('button', { name: 'Voir' }).count() === 1, 'justificatif joint à la dépense');
     assert.ok(await page.locator('table.dt-table tbody tr').count() >= before, 'lignes ajoutées');
+    // même facture rescannée, deux fois dans le même lot : doublons signalés et décochés d'office
+    await page.getByRole('button', { name: 'Scanner un ticket ou une facture' }).click();
+    const pdfBytes = Buffer.from(await pdf.save());
+    await dlg.getByLabel('Choisir des tickets ou factures').setInputFiles([
+      { name: 'facture-plombier.pdf', mimeType: 'application/pdf', buffer: pdfBytes },
+      { name: 'facture-plombier-bis.pdf', mimeType: 'application/pdf', buffer: pdfBytes },
+    ]);
+    await items.nth(1).getByText('lu dans le PDF').waitFor();
+    await items.nth(0).getByLabel('Bien').selectOption({ label: 'Parking détenu' });
+    await items.nth(1).getByLabel('Bien').selectOption({ label: 'Parking détenu' });
+    await items.nth(0).getByText('doublon possible').waitFor();
+    await items.nth(1).getByText('en double dans le lot').waitFor();
+    assert.equal(await items.nth(0).getByRole('checkbox').isChecked(), false, 'doublon déjà enregistré décoché');
+    assert.equal(await items.nth(1).getByRole('checkbox').isChecked(), false, 'doublon du lot décoché');
+    await dlg.getByText(/décochées d’office/).waitFor();
+    assert.equal(await dlg.getByRole('button', { name: /^Créer 0 dépense/ }).isDisabled(), true);
+    await items.nth(0).getByRole('checkbox').check(); // recochable s'il s'agit bien d'une autre dépense
+    await dlg.getByRole('button', { name: /^Créer 1 dépense/ }).waitFor();
+    await dlg.getByRole('button', { name: 'Annuler' }).click();
+    await dlg.waitFor({ state: 'hidden' });
     // une dépense seule : le justificatif choisi préremplit la saisie
     await page.getByRole('button', { name: 'Ajouter une dépense' }).first().click();
     const one = page.locator('dialog[open]');
