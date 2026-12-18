@@ -5,6 +5,7 @@ import { FISCAL_PACK_PRICE } from './domain/plans.ts';
 import { AuthPage, NewPasswordPage } from './pages/Auth.tsx';
 import { ComingSoonPage } from './pages/ComingSoon.tsx';
 import { ContactDetailPage, ContactsPage } from './pages/Contacts.tsx';
+import { EntitiesPage, EntityFormPage } from './pages/Entities.tsx';
 import { DashboardPage } from './pages/Dashboard.tsx';
 import { FiscalPage } from './pages/Fiscal.tsx';
 import { TeletransmissionPage } from './pages/Teletransmission.tsx';
@@ -87,6 +88,7 @@ export function App() {
     if (b && !sc && sync.state === 'loading') page = <p className="muted">Chargement…</p>;
     else page = <SimulatorPage key={key} propertyId={p?.id} />;
   } else if (a === 'structures') { active = 'structures'; page = <StructuresPage key={key} propertyId={route.query.get('bien') ?? undefined} tab={route.query.get('onglet') === 'transfert' ? 'transfert' : 'projet'} />; }
+  else if (a === 'societes') { active = 'societes'; page = b === 'nouvelle' ? <EntityFormPage key="new" /> : b ? <EntityFormPage key={b} id={b} /> : <EntitiesPage />; }
   else if (a === 'contacts') { active = 'contacts'; page = b ? <ContactDetailPage key={b} id={b} /> : <ContactsPage />; }
   else if (a === 'parametres') { active = 'parametres'; page = <SettingsPage />; }
   else if (a === 'locataires') { active = 'locataires'; page = <LeasesPage key={key} tab={route.query.get('onglet') === 'locataires' ? 'locataires' : 'baux'} />; }

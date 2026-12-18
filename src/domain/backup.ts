@@ -22,7 +22,7 @@ export interface Backup {
     events: TimelineEvent[];
   };
   /** Gestion locative (lot 2) : exportée pour archivage ; la réimportation sera ajoutée ultérieurement. */
-  rental?: Pick<Snapshot, 'tenants' | 'leases' | 'leaseTenants' | 'charges' | 'payments' | 'allocations' | 'deposits' | 'receipts' | 'reminders' | 'documents' | 'expenses'>;
+  rental?: Pick<Snapshot, 'tenants' | 'leases' | 'leaseTenants' | 'charges' | 'payments' | 'allocations' | 'deposits' | 'receipts' | 'reminders' | 'documents' | 'expenses'> & { entities?: Snapshot['entities'] };
 }
 
 export function buildBackup(s: Snapshot, account: string, now = new Date()): Backup {
@@ -31,7 +31,7 @@ export function buildBackup(s: Snapshot, account: string, now = new Date()): Bac
     data: { properties: s.properties, scenarios: s.scenarios, contacts: s.contacts, tasks: s.tasks, events: s.events },
     rental: {
       tenants: s.tenants, leases: s.leases, leaseTenants: s.leaseTenants, charges: s.charges, payments: s.payments, allocations: s.allocations,
-      deposits: s.deposits, receipts: s.receipts, reminders: s.reminders, documents: s.documents, expenses: s.expenses,
+      deposits: s.deposits, receipts: s.receipts, reminders: s.reminders, documents: s.documents, expenses: s.expenses, entities: s.entities,
     },
   };
 }
@@ -125,6 +125,7 @@ export function materialize(plan: ImportPlan, newId: () => string = () => crypto
     if (p.primary_scenario_id && sMap.has(p.primary_scenario_id)) primary.set(pMap.get(p.id)!, sMap.get(p.primary_scenario_id)!);
     return {
       ...strip(p), id: pMap.get(p.id)!, primary_scenario_id: null, legacy_simulation_id: p.legacy_simulation_id ?? null,
+      entity_id: null, // structures archivées à part : le rattachement se refait après import
       agency_id: p.agency_id ? cMap.get(p.agency_id) ?? null : null,
       agent_id: p.agent_id ? cMap.get(p.agent_id) ?? null : null,
     };

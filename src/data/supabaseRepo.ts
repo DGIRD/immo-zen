@@ -118,7 +118,7 @@ export function createSupabaseRepo(url: string, anonKey: string): Repo {
     async loadAll(): Promise<Snapshot> {
       const missing: string[] = [];
       const [properties, scenarios, contacts, tasks, events, settings, tenants, leases, leaseTenants, charges, payments, allocations, deposits,
-        receipts, reminders, documents, expenses, outbox, revisions, tenantAccounts] = await Promise.all([
+        receipts, reminders, documents, expenses, outbox, revisions, tenantAccounts, entities] = await Promise.all([
         selectAll<Tables['properties']>('properties'),
         selectAll<Tables['scenarios']>('scenarios'),
         selectAll<Tables['pro_contacts']>('pro_contacts'),
@@ -139,10 +139,11 @@ export function createSupabaseRepo(url: string, anonKey: string): Repo {
         optional<Snapshot['outbox'][number]>('email_outbox', missing),
         optional<Snapshot['revisions'][number]>('lease_revisions', [], 'effective_on'),
         optional<Snapshot['tenantAccounts'][number]>('tenant_accounts', []),
+        optional<Snapshot['entities'][number]>('entities', missing, 'name'),
       ]);
       return {
         ...EMPTY_SNAPSHOT, properties, scenarios, contacts, tasks, events, settings, tenants, leases, leaseTenants, charges, payments, allocations,
-        deposits, receipts, reminders, documents, expenses, outbox, revisions, tenantAccounts, missingTables: [...new Set(missing)], loadedAt: new Date().toISOString(),
+        deposits, receipts, reminders, documents, expenses, outbox, revisions, tenantAccounts, entities, missingTables: [...new Set(missing)], loadedAt: new Date().toISOString(),
       };
     },
 

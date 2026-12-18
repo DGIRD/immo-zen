@@ -83,6 +83,8 @@ export interface Property extends Versioned {
   comments: string | null;
   vigilance: string[];
   ownership_mode: OwnershipMode | null;
+  /** Structure qui détient le bien (SCI, indivision, holding…) ; vide : le foyer, en nom propre. */
+  entity_id?: string | null;
   tax_regime: TaxRegime | null;
   acquired_at: string | null;
   acquisition_cost: number | null;
@@ -592,6 +594,32 @@ export interface OutboxMessage {
   created_at: string;
 }
 
+/** Structure de détention : foyer, indivision, SCI, SARL de famille, holding. */
+export type EntityKind = 'foyer' | 'indivision' | 'sci_ir' | 'sci_is' | 'sarl_famille' | 'holding' | 'autre';
+export interface EntityMember {
+  name: string;
+  /** Quote-part en % (parts sociales ou droits indivis). */
+  share: number;
+  /** Compte courant d'associé (apports remboursables), en euros. */
+  current_account?: number | null;
+}
+export interface Entity {
+  id: string;
+  user_id: string;
+  name: string;
+  kind: EntityKind;
+  siren: string | null;
+  /** Clôture de l'exercice, MM-JJ. */
+  fiscal_year_end: string;
+  created_on: string | null;
+  members: EntityMember[];
+  notes: string | null;
+  archived_at: string | null;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Tables {
   properties: Property;
   scenarios: Scenario;
@@ -608,6 +636,7 @@ export interface Tables {
   reminders: Reminder;
   documents: DocumentRow;
   expenses: Expense;
+  entities: Entity;
 }
 export type TableName = keyof Tables;
 /** Tables en lecture seule côté navigateur (écrites par les fonctions serveur). */
@@ -616,7 +645,7 @@ export interface ReadOnlyTables {
   email_outbox: OutboxMessage;
 }
 export type VersionedTable = 'properties' | 'scenarios' | 'pro_contacts' | 'property_tasks'
-  | 'tenants' | 'leases' | 'rent_charges' | 'payments' | 'reminders' | 'documents' | 'expenses';
+  | 'tenants' | 'leases' | 'rent_charges' | 'payments' | 'reminders' | 'documents' | 'expenses' | 'entities';
 
 /** Colonnes gérées par le serveur, jamais envoyées par le client. */
 export type ServerManaged = 'id' | 'user_id' | 'version' | 'created_at' | 'updated_at';

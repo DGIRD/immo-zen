@@ -31,6 +31,7 @@ export const NAV: NavItem[] = [
   { key: 'prospection', label: 'Prospection', path: '/prospection', section: 'prospection' },
   { key: 'structures', label: 'Choisir la structure', path: '/structures', section: 'prospection' },
   { key: 'biens', label: 'Mes biens', path: '/biens', section: 'biens' },
+  { key: 'societes', label: 'Sociétés et indivisions', path: '/societes', section: 'biens' },
   { key: 'locataires', label: 'Locataires et baux', path: '/locataires', section: 'biens' },
   { key: 'candidatures', label: 'Candidatures', path: '/candidatures', section: 'biens' },
   { key: 'documents', label: 'Documents', path: '/documents', section: 'biens' },

@@ -55,6 +55,7 @@ psql_run -f "$here/99h_alertes_bailleur.test.sql" 2>&1 | sed -n 's/^.*NOTICE:  /
 psql_run -f "$here/99i_gestion_deleguee.test.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ERROR/p; /ÉCHEC/p; /déléguée passés/p'
 psql_run -f "$here/99j_signature.test.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ERROR/p; /ÉCHEC/p; /signature électronique passés/p'
 psql_run -f "$here/99k_candidatures.test.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ERROR/p; /ÉCHEC/p; /candidatures passés/p'
+psql_run -f "$here/99l_entites.test.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ERROR/p; /ÉCHEC/p; /structures passés/p'
 
 echo "→ annulation (rollback)"
 for r in $(ls "$repo"/supabase/rollback/*.down.sql | sort -r); do PGOPTIONS='-c client_min_messages=warning' psql_run -f "$r" >/dev/null; done
