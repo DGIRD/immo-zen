@@ -69,7 +69,7 @@ export function PropertyDetailPage({ id }: { id: string }) {
       ...(loan.remaining != null ? [['Capital restant dû', `${money2(loan.remaining)}${loan.endDate ? ` (fin le ${date(loan.endDate)})` : ''}`]] : []),
     ] as [string, string][] : [['Crédit', 'Non renseigné']] as [string, string][]),
     ['Coût d’acquisition', money(p.acquisition_cost ?? p.acquisition_snapshot?.results?.totalCost ?? null)],
-    ['Régime fiscal', p.tax_regime ? TAX_REGIME_LABELS[p.tax_regime] : 'Non renseigné'],
+    ['Régime fiscal', <>{p.tax_regime ? TAX_REGIME_LABELS[p.tax_regime] : 'Non renseigné'}{p.ownership_mode !== 'sci_is' && p.tax_regime !== 'is' && <> · <a href={href(`/structures?onglet=transfert&bien=${p.id}`)}>passer ce bien en société ?</a></>}</>],
   ] as [string, React.ReactNode][]).filter(([k]) => !residence || !['Loyer hors charges', 'Provision sur charges', 'Loyer charges comprises', 'Régime fiscal'].includes(String(k)) && !ANNUAL_CHARGE_FIELDS.some(([, l]) => l === k) && k !== 'Total des charges') : [];
   const estimation = <>
     <Section title={owned ? 'Estimation du prix actuel' : 'Estimation DVF'}>
