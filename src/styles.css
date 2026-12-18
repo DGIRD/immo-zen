@@ -1273,3 +1273,6 @@ main.content:focus { outline: none; }
 .entity-members input { width: 100%; min-width: 6rem; }
 .entity-members td.num input { text-align: right; max-width: 9rem; }
 .stack { display: flex; flex-direction: column; gap: .4rem; }
+fieldset.partner { border: 1px solid var(--line, #d9e0dc); border-radius: var(--radius); padding: .6rem 1rem 1rem; margin: 0 0 1rem; }
+fieldset.partner legend { font-weight: 600; display: flex; gap: .6rem; align-items: center; padding: 0 .3rem; }
+.actions-row { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }

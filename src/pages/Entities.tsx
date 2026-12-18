@@ -41,7 +41,7 @@ function PropertyList({ props }: { props: Property[] }) {
 }
 
 export function EntitiesPage() {
-  const { data } = useStore();
+  const { data, platform } = useStore();
   const owned = data.properties.filter((p) => p.status === 'acquis');
   const active = data.entities.filter((e) => !e.archived_at);
   const household = owned.filter((p) => !entityOf(p, data.entities));
@@ -51,7 +51,10 @@ export function EntitiesPage() {
   return (
     <>
       <PageHeader title="Sociétés et indivisions" subtitle="Qui détient vos biens : le foyer, une indivision, une SCI, une SARL de famille ou une holding. Les déclarations et le plafond LMNP en dépendent."
-        actions={<Button variant="primary" onClick={() => navigate('/societes/nouvelle')}>Ajouter une structure</Button>} />
+        actions={<>
+          {platform?.access.is_admin && <Button onClick={() => navigate('/creer-sci')}>Créer une SCI</Button>}
+          <Button variant="primary" onClick={() => navigate('/societes/nouvelle')}>Ajouter une structure</Button>
+        </>} />
       {lmnp.message && (
         <div className={`note ${lmnp.capBinding ? 'note-warn' : 'note-info'}`}>
           <p>{lmnp.message}</p>

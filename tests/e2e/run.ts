@@ -602,6 +602,38 @@ async function main() {
     assert.match(await page.getByLabel('Détenu par').innerText(), /SCI Test famille/);
   });
 
+  await step('création de SCI : questionnaire, contrôles, statuts PDF et ajout aux sociétés', async () => {
+    await page.goto(url + '#/creer-sci');
+    await page.getByRole('heading', { name: 'Créer une SCI' }).waitFor();
+    await page.getByText('À compléter avant de générer les statuts').waitFor();
+    await page.getByLabel('Dénomination *').fill('SCI Les Tilleuls');
+    await page.getByLabel('Adresse du siège social').fill('12 rue des Lilas, 94120 Fontenay-sous-Bois');
+    await page.getByLabel('Régime fiscal').selectOption('is');
+    const people = [['Jean', 'Martin', 'Paris', '950'], ['Anne', 'Martin', 'Lyon', '50']];
+    for (const [k, [first, last, born, cash]] of people.entries()) {
+      const box = page.locator('fieldset.partner').nth(k);
+      await box.getByLabel('Prénom').fill(first!);
+      await box.getByLabel('Nom', { exact: true }).fill(last!);
+      await box.getByLabel('Date de naissance').fill('1980-05-01');
+      await box.getByLabel('Lieu de naissance').fill(born!);
+      await box.getByLabel('Adresse').fill('1 rue A, 75011 Paris');
+      await box.getByLabel('Apport en numéraire').fill(cash!);
+    }
+    await page.getByLabel('M. Jean MARTIN').check();
+    await page.getByLabel('Lieu de signature').fill('Paris');
+    await page.getByLabel('Date de signature').fill('2027-01-15');
+    assert.equal(await page.getByText('À compléter avant de générer les statuts').count(), 0, 'questionnaire complet');
+    await page.getByText(/Option pour l’IS/).first().waitFor();
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Télécharger les statuts (PDF)' }).click()]);
+    assert.equal(dl.suggestedFilename(), 'statuts-sci-les-tilleuls.pdf');
+    await page.screenshot({ path: join(out, '05c-creer-sci.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Ajouter la SCI à mes sociétés' }).click();
+    await page.getByText('SCI ajoutée à vos sociétés').waitFor();
+    await page.goto(url + '#/societes');
+    await page.getByText('SCI Les Tilleuls').first().waitFor();
+    await page.getByText(/Jean Martin \(95 %\)/).waitFor();
+  });
+
   await step('ajout direct d’un bien déjà détenu', async () => {
     await page.goto(url + '#/biens');
     await page.getByRole('button', { name: 'Ajouter un bien détenu' }).first().click();
