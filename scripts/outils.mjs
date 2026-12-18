@@ -341,11 +341,11 @@ ${faq([
     slug: 'plafonnement-amortissement-lmnp-2027',
     short: 'LMNP 2027 : suis-je concerné ?',
     title: 'Plafonnement LMNP 2027 : simulateur gratuit de l’impact',
-    updated: '2026-12-16',
+    updated: '2026-12-18',
     h1: 'Plafonnement des amortissements LMNP en 2027 : êtes-vous concerné ?',
-    description: 'Simulez l’effet du plafonnement des amortissements LMNP prévu par le budget 2027 (2,5 % par an, 7 000 € par foyer, exception pour les locations commencées au plus tard le 1er octobre 2026) : amortissement perdu et impôt en plus. Gratuit, sans inscription.',
-    pitch: 'L’amortissement que vous perdriez et l’impôt en plus chaque année, bien par bien, selon la version du budget votée par le Sénat.',
-    card: 'Amortissement perdu et impôt en plus avec le plafond de 2,5 % et 7 000 € par foyer.',
+    description: 'Simulez l’effet du plafonnement des amortissements LMNP du budget 2027 (2,5 % par an, 10 000 € par foyer, pour toutes les locations, même commencées avant le 1er octobre 2026) : amortissement perdu et impôt en plus. Gratuit, sans inscription.',
+    pitch: 'L’amortissement que vous perdriez et l’impôt en plus chaque année, bien par bien, selon le texte du budget 2027 adopté par l’Assemblée nationale.',
+    card: 'Amortissement perdu et impôt en plus avec le plafond de 2,5 % et 10 000 € par foyer.',
     script: 'lmnp-2027.js',
     guides: [['location-nue-ou-meublee-lmnp', 'Location nue ou meublée : quel régime fiscal ?'], ['declaration-lmnp-liasse-2031', 'Déclarer ses revenus LMNP : la liasse 2031']],
     form: `<form class="calc tool-form" id="calc-lmnp2027" aria-labelledby="form-title">
@@ -353,28 +353,26 @@ ${faq([
           <fieldset class="calc-grid bien"><legend>Bien 1</legend>
             ${field('Valeur amortissable du bâti (hors terrain)', 'b1_base', '200000', '€')}
             ${field('Durée d’amortissement actuelle', 'b1_duree', '30', 'ans')}
-            ${select('Début de la location', 'b1_debut', opt([['avant', 'Jusqu’au 1er oct. 2026'], ['apres', 'Après le 1er oct. 2026']], 'apres'))}
             ${select('Type de location', 'b1_type', opt([['classique', 'Longue durée'], ['tourisme', 'Meublé de tourisme']], 'classique'))}
           </fieldset>
           <fieldset class="calc-grid bien"><legend>Bien 2</legend>
             ${field('Valeur amortissable du bâti (hors terrain)', 'b2_base', '0', '€')}
             ${field('Durée d’amortissement actuelle', 'b2_duree', '30', 'ans')}
-            ${select('Début de la location', 'b2_debut', opt([['avant', 'Jusqu’au 1er oct. 2026'], ['apres', 'Après le 1er oct. 2026']], 'avant'))}
             ${select('Type de location', 'b2_type', opt([['classique', 'Longue durée'], ['tourisme', 'Meublé de tourisme']], 'classique'))}
           </fieldset>
           <fieldset class="calc-grid bien"><legend>Bien 3</legend>
             ${field('Valeur amortissable du bâti (hors terrain)', 'b3_base', '0', '€')}
             ${field('Durée d’amortissement actuelle', 'b3_duree', '30', 'ans')}
-            ${select('Début de la location', 'b3_debut', opt([['avant', 'Jusqu’au 1er oct. 2026'], ['apres', 'Après le 1er oct. 2026']], 'avant'))}
             ${select('Type de location', 'b3_type', opt([['classique', 'Longue durée'], ['tourisme', 'Meublé de tourisme']], 'classique'))}
           </fieldset>
           <p class="small">Laissez à 0 les biens que vous n’avez pas. La valeur du bâti exclut le terrain (souvent 15 à 25 % du prix) et le mobilier.</p>
           <h2>Votre foyer</h2>
           <div class="calc-grid">
             ${field('Résultat de vos meublés avant amortissements', 'resultat', '9000', '€ / an')}
+            ${field('Amortissements reportés non déduits (stock fin 2026)', 'stock', '0', '€')}
             ${select('Tranche marginale d’imposition', 'tmi', opt([[0, '0 %'], [11, '11 %'], [30, '30 %'], [41, '41 %'], [45, '45 %']], 30))}
           </div>
-          <p class="small">Résultat avant amortissements : loyers encaissés moins charges, intérêts d’emprunt et taxe foncière, pour l’ensemble de vos meublés au réel.</p>
+          <p class="small">Résultat avant amortissements : loyers encaissés moins charges, intérêts d’emprunt et taxe foncière, pour l’ensemble de vos meublés au réel. Le stock d’amortissements reportés figure dans le suivi de votre dernière liasse ou auprès de votre expert-comptable ; laissez 0 si vous n’en avez pas.</p>
         </form>`,
     out: `<div class="tool-out" aria-live="polite">
           <p class="calc-label">Impôt en plus chaque année</p>
@@ -394,22 +392,24 @@ ${faq([
           ${share}
         </div>`,
     body: `<h2 id="mesure">Ce que prévoit le budget 2027</h2>
-<p>Le projet de loi de finances pour 2027 veut limiter l’amortissement des loueurs en meublé non professionnels (LMNP) au régime réel. Dans la version adoptée par le Sénat le 9 décembre 2026 :</p>
+<p>La loi de finances pour 2027 limite l’amortissement des loueurs en meublé non professionnels (LMNP) au régime réel. Dans le texte adopté par l’Assemblée nationale en nouvelle lecture le 16 décembre 2026, après le recours au 49.3 :</p>
 <ul>
 <li><strong>Taux maximal</strong> : l’amortissement annuel d’un bien ne dépasse plus 2,5 % de sa valeur (1,5 % en meublé de tourisme).</li>
-<li><strong>Plafond par foyer</strong> : 7 000 € par an pour l’ensemble des biens concernés (5 000 € en meublé de tourisme).</li>
-<li><strong>Exception</strong> : les locations commencées au plus tard le 1er octobre 2026 restent hors du plafonnement, tant que le propriétaire ne change pas.</li>
+<li><strong>Plafond par foyer</strong> : 10 000 € par an pour l’ensemble de vos meublés (5 000 € en meublé de tourisme, 10 000 € au total en cas de cumul).</li>
+<li><strong>Toutes les locations</strong> : l’exception votée par le Sénat pour les locations commencées au plus tard le 1er octobre 2026 n’a pas été retenue. Les bailleurs déjà installés sont concernés.</li>
+<li><strong>Fin du report</strong> : la part non déduite à partir de 2027 est perdue. Le stock d’amortissements non déduits avant 2027 reste déductible, hors plafond, jusqu’au 31 décembre 2036.</li>
 </ul>
-<p>Ce n’est pas encore la loi : le texte repasse à l’Assemblée nationale, où le gouvernement choisira les amendements du Sénat qu’il garde. Le simulateur applique la version du Sénat. Suivez l’évolution dans notre article <a href="../actualites/budget-2027-lmnp-plafonnement-amortissements.html">sur le plafonnement des amortissements LMNP</a>.</p>
+<p>Le vote définitif est prévu le 18 décembre 2026, puis le Conseil constitutionnel doit se prononcer avant la promulgation. Les règles s’appliqueraient aux revenus de 2027. Suivez l’évolution dans notre article <a href="../actualites/budget-2027-lmnp-plafonnement-amortissements.html">sur le plafonnement des amortissements LMNP</a>.</p>
 <h2 id="methode">Comment le calcul est fait</h2>
 <ul>
 <li><strong>Amortissement actuel</strong> d’un bien = valeur du bâti ÷ durée d’amortissement.</li>
-<li><strong>Avec le plafonnement</strong> : pour un bien loué après le 1er octobre 2026, l’amortissement est limité à 2,5 % de la valeur (1,5 % en tourisme), puis le total des biens concernés est limité à 7 000 € par foyer. Les biens loués avant restent inchangés.</li>
+<li><strong>Avec le plafonnement</strong> : l’amortissement de chaque bien est limité à 2,5 % de sa valeur (1,5 % en tourisme), puis le total du foyer est limité à 10 000 € (5 000 € pour les meublés de tourisme).</li>
+<li><strong>Stock reporté</strong> : s’il est renseigné, il réduit le revenu imposable dans les deux calculs, puisqu’il reste utilisable sans plafond jusqu’en 2036.</li>
 <li><strong>Impôt en plus</strong> : l’amortissement ne peut pas créer de déficit. Seule la part qui réduisait vraiment votre revenu imposable compte, multipliée par votre tranche et 18,6 % de prélèvements sociaux.</li>
 </ul>
-<p>Le mobilier et les travaux, amortis sur des durées plus courtes, ne sont pas pris en compte : le texte vise d’abord le bien lui-même.</p>
+<p>Le mobilier et les travaux, amortis sur des durées plus courtes, ne sont pas pris en compte : le texte vise d’abord le bien lui-même. Le simulateur calcule l’effet sur une année.</p>
 <h2 id="exemple">Exemple chiffré</h2>
-<p>Un T2 meublé loué depuis janvier 2027, bâti de 200 000 € amorti sur 30 ans, 9 000 € de résultat avant amortissement, foyer imposé à 30 % (hypothèses d’illustration) :</p>
+<p>Un T2 meublé, bâti de 200 000 € amorti sur 30 ans, 9 000 € de résultat avant amortissement, sans stock reporté, foyer imposé à 30 % (hypothèses d’illustration) :</p>
 <table>
   <thead><tr><th>Étape</th><th class="num">Montant</th></tr></thead>
   <tbody>
@@ -419,13 +419,13 @@ ${faq([
     <tr><td><strong>Impôt en plus</strong> : 1 667 × (30 % + 18,6 %)</td><td class="num"><strong>810 € par an</strong></td></tr>
   </tbody>
 </table>
-<p>Le même bien loué depuis 2025 ne serait pas concerné, grâce à l’exception votée par le Sénat.</p>
+<p>Le résultat est le même que le bien soit loué depuis 2025 ou depuis 2027 : le texte retenu ne fait plus de différence.</p>
 <h2 id="faq">Questions fréquentes</h2>
 ${faq([
-  ['Le plafonnement s’applique-t-il dès 2027 ?', 'Dans le texte, il s’appliquerait aux revenus de 2027, déclarés au printemps 2028. Il faut d’abord que la loi de finances soit définitivement adoptée et promulguée.'],
-  ['J’ai acheté avant le 1er octobre 2026 mais loué après : suis-je protégé ?', 'Non, dans la version du Sénat c’est le début de la location qui compte, pas la date d’achat.'],
+  ['Le plafonnement s’applique-t-il dès 2027 ?', 'Dans le texte, il s’appliquerait aux revenus de 2027, déclarés au printemps 2028. Il faut d’abord que la loi de finances soit définitivement adoptée, validée par le Conseil constitutionnel et promulguée.'],
+  ['Ma location a commencé avant le 1er octobre 2026 : suis-je protégé ?', 'Non. Le Sénat avait voté cette exception, mais le texte retenu par le gouvernement et adopté par l’Assemblée ne la reprend pas : toutes les locations meublées au réel sont concernées.'],
   ['Le micro-BIC est-il concerné ?', 'Non : au micro-BIC, il n’y a pas d’amortissement, seulement un abattement forfaitaire. Avec le plafonnement, l’écart entre micro-BIC et réel se réduit pour certains biens.'],
-  ['Que deviennent les amortissements reportés ?', 'Le texte du gouvernement prévoyait de supprimer le report des amortissements non utilisés, avec une période de transition pour le stock existant. Le simulateur ne calcule que l’effet sur une année.'],
+  ['Que deviennent les amortissements reportés ?', 'Le stock non déduit avant 2027 reste déductible, sans plafond, jusqu’au 31 décembre 2036 (pour les meublés de tourisme, dans la limite de la moitié du résultat). En revanche, la part plafonnée à partir de 2027 n’est plus reportable.'],
 ])}`,
   },
   {

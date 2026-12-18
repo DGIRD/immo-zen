@@ -124,11 +124,11 @@
 
   // ---------- 1 ter. Plafonnement des amortissements LMNP 2027
   wire($('calc-lmnp2027'), (f) => {
-    const biens = [1, 2, 3].map((i) => ({ base: num(f.get(`b${i}_base`)), duree: num(f.get(`b${i}_duree`)), avant: f.get(`b${i}_debut`) === 'avant', tourisme: f.get(`b${i}_type`) === 'tourisme' }));
-    const r = window.ImmoZenLmnp2027.calcul({ biens, resultat: num(f.get('resultat')), tmi: num(f.get('tmi')) / 100 });
+    const biens = [1, 2, 3].map((i) => ({ base: num(f.get(`b${i}_base`)), duree: num(f.get(`b${i}_duree`)), tourisme: f.get(`b${i}_type`) === 'tourisme' }));
+    const r = window.ImmoZenLmnp2027.calcul({ biens, resultat: num(f.get('resultat')), stock: num(f.get('stock')), tmi: num(f.get('tmi')) / 100 });
     set('lm-result', r.impot > 0.5 ? `+ ${eur.format(Math.round(r.impot))} / an` : '0 €');
     set('lm-verdict', !r.lignes.length ? 'Saisissez la valeur du bâti et la durée d’amortissement d’au moins un bien.'
-      : !r.concerne ? 'Dans la version votée par le Sénat, vos biens ne seraient pas touchés par le plafonnement.'
+      : !r.concerne ? 'Votre amortissement reste sous 2,5 % de la valeur et sous 10 000 € par foyer : le plafonnement ne vous toucherait pas.'
       : r.impot > 0.5 ? `Vous perdriez ${eur.format(Math.round(r.perte))} d’amortissement par an, dont ${eur.format(Math.round(r.surplus))} deviendraient imposables.`
       : `Vous perdriez ${eur.format(Math.round(r.perte))} d’amortissement par an, sans impôt en plus tant que votre résultat reste couvert.`);
     set('lm-actuel', eur.format(Math.round(r.actuel)));
