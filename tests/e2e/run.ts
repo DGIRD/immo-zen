@@ -638,6 +638,9 @@ async function main() {
     await page.goto(url + '#/structures?prix=250000&tmi=41&sortie=revente');
     await page.getByText('Chiffres repris du comparateur du site').waitFor();
     await page.getByRole('heading', { name: 'Ensuite' }).waitFor();
+    await page.getByRole('tab', { name: 'Sortir l’argent de la société' }).click();
+    await page.getByRole('heading', { name: 'Votre situation' }).waitFor();
+    await page.getByText('Dividendes (prélèvement forfaitaire de 31,4 %)').first().waitFor();
   });
 
   await step('ajout direct d’un bien déjà détenu', async () => {

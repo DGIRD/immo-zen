@@ -84,6 +84,7 @@ export function EntitiesPage() {
               {mi.length > 0 && <ul className="warnings">{mi.map((m) => <li key={m}>{m}</li>)}</ul>}
               <h3>Biens</h3>
               <PropertyList props={props} />
+              {(e.kind === 'sci_is' || e.kind === 'holding') && <p className="small"><a href={href('/structures?onglet=sortie')}>Sortir l’argent : compte courant, dividendes ou rémunération →</a></p>}
               <Declarations kind={e.kind} props={props.filter(isRented)} />
             </Section>
           );

@@ -13,6 +13,7 @@ import {
 } from '../domain/structures.ts';
 import { Checkbox, Help, KeyValue, NumberInput, PageHeader, Section, Select, Tabs } from '../ui/components.tsx';
 import { TRANSFER_DEFAULTS, transferCost, type TransferInputs } from '../domain/transfer.ts';
+import { bestCashOut, cashOutWays, CASH_OUT_DEFAULTS, type CashOutInputs } from '../domain/cashOut.ts';
 import { patrimonyLines } from '../domain/patrimony.ts';
 import { todayParis } from '../domain/format.ts';
 import { href } from '../ui/router.ts';
@@ -30,16 +31,16 @@ const FIELDS: [NumKey, string, string][][] = [
 ];
 const GROUP_TITLES = ['Le bien et son financement', 'Les loyers et les charges', 'Votre situation'];
 
-export function StructuresPage({ propertyId, tab: initialTab, siteInputs }: { propertyId?: string; tab?: 'projet' | 'transfert'; siteInputs?: StructureInputs | null }) {
-  const [tab, setTab] = useState<'projet' | 'transfert'>(initialTab ?? 'projet');
+export function StructuresPage({ propertyId, tab: initialTab, siteInputs }: { propertyId?: string; tab?: 'projet' | 'transfert' | 'sortie'; siteInputs?: StructureInputs | null }) {
+  const [tab, setTab] = useState<'projet' | 'transfert' | 'sortie'>(initialTab ?? 'projet');
   return (
     <>
       <PageHeader
         title="Choisir la structure"
         subtitle="Nom propre, LMNP, Jeanbrun, SCI à l’IS ou holding : impôts, effort mensuel et enrichissement net, de l’achat à la revente."
       />
-      <Tabs tabs={[['projet', 'Nouveau projet'], ['transfert', 'Passer un bien détenu en société']]} value={tab} onChange={setTab} />
-      {tab === 'projet' ? <ProjectComparison propertyId={propertyId} siteInputs={siteInputs} /> : <TransferSimulation propertyId={propertyId} />}
+      <Tabs tabs={[['projet', 'Nouveau projet'], ['transfert', 'Passer un bien détenu en société'], ['sortie', 'Sortir l’argent de la société']]} value={tab} onChange={setTab} />
+      {tab === 'projet' ? <ProjectComparison propertyId={propertyId} siteInputs={siteInputs} /> : tab === 'transfert' ? <TransferSimulation propertyId={propertyId} /> : <CashOutSimulation />}
     </>
   );
 }
@@ -207,6 +208,62 @@ function TransferSimulation({ propertyId }: { propertyId?: string }) {
           est imposée le jour du transfert, avec les abattements pour durée de détention et la réintégration des amortissements LMNP (loi de finances pour 2025).
           La société emprunte la valeur du bien et les frais ; le crédit actuel est remboursé. L’impôt de sortie de la société n’est pas compté ici : voyez
           l’onglet Nouveau projet pour une comparaison jusqu’à la revente. Estimation à valider avec un notaire et un expert-comptable.
+        </Help>
+      </Section>
+    </>
+  );
+}
+
+type CashOutNum = keyof CashOutInputs;
+const CASH_OUT_FIELDS: [CashOutNum, string, string, string?][] = [
+  ['amount', 'Somme à percevoir', '€', 'Avant vos impôts personnels.'],
+  ['profit', 'Bénéfice de l’année avant IS', '€'],
+  ['currentAccount', 'Compte courant encore remboursable', '€', 'Sommes que vous avez prêtées à la société.'],
+  ['tmi', 'Votre tranche marginale d’imposition', '%'],
+  ['socialRate', 'Cotisations sociales sur une rémunération', '%', 'Environ 45 % pour un gérant non salarié.'],
+];
+
+function CashOutSimulation() {
+  const { data } = useStore();
+  const accounts = data.entities.filter((e) => e.kind === 'sci_is' || e.kind === 'holding');
+  const [inputs, setInputs] = useState<CashOutInputs>(() => {
+    const cc = accounts[0]?.members.reduce((s, m) => s + (Number(m.current_account) || 0), 0) ?? 0;
+    return { ...CASH_OUT_DEFAULTS, currentAccount: cc };
+  });
+  const ways = useMemo(() => cashOutWays(inputs), [inputs]);
+  const best = bestCashOut(ways);
+  return (
+    <>
+      <Section title="Votre situation">
+        <div className="grid">
+          {CASH_OUT_FIELDS.map(([k, label, suffix, hint]) => (
+            <NumberInput key={k} label={label} suffix={suffix} hint={hint} value={inputs[k]} onChange={(v) => setInputs((i) => ({ ...i, [k]: v ?? 0 }))} />
+          ))}
+        </div>
+        {accounts.length > 0 && <p className="muted small">Compte courant repris de {accounts[0]!.name} (Sociétés et indivisions).</p>}
+      </Section>
+      <Section title="Résultat">
+        {best && <p className="lead"><strong>{best.label}</strong> : {best.key === 'compte_courant' ? 'rembourser d’abord votre compte courant, sans impôt.' : `${money(Math.round(best.per100))} nets pour 100 € de bénéfice mobilisé.`}</p>}
+        <div className="dt-scroll">
+          <table className="compare structures-table">
+            <thead><tr><th scope="col">Voie</th><th scope="col">Versé</th><th scope="col">Impôts et cotisations</th><th scope="col">Net perçu</th><th scope="col">Net pour 100 € de bénéfice</th></tr></thead>
+            <tbody>
+              {ways.map((w) => (
+                <tr key={w.key} className={w === best ? 'best' : w.possible ? '' : 'muted'}>
+                  <th scope="row">{w.label}<br /><small className="muted">{w.note}</small></th>
+                  <td>{money(Math.round(w.paid))}</td>
+                  <td>{money(Math.round(w.taxes))}</td>
+                  <td className={w === best ? 'best' : ''}>{w.possible ? money(Math.round(w.net)) : 'non possible'}</td>
+                  <td>{w.possible ? `${Math.round(w.per100)} €` : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <Help label="Hypothèses du calcul">
+          IS à 15 % jusqu’à 42 500 € de bénéfice puis 25 %. Dividendes : PFU de 31,4 % (12,8 % d’impôt et 18,6 % de prélèvements sociaux) ou barème
+          après abattement de 40 %, CSG déductible de 6,8 %. Rémunération : déductible du résultat, cotisations au taux indiqué, impôt au barème après
+          10 % d’abattement. Sans plafonds de cotisations ni autres revenus du foyer : simulation indicative, à valider avec l’expert-comptable de la société.
         </Help>
       </Section>
     </>
