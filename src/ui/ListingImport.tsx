@@ -5,6 +5,7 @@ import { htmlToText, listingScore, mergeListing, parseListing, type ListingData,
 import { TYPE_LABELS } from '../domain/labels.ts';
 import { money } from '../domain/format.ts';
 import { Button, Checkbox, Help } from './components.tsx';
+import { BookmarkletHelp } from './ListingAddDialog.tsx';
 
 /** Caractéristiques proposées au remplissage, dans l'ordre d'affichage. */
 export const LISTING_APPLY_FIELDS: [ListingField, string][] = [
@@ -141,6 +142,7 @@ export function ListingImport({ url, current, onApply, auto }: {
         </div>
       )}
       {error && <p className="form-error small" role="alert">{error}</p>}
+      {error && paste && /refuse la lecture automatique/.test(error) && <BookmarkletHelp />}
       {found && (
         <div className="listing-found">
           <p className="small"><strong>{[...chosen].length} caractéristique{chosen.size > 1 ? 's' : ''} à reprendre</strong>
