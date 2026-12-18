@@ -542,6 +542,8 @@ async function main() {
     await page.getByRole('button', { name: 'T3 test balcon', exact: true }).first().click();
     propertyId = page.url().split('/bien/')[1]!;
     await page.getByRole('button', { name: 'Marquer comme acquis' }).click();
+    await page.getByLabel('Qui achète ?').waitFor();
+    assert.match(await page.getByLabel('Qui achète ?').innerText(), /Le foyer/);
     await page.getByRole('button', { name: 'Transférer dans Mes biens' }).click();
     await page.getByText('est maintenant dans Mes biens').waitFor();
     const before = await page.evaluate(() => JSON.parse(localStorage.getItem('immozen:demo:v1')!).properties.length);
@@ -632,6 +634,10 @@ async function main() {
     await page.goto(url + '#/societes');
     await page.getByText('SCI Les Tilleuls').first().waitFor();
     await page.getByText(/Jean Martin \(95 %\)/).waitFor();
+    // comparatif fait sur le site, repris dans l'application
+    await page.goto(url + '#/structures?prix=250000&tmi=41&sortie=revente');
+    await page.getByText('Chiffres repris du comparateur du site').waitFor();
+    await page.getByRole('heading', { name: 'Ensuite' }).waitFor();
   });
 
   await step('ajout direct d’un bien déjà détenu', async () => {

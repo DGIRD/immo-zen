@@ -149,6 +149,9 @@
       cells.forEach((c, k) => { const td = document.createElement('td'); td.textContent = c; if (k) td.className = 'num'; tr.appendChild(td); });
       return tr;
     }));
+    // même comparatif dans l'application (Prospection, Choisir la structure), chiffres repris
+    const toApp = $('st-app');
+    if (toApp) toApp.href = `../app/#/structures?${new URLSearchParams(f).toString()}`;
     const warn = $('st-warnings');
     warn.replaceChildren(...rs.flatMap((r) => r.warnings.map((w) => { const li = document.createElement('li'); li.textContent = `${S.STRUCTURE_LABELS[r.key].short} : ${w}`; return li; })));
   });

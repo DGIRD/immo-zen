@@ -1,5 +1,6 @@
 import { useStore } from '../data/store.tsx';
 import type { Property, PropertyStatus } from '../data/types.ts';
+import { allowedRegimes, defaultRegime, ENTITY_KIND_LABELS, ownershipModeFor } from '../domain/entities.ts';
 import { STATUS_LABELS } from '../domain/labels.ts';
 import { navigate } from '../ui/router.ts';
 import { scenarioSummary, useDuplicate } from './propertyShared.tsx';
@@ -11,11 +12,35 @@ export function usePropertyActions(ask: (title: string, msg: React.ReactNode, co
 
   async function setStatus(p: Property, status: PropertyStatus): Promise<Property | null> {
     if (status === p.status) return p;
+    const extra: Partial<Property> = {};
+    let declareEntity = false;
     if (status === 'acquis') {
+      // « Qui achète ? » : la structure fixe dès l'acquisition le mode de détention et le régime fiscal possible
+      let buyer = p.entity_id ?? '';
+      const entities = data.entities.filter((e) => !e.archived_at);
       const ok = await ask('Marquer comme acquis',
-        <>Le bien « {p.title} » sera transféré dans <strong>Mes biens</strong>, avec son historique. Les hypothèses de sa simulation seront figées comme photographie de l’acquisition.</>,
+        <>
+          <p>Le bien « {p.title} » sera transféré dans <strong>Mes biens</strong>, avec son historique. Les hypothèses de sa simulation seront figées comme photographie de l’acquisition.</p>
+          <label className="field">
+            <span className="field-label">Qui achète ?</span>
+            <select aria-label="Qui achète ?" defaultValue={buyer} onChange={(e) => { buyer = e.target.value; }}>
+              <option value="">Le foyer (nom propre ou LMNP)</option>
+              {entities.map((e) => <option key={e.id} value={e.id}>{e.name} ({ENTITY_KIND_LABELS[e.kind]})</option>)}
+              <option value="__new__">Une société ou une indivision à déclarer</option>
+            </select>
+          </label>
+        </>,
         'Transférer dans Mes biens', false);
       if (!ok) return null;
+      const ent = entities.find((e) => e.id === buyer);
+      if (ent) {
+        const mode = ownershipModeFor(ent.kind);
+        Object.assign(extra, { entity_id: ent.id, ownership_mode: mode === 'autre' ? p.ownership_mode ?? 'autre' : mode,
+          tax_regime: p.tax_regime && allowedRegimes(ent.kind).includes(p.tax_regime) ? p.tax_regime : defaultRegime(ent.kind) ?? p.tax_regime });
+      } else if (buyer === '' && p.entity_id) {
+        Object.assign(extra, { entity_id: null });
+      }
+      declareEntity = buyer === '__new__';
       const s = data.scenarios.find((x) => x.id === p.primary_scenario_id);
       if (s) {
         const results = scenarioSummary(s);
@@ -27,10 +52,11 @@ export function usePropertyActions(ask: (title: string, msg: React.ReactNode, co
         <>Le bien « {p.title} » reviendra en prospection avec le statut « {STATUS_LABELS[status]} ». Son statut d’occupation sera effacé.</>, 'Revenir en prospection');
       if (!ok) return null;
     }
-    const patch: Partial<Property> = { status };
+    const patch: Partial<Property> = { status, ...extra };
     if (status === 'archive') patch.status_before_archive = p.status;
     const row = await update('properties', p, patch, `Le bien « ${p.title} »`);
     if (row) notify(status === 'acquis' ? `« ${p.title} » est maintenant dans Mes biens.` : `Statut : ${STATUS_LABELS[status]}.`);
+    if (row && declareEntity) navigate('/societes/nouvelle');
     return row;
   }
 

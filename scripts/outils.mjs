@@ -70,8 +70,8 @@ export const TOOLS = [
           </table></div>
           <ul class="small" id="st-warnings"></ul>
           <div class="calc-cta">
-            <p>Dans Immo-Zen, chaque bien de votre prospection se compare structure par structure, avec ses vrais chiffres.</p>
-            <a class="btn btn-main" href="../app/">Essayer Immo-Zen gratuitement 30 jours</a>
+            <p>Dans Immo-Zen, chaque bien de votre prospection se compare structure par structure, avec ses vrais chiffres (rubrique « Choisir la structure »).</p>
+            <a class="btn btn-main" id="st-app" href="../app/#/structures">Retrouver ce comparatif dans Immo-Zen</a>
           </div>
           ${share}
         </div>`,

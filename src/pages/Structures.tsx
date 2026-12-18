@@ -30,7 +30,7 @@ const FIELDS: [NumKey, string, string][][] = [
 ];
 const GROUP_TITLES = ['Le bien et son financement', 'Les loyers et les charges', 'Votre situation'];
 
-export function StructuresPage({ propertyId, tab: initialTab }: { propertyId?: string; tab?: 'projet' | 'transfert' }) {
+export function StructuresPage({ propertyId, tab: initialTab, siteInputs }: { propertyId?: string; tab?: 'projet' | 'transfert'; siteInputs?: StructureInputs | null }) {
   const [tab, setTab] = useState<'projet' | 'transfert'>(initialTab ?? 'projet');
   return (
     <>
@@ -39,13 +39,13 @@ export function StructuresPage({ propertyId, tab: initialTab }: { propertyId?: s
         subtitle="Nom propre, LMNP, Jeanbrun, SCI à l’IS ou holding : impôts, effort mensuel et enrichissement net, de l’achat à la revente."
       />
       <Tabs tabs={[['projet', 'Nouveau projet'], ['transfert', 'Passer un bien détenu en société']]} value={tab} onChange={setTab} />
-      {tab === 'projet' ? <ProjectComparison propertyId={propertyId} /> : <TransferSimulation propertyId={propertyId} />}
+      {tab === 'projet' ? <ProjectComparison propertyId={propertyId} siteInputs={siteInputs} /> : <TransferSimulation propertyId={propertyId} />}
     </>
   );
 }
 
-function ProjectComparison({ propertyId }: { propertyId?: string }) {
-  const { data, simulatorDefaults } = useStore();
+function ProjectComparison({ propertyId, siteInputs }: { propertyId?: string; siteInputs?: StructureInputs | null }) {
+  const { data, simulatorDefaults, platform } = useStore();
   const candidates = useMemo(() => data.properties
     .filter((p) => p.status !== 'archive')
     .map((p) => ({ p, m: metrics(p, data.scenarios, simulatorDefaults) }))
@@ -56,7 +56,7 @@ function ProjectComparison({ propertyId }: { propertyId?: string }) {
     return structureInputsFromSimulation(normalizeInputs(c.m.scenario.inputs, simulatorDefaults), c.m.result);
   };
   const [source, setSource] = useState<string | null>(propertyId && candidates.some((c) => c.p.id === propertyId) ? propertyId : null);
-  const [inputs, setInputs] = useState<StructureInputs>(() => fromProperty(source));
+  const [inputs, setInputs] = useState<StructureInputs>(() => (siteInputs && !source ? siteInputs : fromProperty(source)));
   const pick = (id: string | null) => { setSource(id); setInputs(fromProperty(id)); };
   const set = (k: NumKey) => (v: number | null) => setInputs((i) => ({ ...i, [k]: v ?? 0 }));
 
@@ -69,7 +69,7 @@ function ProjectComparison({ propertyId }: { propertyId?: string }) {
         <div className="grid">
           <Select label="Reprendre la simulation d’un bien" value={source} onChange={pick} allowEmpty="Projet libre (valeurs d’exemple)"
             options={candidates.map((c) => [c.p.id, c.p.title] as const)} wide
-            hint={source ? <a href={href(`/bien/${source}`)}>Ouvrir la fiche du bien</a> : 'Les valeurs restent modifiables ci-dessous.'} />
+            hint={source ? <a href={href(`/bien/${source}`)}>Ouvrir la fiche du bien</a> : siteInputs ? 'Chiffres repris du comparateur du site.' : 'Les valeurs restent modifiables ci-dessous.'} />
           <Select label="À la fin de la détention" value={inputs.exit} onChange={(v) => setInputs((i) => ({ ...i, exit: v ?? 'revente' }))}
             options={[['revente', 'Je revends le bien'], ['conservation', 'Je garde le bien (transmission)']] as const} />
         </div>
@@ -111,6 +111,13 @@ function ProjectComparison({ propertyId }: { propertyId?: string }) {
             </Help>
           </>
         )}
+      </Section>
+      <Section title="Ensuite">
+        <ul className="plain">
+          <li><a href={href('/societes')}>Sociétés et indivisions</a> : déclarez la structure qui achète (SCI, holding, indivision) pour suivre associés et déclarations.</li>
+          {platform?.access.is_admin && <li><a href={href('/creer-sci')}>Créer une SCI</a> : questionnaire et statuts types.</li>}
+          <li><a href="https://immo-zen.fr/#accompagnement" target="_blank" rel="noopener">Bilan de structuration</a> : vos chiffres étudiés avec vous, synthèse à remettre à votre expert-comptable ou à votre notaire.</li>
+        </ul>
       </Section>
     </>
   );

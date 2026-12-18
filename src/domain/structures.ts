@@ -423,3 +423,25 @@ export function structureInputsFromSimulation(
     charges: r2(r.annualOwnerCharges),
   };
 }
+
+/** Champs du comparateur du site (immo-zen.fr/outils/comparateur-lmnp-sci-is.html) → hypothèses du comparateur de l'application. */
+const SITE_PARAMS: [string, Exclude<keyof StructureInputs, 'exit'>][] = [
+  ['prix', 'price'], ['frais', 'acquisitionFees'], ['travaux', 'works'], ['mobilier', 'furniture'], ['terrain', 'landShare'], ['apport', 'downPayment'],
+  ['taux', 'rate'], ['duree', 'loanYears'], ['assurance', 'insuranceRate'], ['loyer_meuble', 'furnishedRent'], ['loyer_nu', 'unfurnishedRent'],
+  ['charges', 'charges'], ['revalo', 'rentGrowth'], ['valo', 'priceGrowth'], ['horizon', 'horizon'], ['tmi', 'tmi'], ['autres_amort', 'otherLmnpDepreciation'],
+  ['decote', 'jeanbrunDiscount'], ['frais_lmnp', 'lmnpFees'], ['frais_societe', 'companyFees'], ['creation', 'companySetup'],
+];
+
+/** Reprend dans l'application un comparatif fait sur le site (null si l'adresse n'en contient pas). */
+export function structureInputsFromSiteParams(q: URLSearchParams): StructureInputs | null {
+  if (!q.has('prix')) return null;
+  const out: StructureInputs = { ...STRUCTURE_DEFAULTS };
+  for (const [key, field] of SITE_PARAMS) {
+    const raw = q.get(key);
+    if (raw === null || raw.trim() === '') continue;
+    const n = Number(raw.replace(/\s/g, '').replace(',', '.'));
+    if (Number.isFinite(n) && n >= 0) (out as unknown as Record<string, number>)[field] = n;
+  }
+  out.exit = q.get('sortie') === 'conservation' ? 'conservation' : 'revente';
+  return out.price > 0 ? out : null;
+}

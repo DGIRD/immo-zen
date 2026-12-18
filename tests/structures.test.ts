@@ -81,3 +81,15 @@ test('classement et verdict', () => {
   for (let k = 1; k < rs.length; k++) if (rs[k]!.eligible && rs[k - 1]!.eligible) assert.ok(rs[k - 1]!.wealth >= rs[k]!.wealth);
   assert.ok(structureVerdict(rs).length > 10);
 });
+
+test('comparatif du site repris dans l’application', async () => {
+  const { structureInputsFromSiteParams, STRUCTURE_DEFAULTS } = await import('../src/domain/structures.ts');
+  const q = new URLSearchParams('prix=250000&taux=3%2C2&tmi=41&sortie=conservation&loyer_meuble=');
+  const i = structureInputsFromSiteParams(q)!;
+  assert.equal(i.price, 250_000);
+  assert.equal(i.rate, 3.2);
+  assert.equal(i.tmi, 41);
+  assert.equal(i.exit, 'conservation');
+  assert.equal(i.furnishedRent, STRUCTURE_DEFAULTS.furnishedRent);
+  assert.equal(structureInputsFromSiteParams(new URLSearchParams('bien=x')), null);
+});

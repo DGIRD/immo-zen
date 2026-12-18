@@ -7,6 +7,7 @@ import { ComingSoonPage } from './pages/ComingSoon.tsx';
 import { ContactDetailPage, ContactsPage } from './pages/Contacts.tsx';
 import { EntitiesPage, EntityFormPage } from './pages/Entities.tsx';
 import { SciStatutesPage } from './pages/SciStatutes.tsx';
+import { structureInputsFromSiteParams } from './domain/structures.ts';
 import { DashboardPage } from './pages/Dashboard.tsx';
 import { FiscalPage } from './pages/Fiscal.tsx';
 import { TeletransmissionPage } from './pages/Teletransmission.tsx';
@@ -88,7 +89,7 @@ export function App() {
     active = p?.status === 'acquis' ? 'biens' : 'prospection';
     if (b && !sc && sync.state === 'loading') page = <p className="muted">Chargement…</p>;
     else page = <SimulatorPage key={key} propertyId={p?.id} />;
-  } else if (a === 'structures') { active = 'structures'; page = <StructuresPage key={key} propertyId={route.query.get('bien') ?? undefined} tab={route.query.get('onglet') === 'transfert' ? 'transfert' : 'projet'} />; }
+  } else if (a === 'structures') { active = 'structures'; page = <StructuresPage key={key} siteInputs={structureInputsFromSiteParams(route.query)} propertyId={route.query.get('bien') ?? undefined} tab={route.query.get('onglet') === 'transfert' ? 'transfert' : 'projet'} />; }
   else if (a === 'creer-sci') { active = 'creer-sci'; page = <SciStatutesPage />; }
   else if (a === 'societes') { active = 'societes'; page = b === 'nouvelle' ? <EntityFormPage key="new" /> : b ? <EntityFormPage key={b} id={b} /> : <EntitiesPage />; }
   else if (a === 'contacts') { active = 'contacts'; page = b ? <ContactDetailPage key={b} id={b} /> : <ContactsPage />; }
