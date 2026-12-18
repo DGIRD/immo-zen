@@ -14,6 +14,7 @@ const cors = {
 };
 const reply = (status: number, body: Record<string, unknown>) => Response.json(body, { status, headers: cors });
 const MAX_BYTES = 3_000_000;
+export const USER_AGENT = 'Mozilla/5.0 (compatible; Immo-Zen/1.0; +https://immo-zen.fr) lecture d annonce a la demande de l utilisateur';
 const BLOCKED_MSG = 'Le site de l’annonce refuse la lecture automatique. Copiez le texte de l’annonce (Ctrl+A, Ctrl+C sur la page) et collez-le dans « Coller le texte de l’annonce », ou, sur ordinateur, utilisez le favori « Envoyer à Immo-Zen » (Prospection, Ajouter depuis une annonce).';
 
 /** Adresse IP privée, locale ou réservée : jamais appelée (protection contre l'accès au réseau interne). */
@@ -47,7 +48,8 @@ async function download(start: URL): Promise<{ html: string; url: string } | { s
       redirect: 'manual',
       signal: AbortSignal.timeout(12_000),
       headers: {
-        'user-agent': 'Mozilla/5.0 (compatible; Immo-Zen/1.0; +https://immo-zen.fr) lecture d’annonce à la demande de l’utilisateur',
+        // en-têtes HTTP : caractères ASCII uniquement (un « ’ » ou un « à » faisait échouer chaque lecture)
+        'user-agent': USER_AGENT,
         'accept': 'text/html,application/xhtml+xml', 'accept-language': 'fr-FR,fr;q=0.9',
       },
     });
