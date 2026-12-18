@@ -19,7 +19,8 @@ import { proposedRate, rateScenarios } from '../domain/loanRates.ts';
 import type { MarketRentSnapshot } from '../domain/marketRent.ts';
 import { ListingImport } from '../ui/ListingImport.tsx';
 import type { ListingData, ListingField } from '../../supabase/functions/_shared/listing.ts';
-import { href, navigate } from '../ui/router.ts';
+import { href, navigate, useRoute } from '../ui/router.ts';
+import { cleanListingUrl, clearHandoff, peekHandoff } from '../domain/listingHandoff.ts';
 
 /**
  * Fiche d'un bien en prospection et sa simulation, saisies dans un seul écran (une seule simulation par bien).
@@ -71,7 +72,15 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
   const adv = (k: keyof SimulationInputs, def: unknown = 0) => !simple || (inputs[k] !== def && inputs[k] !== null && inputs[k] !== undefined);
   /** Erreurs affichées sous les champs après un enregistrement refusé. */
   const [showErrors, setShowErrors] = useState(false);
-  const [bien, setBien] = useState<Bien>(() => bienOf(property));
+  // nouvelle fiche ouverte depuis une annonce (« Ajouter depuis une annonce » ou favori « Envoyer à Immo-Zen ») : lecture dès l'ouverture
+  const query = useRoute().query;
+  const [autoRead] = useState(() => {
+    if (initialProperty) return null;
+    const handoff = query.get('depuis') === 'favori' ? peekHandoff() : null;
+    const url = handoff?.url ?? cleanListingUrl(query.get('annonce'));
+    return handoff || url ? { url, html: handoff?.html ?? null, apply: true, done: clearHandoff } : null;
+  });
+  const [bien, setBien] = useState<Bien>(() => ({ ...bienOf(property), ...(autoRead?.url ? { listing_url: autoRead.url } : {}) }));
   const [bienBase, setBienBase] = useState<Bien>(() => bienOf(property));
   const setB = <K extends keyof Bien>(k: K, v: Bien[K]) => setBien((b) => ({ ...b, [k]: v }));
   const [detail, setDetail] = useState<'annuel' | 'mensuel' | null>(null);
@@ -335,7 +344,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
                       current={{ title: bien.title, property_type: bien.property_type, price: inputs.askingPrice, surface: inputs.surface, rooms: bien.rooms, address: bien.address,
                         zip: bien.zip, city: bien.city, dpe: bien.dpe, copro_charges_annual: inputs.coproChargesAnnual, property_tax_annual: inputs.propertyTaxAnnual,
                         agency_fees: inputs.priceMode === 'honoraires_inclus' ? inputs.agencyFees : null }}
-                      onApply={applyListing} />
+                      onApply={applyListing} auto={autoRead} />
                   </div>
                 </>
               ) : <p className="muted small field-full">Bien détenu : sa fiche se modifie dans Mes biens. La simulation ne la change pas.</p>}

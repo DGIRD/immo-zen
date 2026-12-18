@@ -280,6 +280,35 @@ async function main() {
     await page.locator('.autosave', { hasText: /Enregistré à/ }).first().waitFor();
   });
 
+  await step('ajout depuis une annonce : lien saisi dans Prospection, puis favori « Envoyer à Immo-Zen »', async () => {
+    await page.goto(url + '#/prospection');
+    await page.getByRole('button', { name: 'Ajouter depuis une annonce' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Ajouter depuis une annonce' });
+    assert.match(await dlg.locator('a.bookmarklet').getAttribute('href') ?? '', /^javascript:/, 'favori à glisser');
+    await dlg.getByLabel('Lien de l’annonce').fill('https://www.exemple-annonces.fr/annonce/456');
+    await dlg.getByRole('button', { name: 'Lire l’annonce' }).click();
+    await page.getByRole('heading', { name: 'Ajouter un bien en prospection' }).waitFor();
+    assert.equal(await page.getByLabel('Lien de l’annonce').inputValue(), 'https://www.exemple-annonces.fr/annonce/456');
+    // mode démonstration : pas de lecture par le serveur, le texte collé est proposé
+    await page.getByLabel('Texte de l’annonce').waitFor();
+    // favori : la page lue dans le navigateur arrive dans l'adresse ; la fiche est remplie à l'ouverture
+    const html = '<title>Maison 5 pièces</title><script type="application/ld+json">{"@type":"House","name":"Maison 5 pièces avec jardin",'
+      + '"numberOfRooms":5,"floorSize":{"value":110},"address":{"postalCode":"72400","addressLocality":"La Ferté-Bernard"},"offers":{"price":"189000"}}</script>'
+      + '<body>Maison 5 pièces 110 m²\nDPE : D\nTaxe foncière : 1 450 €</body>';
+    await page.goto(url + '?favori=1#/bien/nouveau?annonce=' + encodeURIComponent('https://www.exemple-annonces.fr/annonce/789') + '&page=' + encodeURIComponent(html));
+    await page.getByText(/reprises? de l’annonce/).first().waitFor();
+    assert.ok(!(await page.evaluate(() => location.hash)).includes('page='), 'extrait retiré de l’adresse');
+    assert.equal(await page.getByLabel('Titre du bien *').inputValue(), 'Maison 5 pièces avec jardin');
+    assert.equal(await page.getByLabel('Lien de l’annonce').inputValue(), 'https://www.exemple-annonces.fr/annonce/789');
+    assert.equal(await page.getByLabel('Code postal').inputValue(), '72400');
+    assert.equal(await page.getByLabel('Pièces').inputValue(), '5');
+    assert.equal(await page.getByLabel('DPE').inputValue(), 'D');
+    assert.match((await page.getByLabel('Prix de présentation FAI').inputValue()).replace(/\s/g, ''), /^189000/);
+    assert.equal(await page.getByLabel('Type', { exact: true }).inputValue(), 'maison');
+    await page.screenshot({ path: join(out, '37b-annonce-favori.png'), fullPage: true });
+    await page.locator('.autosave', { hasText: /Enregistré à/ }).first().waitFor();
+  });
+
   await step('une seule simulation par bien, modifiable depuis la fiche', async () => {
     await page.goto(url + '#/prospection');
     await page.getByRole('button', { name: 'T3 test balcon' }).first().click();
@@ -481,8 +510,9 @@ async function main() {
     await page.getByRole('heading', { name: 'T3 test balcon (copie)' }).waitFor();
     await page.goto(url + '#/prospection');
     await page.getByLabel('Tout sélectionner sur cette page').check();
-    // le bien de l'étape « annonce » (enregistré automatiquement) n'entre pas dans la comparaison (4 biens au plus)
+    // les biens des étapes « annonce » (enregistrés automatiquement) n'entrent pas dans la comparaison (4 biens au plus)
     await page.locator('tbody tr', { hasText: 'Appartement 3 pièces' }).getByRole('checkbox').uncheck();
+    await page.locator('tbody tr', { hasText: 'Maison 5 pièces avec jardin' }).getByRole('checkbox').uncheck();
     await page.getByRole('button', { name: 'Comparer' }).click();
     await page.getByRole('heading', { name: 'Comparer les biens' }).waitFor();
     await page.screenshot({ path: join(out, '04-comparaison.png') });

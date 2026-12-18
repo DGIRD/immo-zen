@@ -8,10 +8,13 @@ import { StoreProvider } from './data/store.tsx';
 import './styles.css';
 import { applyTheme, readTheme } from './ui/Shell.tsx';
 import { isAndroidApp } from './domain/androidApp.ts';
+import { stashHandoffFromLocation } from './domain/listingHandoff.ts';
 
 applyTheme(readTheme());
 // Application Android (Play Store) : à retenir avant que le routeur ou la connexion ne réécrive l'URL.
 if (isAndroidApp()) document.documentElement.dataset.android = 'app';
+// Annonce envoyée par le favori « Envoyer à Immo-Zen » : mise de côté avant la connexion, retirée de l'adresse.
+stashHandoffFromLocation();
 
 const repo = isDemoMode() ? createDemoRepo() : createSupabaseRepo(config.supabaseUrl, config.supabaseAnonKey);
 

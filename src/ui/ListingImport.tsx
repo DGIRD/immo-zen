@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../data/store.tsx';
 import { FunctionUnavailable } from '../data/platform.ts';
-import { listingScore, mergeListing, parseListing, type ListingData, type ListingField } from '../../supabase/functions/_shared/listing.ts';
+import { htmlToText, listingScore, mergeListing, parseListing, type ListingData, type ListingField } from '../../supabase/functions/_shared/listing.ts';
 import { TYPE_LABELS } from '../domain/labels.ts';
 import { money } from '../domain/format.ts';
 import { Button, Checkbox, Help } from './components.tsx';
@@ -31,11 +31,17 @@ export function listingDisplay(k: ListingField, v: unknown): string {
  * ou analyse d'un texte collé (dans le navigateur, complétée par la lecture assistée si elle est disponible).
  * Rien n'est appliqué sans validation : chaque valeur trouvée est proposée, avec la valeur actuelle en regard.
  */
-export function ListingImport({ url, current, onApply }: {
+export function ListingImport({ url, current, onApply, auto }: {
   url: string | null;
   /** Valeurs actuelles de la fiche, pour signaler ce qui serait remplacé. */
   current: Partial<Record<ListingField, unknown>>;
   onApply: (l: ListingData, fields: ListingField[], url: string | null) => void;
+  /**
+   * Lecture lancée dès l'ouverture (« Ajouter depuis une annonce » ou favori « Envoyer à Immo-Zen ») : lien à lire
+   * par le serveur, ou extrait de page déjà lu dans le navigateur de l'utilisateur. Avec `apply`, les valeurs
+   * trouvées pour des champs vides sont reprises sans attendre (nouvelle fiche) ; `done` est appelé à la fin.
+   */
+  auto?: { url: string | null; html: string | null; apply: boolean; done?: () => void } | null;
 }) {
   const store = useStore();
   const [busy, setBusy] = useState(false);
@@ -46,12 +52,54 @@ export function ListingImport({ url, current, onApply }: {
   const [chosen, setChosen] = useState<Set<ListingField>>(new Set());
   const empty = (v: unknown) => v === null || v === undefined || v === '' || v === 0;
 
+  /** Cochées par défaut : les valeurs trouvées pour des champs encore vides ; décochées si elles remplaceraient une saisie. */
+  const defaults = (l: ListingData) => LISTING_APPLY_FIELDS.map(([k]) => k).filter((k) => l[k] !== null && (empty(current[k]) || current[k] === l[k]));
+  const nothing = (l: ListingData) => listingScore(l) === 0 && !l.title;
+  const NOTHING_MSG = 'Aucune caractéristique reconnue dans cette annonce. Vérifiez le lien ou collez le texte complet de l’annonce.';
+
   const show = (l: ListingData, finalUrl: string | null, assisted: boolean) => {
-    if (listingScore(l) === 0 && !l.title) { setError('Aucune caractéristique reconnue dans cette annonce. Vérifiez le lien ou collez le texte complet de l’annonce.'); return; }
+    if (nothing(l)) { setError(NOTHING_MSG); return; }
     setFound({ l, url: finalUrl, assisted });
-    // cochées par défaut : les valeurs trouvées pour des champs encore vides ; décochées si elles remplaceraient une saisie
-    setChosen(new Set(LISTING_APPLY_FIELDS.map(([k]) => k).filter((k) => l[k] !== null && (empty(current[k]) || current[k] === l[k]))));
+    setChosen(new Set(defaults(l)));
   };
+
+  /** Texte ou page déjà lus dans le navigateur ; lecture assistée par le serveur si des informations clés manquent. */
+  async function analyse(input: { text?: string; html?: string }): Promise<{ l: ListingData; assisted: boolean }> {
+    let l = parseListing(input);
+    let assisted = false;
+    if ((l.price === null || l.surface === null || listingScore(l) < 5) && store.repo.mode !== 'demo') {
+      const text = input.text ?? htmlToText(input.html ?? '');
+      try { const r = await store.repo.platform.readListing({ text: text.slice(0, 50_000) }); l = mergeListing(l, r.listing, 'lecture assistée'); assisted = r.assisted; }
+      catch (e) { if (!(e instanceof FunctionUnavailable)) console.warn('lecture assistée', e); }
+    }
+    return { l, assisted };
+  }
+
+  // lecture automatique à l'ouverture (une seule fois, y compris en double rendu de développement)
+  const started = useRef(false);
+  useEffect(() => {
+    if (!auto || started.current) return;
+    started.current = true;
+    void (async () => {
+      setBusy(true); setError(null);
+      try {
+        let res: { l: ListingData; url: string | null; assisted: boolean };
+        if (auto.html) { const a = await analyse({ html: auto.html }); res = { ...a, url: auto.url }; }
+        else if (auto.url) { const r = await store.repo.platform.readListing({ url: auto.url }); res = { l: r.listing, url: r.url ?? auto.url, assisted: r.assisted }; }
+        else return;
+        if (nothing(res.l)) { setError(NOTHING_MSG); setPaste(true); return; }
+        // nouvelle fiche : le type affiché n'est qu'une valeur par défaut, celui de l'annonce le remplace
+        const fields = [...new Set([...defaults(res.l), ...(res.l.property_type ? ['property_type' as const] : [])])];
+        if (auto.apply && fields.length) {
+          onApply(res.l, fields, res.url);
+        } else show(res.l, res.url, res.assisted);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+        setPaste(true); // repli : texte collé
+      } finally { setBusy(false); auto.done?.(); }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function readUrl() {
     setError(null); setFound(null);
@@ -72,13 +120,7 @@ export function ListingImport({ url, current, onApply }: {
     if (text.trim().length < 20) { setError('Collez le texte de l’annonce (titre, prix, surface, description…).'); return; }
     setBusy(true);
     try {
-      let l = parseListing({ text });
-      let assisted = false;
-      // informations clés manquantes : lecture assistée par le serveur, si elle est disponible
-      if ((l.price === null || l.surface === null || listingScore(l) < 5) && store.repo.mode !== 'demo') {
-        try { const r = await store.repo.platform.readListing({ text: text.slice(0, 50_000) }); l = mergeListing(l, r.listing, 'lecture assistée'); assisted = r.assisted; }
-        catch (e) { if (!(e instanceof FunctionUnavailable)) console.warn('lecture assistée', e); }
-      }
+      const { l, assisted } = await analyse({ text });
       show(l, null, assisted);
     } finally { setBusy(false); }
   }

@@ -629,6 +629,10 @@ button.figure { text-align: left; font: inherit; background: none; border: 0; bo
 .listing-import { background: var(--paper); border: 1px dashed var(--line); border-radius: var(--radius); padding: .75rem 1rem; }
 .listing-import .row { align-items: center; gap: .6rem 1rem; flex-wrap: wrap; }
 .listing-import textarea { width: 100%; font: inherit; }
+.bookmarklet-help { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.bookmarklet-help h3 { font-size: 1rem; margin: 0 0 .4rem; }
+.bookmarklet { cursor: grab; border-style: dashed; }
+[data-android="app"] .bookmarklet-help { display: none; }
 .listing-found { margin-top: .6rem; }
 .listing-found .pill { margin-left: .35rem; }
 

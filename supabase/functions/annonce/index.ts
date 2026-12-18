@@ -4,7 +4,7 @@
 // lecture assistée du texte de l'annonce. Aucune donnée de l'utilisateur n'est transmise : seulement la page publique.
 // Secrets facultatifs : ANTHROPIC_API_KEY, LISTING_MODEL (défaut claude-haiku-5-5), ASSISTANT_DAILY_LIMIT (quota partagé avec l'assistant).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { htmlToText, LISTING_AI_PROMPT, listingScore, mergeListing, parseListing, sanitizeListing } from '../_shared/listing.ts';
+import { htmlToText, LISTING_AI_PROMPT, LISTING_AI_SCHEMA, listingScore, mergeListing, parseListing, sanitizeListing } from '../_shared/listing.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
 const cors = {
@@ -14,7 +14,7 @@ const cors = {
 };
 const reply = (status: number, body: Record<string, unknown>) => Response.json(body, { status, headers: cors });
 const MAX_BYTES = 3_000_000;
-const BLOCKED_MSG = 'Le site de l’annonce refuse la lecture automatique. Copiez le texte de l’annonce (Ctrl+A, Ctrl+C sur la page) et collez-le dans « Coller le texte de l’annonce ».';
+const BLOCKED_MSG = 'Le site de l’annonce refuse la lecture automatique. Copiez le texte de l’annonce (Ctrl+A, Ctrl+C sur la page) et collez-le dans « Coller le texte de l’annonce », ou, sur ordinateur, utilisez le favori « Envoyer à Immo-Zen » (Prospection, Ajouter depuis une annonce).';
 
 /** Adresse IP privée, locale ou réservée : jamais appelée (protection contre l'accès au réseau interne). */
 function privateIp(ip: string): boolean {
@@ -81,21 +81,26 @@ async function download(start: URL): Promise<{ html: string; url: string } | { s
   return { status: 508 };
 }
 
-/** Lecture assistée par Claude : JSON des caractéristiques, validé avant usage. */
+/**
+ * Lecture assistée par Claude : réponse au format JSON imposé (sorties structurées), validée avant usage.
+ * Les modèles récents réfléchissent avant de répondre : effort bas et marge de jetons suffisante pour ne pas couper la réponse.
+ */
 async function aiRead(text: string, key: string): Promise<Record<string, unknown> | null> {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(40_000),
     headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({
       model: env('LISTING_MODEL') || 'claude-haiku-5-5',
-      max_tokens: 500,
+      max_tokens: 4000,
       system: LISTING_AI_PROMPT,
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: LISTING_AI_SCHEMA } },
       messages: [{ role: 'user', content: `Annonce :\n${text.slice(0, 15_000)}` }],
     }),
   });
   if (!res.ok) { console.error('annonce ia', res.status, (await res.text()).slice(0, 200)); return null; }
-  const json = await res.json() as { content?: { type: string; text?: string }[] };
+  const json = await res.json() as { stop_reason?: string; content?: { type: string; text?: string }[] };
+  if (json.stop_reason === 'refusal' || json.stop_reason === 'max_tokens') { console.error('annonce ia', json.stop_reason); return null; }
   const out = (json.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join('');
   const m = out.match(/\{[\s\S]*\}/);
   try { return m ? JSON.parse(m[0]) as Record<string, unknown> : null; } catch { return null; }

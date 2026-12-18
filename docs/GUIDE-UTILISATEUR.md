@@ -24,7 +24,13 @@ Le tableau se recherche, se trie (clic sur un en-tête), se filtre (en cours, re
 
 La **fiche** regroupe caractéristiques, éléments de vigilance, commentaires, simulations, historique et échanges (appel, e-mail, visite… avec le contact concerné), tâches à échéance.
 
-Aucun import automatique depuis les portails d'annonces : collez le lien de l'annonce dans la fiche.
+**Ajouter un bien depuis une annonce** : dans Prospection, « Ajouter depuis une annonce » demande le lien de l'annonce, puis ouvre une nouvelle fiche déjà remplie (titre, type, prix FAI, surface, pièces, adresse, DPE, charges, taxe foncière, honoraires). Le loyer de marché et l'estimation se calculent ensuite comme pour une saisie à la main. Vérifiez chaque valeur : une annonce peut être incomplète ou ancienne. Sur une fiche existante, « Remplir depuis l'annonce » propose les valeurs trouvées, avec la valeur actuelle en regard, et rien n'est remplacé sans être coché.
+
+Immo-Zen lit les données de la page, puis, si des informations clés manquent, une **lecture assistée** (IA) complète ce qui manque : ces valeurs portent la mention « IA ». Chaque lecture compte dans le quota quotidien de l'assistant.
+
+Certains portails (SeLoger, Leboncoin…) refusent la lecture automatique. Deux solutions :
+- sur ordinateur, le **favori « Envoyer à Immo-Zen »** (à glisser une fois dans la barre de favoris depuis « Ajouter depuis une annonce ») : sur la page d'une annonce, un clic ouvre Immo-Zen avec une nouvelle fiche remplie. La page est lue par votre navigateur, telle que vous la voyez ;
+- partout, **« ou coller le texte de l'annonce »** : copiez tout le texte de la page (Ctrl+A puis Ctrl+C, ou « Tout sélectionner » sur téléphone) et collez-le.
 
 ## Passer un bien en « Acquis »
 
