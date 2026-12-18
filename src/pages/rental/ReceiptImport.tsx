@@ -23,7 +23,8 @@ export interface ReceiptRow {
   state: 'lecture' | 'pret' | 'erreur' | 'cree';
   how?: 'texte' | 'assistee' | 'manuel';
   note?: string;
-  keep: boolean;
+  /** Choix de l'utilisateur (case cochée ou non) ; absent : coché, sauf doublon probable. */
+  keep?: boolean;
   property_id: string;
   expense_date: string;
   category: ExpenseCategory;
@@ -33,6 +34,27 @@ export interface ReceiptRow {
   paid: boolean;
   /** Bien trouvé grâce à l'adresse du justificatif. */
   matched?: boolean;
+}
+
+type DupInput = Pick<ReceiptRow, 'key' | 'state' | 'property_id' | 'expense_date' | 'amount' | 'category' | 'label' | 'supplier'> & { original: Pick<File, 'name' | 'size' | 'lastModified'> };
+const asExpense = (r: DupInput) => ({ property_id: r.property_id, amount: round2(toNumber(r.amount)), expense_date: r.expense_date, category: r.category, label: r.label.trim() || null, supplier: r.supplier.trim() || null });
+
+/**
+ * Doublons à l'intérieur d'un même lot : même fichier ajouté deux fois, ou même dépense (même bien, même montant, même date
+ * ou même catégorie à quelques jours) qu'une ligne placée plus haut. Renvoie, pour chaque ligne en double, le nom du document d'origine.
+ */
+export function batchDuplicates(rows: DupInput[]): Map<string, string> {
+  const out = new Map<string, string>();
+  rows.forEach((r, i) => {
+    if (r.state === 'cree') return;
+    for (const o of rows.slice(0, i)) {
+      if (o.state === 'cree') continue;
+      const sameFile = o.original.name === r.original.name && o.original.size === r.original.size && o.original.lastModified === r.original.lastModified;
+      const sameLine = r.state === 'pret' && o.state === 'pret' && !rowProblem(r) && !rowProblem(o) && sameExpense(asExpense(r), asExpense(o));
+      if (sameFile || sameLine) { out.set(r.key, o.original.name); return; }
+    }
+  });
+  return out;
 }
 
 const toNumber = (s: string) => { const n = Number(s.replace(/[\s\u00a0\u202f€]/g, '').replace(',', '.')); return Number.isFinite(n) ? n : NaN; };
@@ -104,7 +126,7 @@ export function ReceiptImportDialog({ open, onClose, propertyId }: { open: boole
       const bad = checkFile(f);
       const t = fileType(f);
       if (bad || !t || !(t.startsWith('image/') || t === 'application/pdf')) { refused.push(bad && t ? bad : `${f.name} : photo ou PDF attendu.`); continue; }
-      fresh.push({ key: crypto.randomUUID(), original: f, file: f, state: 'lecture', keep: true, property_id: defaultRef.current, expense_date: todayParis(),
+      fresh.push({ key: crypto.randomUUID(), original: f, file: f, state: 'lecture', property_id: defaultRef.current, expense_date: todayParis(),
         category: 'entretien', supplier: '', label: '', amount: '', paid: true });
     }
     if (refused.length) setError(refused.join(' '));
@@ -117,9 +139,12 @@ export function ReceiptImportDialog({ open, onClose, propertyId }: { open: boole
 
   const pending = rows.filter((r) => r.state !== 'cree');
   const reading = pending.filter((r) => r.state === 'lecture').length;
-  const dupOf = (r: ReceiptRow): Expense[] => (rowProblem(r) ? [] : findDuplicates({ property_id: r.property_id, amount: round2(toNumber(r.amount)), expense_date: r.expense_date,
-    category: r.category, label: r.label.trim() || null, supplier: r.supplier.trim() || null }, store.data.expenses, sameExpense));
-  const ready = pending.filter((r) => r.keep && r.state === 'pret' && !rowProblem(r));
+  const dupOf = (r: ReceiptRow): Expense[] => (r.state !== 'pret' || rowProblem(r) ? [] : findDuplicates(asExpense(r), store.data.expenses, sameExpense));
+  const inBatch = batchDuplicates(pending);
+  // doublon probable (déjà enregistré, ou plus haut dans le lot) : décoché d'office, recochable
+  const kept = (r: ReceiptRow) => r.keep ?? !(inBatch.has(r.key) || dupOf(r).length > 0);
+  const ready = pending.filter((r) => kept(r) && r.state === 'pret' && !rowProblem(r));
+  const dupCount = pending.filter((r) => r.state === 'pret' && (inBatch.has(r.key) || dupOf(r).length > 0)).length;
   const total = round2(ready.reduce((a, r) => a + toNumber(r.amount), 0));
 
   async function create() {
@@ -176,15 +201,17 @@ export function ReceiptImportDialog({ open, onClose, propertyId }: { open: boole
           )}
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
+        {dupCount > 0 && <p className="note note-warn" role="status">{dupCount} ligne{dupCount > 1 ? 's ressemblent' : ' ressemble'} à une dépense déjà enregistrée ou à un autre document du lot : décochée{dupCount > 1 ? 's' : ''} d’office. Recochez s’il s’agit bien d’une autre dépense.</p>}
         {pending.length > 0 && (
           <ul className="receipt-list" aria-label="Justificatifs ajoutés">
             {pending.map((r, i) => {
               const problem = r.state === 'pret' ? rowProblem(r) : null;
-              const dups = r.state === 'pret' ? dupOf(r) : [];
+              const dups = dupOf(r);
+              const twin = inBatch.get(r.key);
               return (
-                <li key={r.key} className={`receipt-item${r.keep ? '' : ' receipt-off'}`}>
+                <li key={r.key} className={`receipt-item${kept(r) ? '' : ' receipt-off'}`}>
                   <div className="receipt-head">
-                    <label className="checkbox"><input type="checkbox" checked={r.keep} onChange={(e) => patch(r.key, { keep: e.target.checked })} aria-label={`Créer la dépense pour ${r.original.name}`} />
+                    <label className="checkbox"><input type="checkbox" checked={kept(r)} onChange={(e) => patch(r.key, { keep: e.target.checked })} aria-label={`Créer la dépense pour ${r.original.name}`} />
                       <span className="receipt-name">{r.original.name}</span></label>
                     <span className="muted small">{size(r.file.size)}</span>
                     {r.state === 'lecture' && <span className="pill pill-neutral" role="status">lecture…</span>}
@@ -192,7 +219,8 @@ export function ReceiptImportDialog({ open, onClose, propertyId }: { open: boole
                     {r.state === 'pret' && r.how === 'texte' && <span className="pill pill-ok">lu dans le PDF</span>}
                     {r.state === 'pret' && r.how === 'manuel' && <span className="pill pill-warn">à compléter</span>}
                     {r.matched && <span className="pill pill-neutral" title="Adresse du justificatif reconnue">bien reconnu</span>}
-                    {dups.length > 0 && <span className="pill pill-warn dup-flag" title={dups.map((d) => `${date(d.expense_date)} · ${money2(d.amount)}`).join('\n')}>doublon possible</span>}
+                    {dups.length > 0 && <span className="pill pill-warn dup-flag" title={dups.map((d) => `Déjà enregistrée : ${date(d.expense_date)} · ${money2(d.amount)}${d.supplier ? ` · ${d.supplier}` : ''}`).join('\n')}>doublon possible</span>}
+                    {twin && <span className="pill pill-warn dup-flag" title={`Même document ou même dépense que ${twin}, plus haut`}>en double dans le lot</span>}
                     <button type="button" className="icon-btn" aria-label={`Retirer ${r.original.name}`} title="Retirer" disabled={busy}
                       onClick={() => { queue.current = queue.current.filter((k) => k !== r.key); setRows((rs) => rs.filter((x) => x.key !== r.key)); }}>✕</button>
                   </div>

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { guessReceiptCategory, matchProperty, mergeReceipt, parseReceiptText, receiptAmount, receiptDates, receiptScore, RECEIPT_AI_SCHEMA, sanitizeReceipt } from '../supabase/functions/_shared/receipt.ts';
-import { rowProblem } from '../src/pages/rental/ReceiptImport.tsx';
+import { batchDuplicates, rowProblem } from '../src/pages/rental/ReceiptImport.tsx';
 
 test('montants des justificatifs', () => {
   assert.equal(receiptAmount('1 234,56 €'), 1234.56);
@@ -106,4 +106,19 @@ test('ligne prête : bien, date et montant obligatoires', () => {
   assert.equal(rowProblem({ property_id: 'p', expense_date: '', amount: '10' }), 'Indiquez la date');
   assert.equal(rowProblem({ property_id: 'p', expense_date: '2026-12-01', amount: '0' }), 'Indiquez le montant');
   assert.equal(rowProblem({ property_id: 'p', expense_date: '2026-12-01', amount: '12,50' }), null);
+});
+
+test('doublons dans un même lot : même fichier, ou même dépense qu’une ligne plus haut', () => {
+  const f = (name: string, size = 100) => ({ name, size, lastModified: 1 });
+  const row = (key: string, original: ReturnType<typeof f>, amount: string, extra: Partial<{ state: 'lecture' | 'pret' | 'erreur' | 'cree'; expense_date: string; property_id: string }> = {}) =>
+    ({ key, original, state: 'pret' as const, property_id: 'p1', expense_date: '2026-12-05', amount, category: 'entretien' as const, label: '', supplier: 'Plomberie Martin', ...extra });
+  const d = batchDuplicates([
+    row('a', f('facture.pdf'), '275'),
+    row('b', f('facture.pdf'), '', { state: 'lecture' }), // même fichier, encore en lecture
+    row('c', f('photo.jpg', 900), '275,00'), // même dépense lue sur une photo
+    row('d', f('ticket.jpg', 50), '12,40'),
+    row('e', f('autre.pdf'), '275', { property_id: 'p2' }), // autre bien
+    row('f', f('vieux.pdf'), '275', { state: 'cree' }),
+  ]);
+  assert.deepEqual([...d.entries()].sort(), [['b', 'facture.pdf'], ['c', 'facture.pdf']]);
 });
