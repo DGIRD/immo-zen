@@ -15,7 +15,7 @@ test('en-tête identique sur toutes les pages du site vitrine', () => {
   assert.ok(guides.length >= 10);
   for (const f of guides) assert.equal(header(readFileSync(join(site, 'guides', f), 'utf8')), siteHeader({ prefix: '../', current: 'guides' }), f);
   const outils = readdirSync(join(site, 'outils')).filter((f) => f.endsWith('.html'));
-  assert.equal(outils.length, 7);
+  assert.equal(outils.length, 8);
   for (const f of outils) assert.equal(header(readFileSync(join(site, 'outils', f), 'utf8')), siteHeader({ prefix: '../', current: 'outils' }), f);
   const actus = readdirSync(join(site, 'actualites')).filter((f) => f.endsWith('.html'));
   assert.ok(actus.length >= 5);
@@ -158,4 +158,16 @@ test('outils 2027 : plafonnement LMNP et plus-value (exemples des pages)', async
   assert.equal(pv.surtaxe(55000), 850);
   assert.equal(pv.abattementPS(22), 0.28);
   assert.equal(pv.abattementIR(22), 1);
+});
+
+test('comparateur de structures : moteur du site identique à celui de l’application', async () => {
+  const src = readFileSync(join(site, 'outils', 'structures.js'), 'utf8');
+  assert.match(src, /généré depuis src\/domain\/structures\.ts/);
+  const engine = new Function(`${src}\nreturn ImmoZenStructures;`)();
+  const app = await import('../src/domain/structures.ts');
+  const fromSite = engine.compareStructures(app.STRUCTURE_DEFAULTS).map((r: { key: string; wealth: number }) => [r.key, r.wealth]);
+  assert.deepEqual(fromSite, app.compareStructures(app.STRUCTURE_DEFAULTS).map((r) => [r.key, r.wealth]));
+  const page = readFileSync(join(site, 'outils', 'comparateur-lmnp-sci-is.html'), 'utf8');
+  assert.match(page, /<script src="structures\.js" defer><\/script>/);
+  assert.match(page, /id="calc-structures"/);
 });

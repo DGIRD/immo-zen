@@ -340,6 +340,14 @@ main > section.apercu { padding: clamp(2rem, 5vw, 3.5rem) 0 clamp(2.5rem, 6vw, 4
 .calc label.check { flex-direction: row; align-items: center; gap: .5rem; font-size: .95rem; color: var(--encre); }
 .tool-out { position: sticky; top: 5rem; background: var(--blanc); border: 1px solid var(--trait); border-radius: 4px; padding: 1.4rem; }
 .tool-out.blocked .calc-figure { color: var(--ardoise); }
+.tool-grid:has(#calc-structures) { grid-template-columns: 1fr; }
+.tool-grid:has(#calc-structures) .tool-out { position: static; }
+.tool-table { width: 100%; border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.tool-table th, .tool-table td { padding: .45rem .5rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--trait); }
+.tool-table thead th { background: var(--lichen); font-weight: 600; }
+.tool-table .num { text-align: right; white-space: nowrap; }
+.tool-table tr.best td { font-weight: 600; background: var(--lichen); }
+.tool-table tr.off td { color: var(--ardoise); }
 .tool-dl { margin: 1rem 0; display: grid; gap: 0; }
 .tool-dl div { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid var(--trait); font-size: .95rem; }
 .tool-dl dt { color: var(--ardoise); }
