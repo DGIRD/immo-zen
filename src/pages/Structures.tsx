@@ -11,7 +11,10 @@ import {
   compareStructures, STRUCTURE_DEFAULTS, STRUCTURE_HYPOTHESES, STRUCTURE_LABELS, structureInputsFromSimulation, structureVerdict,
   type StructureInputs,
 } from '../domain/structures.ts';
-import { Help, NumberInput, PageHeader, Section, Select } from '../ui/components.tsx';
+import { Checkbox, Help, KeyValue, NumberInput, PageHeader, Section, Select, Tabs } from '../ui/components.tsx';
+import { TRANSFER_DEFAULTS, transferCost, type TransferInputs } from '../domain/transfer.ts';
+import { patrimonyLines } from '../domain/patrimony.ts';
+import { todayParis } from '../domain/format.ts';
 import { href } from '../ui/router.ts';
 
 type NumKey = Exclude<keyof StructureInputs, 'exit'>;
@@ -27,7 +30,21 @@ const FIELDS: [NumKey, string, string][][] = [
 ];
 const GROUP_TITLES = ['Le bien et son financement', 'Les loyers et les charges', 'Votre situation'];
 
-export function StructuresPage({ propertyId }: { propertyId?: string }) {
+export function StructuresPage({ propertyId, tab: initialTab }: { propertyId?: string; tab?: 'projet' | 'transfert' }) {
+  const [tab, setTab] = useState<'projet' | 'transfert'>(initialTab ?? 'projet');
+  return (
+    <>
+      <PageHeader
+        title="Choisir la structure"
+        subtitle="Nom propre, LMNP, Jeanbrun, SCI à l’IS ou holding : impôts, effort mensuel et enrichissement net, de l’achat à la revente."
+      />
+      <Tabs tabs={[['projet', 'Nouveau projet'], ['transfert', 'Passer un bien détenu en société']]} value={tab} onChange={setTab} />
+      {tab === 'projet' ? <ProjectComparison propertyId={propertyId} /> : <TransferSimulation propertyId={propertyId} />}
+    </>
+  );
+}
+
+function ProjectComparison({ propertyId }: { propertyId?: string }) {
   const { data, simulatorDefaults } = useStore();
   const candidates = useMemo(() => data.properties
     .filter((p) => p.status !== 'archive')
@@ -48,10 +65,6 @@ export function StructuresPage({ propertyId }: { propertyId?: string }) {
 
   return (
     <>
-      <PageHeader
-        title="Choisir la structure"
-        subtitle="Nom propre, LMNP, Jeanbrun, SCI à l’IS ou holding : impôts, effort mensuel et enrichissement net, de l’achat à la revente."
-      />
       <Section title="Projet comparé">
         <div className="grid">
           <Select label="Reprendre la simulation d’un bien" value={source} onChange={pick} allowEmpty="Projet libre (valeurs d’exemple)"
@@ -98,6 +111,96 @@ export function StructuresPage({ propertyId }: { propertyId?: string }) {
             </Help>
           </>
         )}
+      </Section>
+    </>
+  );
+}
+
+type TransferNum = Exclude<keyof TransferInputs, 'regime' | 'prepaymentPenalty'>;
+const TRANSFER_FIELDS: [TransferNum, string, string][] = [
+  ['value', 'Valeur actuelle du bien', '€'], ['purchasePrice', 'Prix d’achat', '€'], ['purchaseFees', 'Frais d’achat', '€'],
+  ['yearsHeld', 'Années de détention', 'ans'], ['depreciationDeducted', 'Amortissements LMNP déjà déduits', '€'],
+  ['remainingLoan', 'Capital restant dû', '€'], ['loanRate', 'Taux du crédit actuel', '%'], ['annualResult', 'Loyers − charges − intérêts', '€ / an'],
+  ['transferDutiesRate', 'Droits de mutation', '%'], ['deedFeesRate', 'Frais d’acte', '%'], ['landShare', 'Part du terrain', '%'],
+  ['companyLoanRate', 'Taux du crédit de la société', '%'], ['companyFees', 'Frais annuels de la société', '€ / an'],
+  ['tmi', 'Tranche marginale d’imposition', '%'], ['otherLmnpDepreciation', 'Amortissement LMNP de vos autres meublés', '€ / an'],
+];
+
+function TransferSimulation({ propertyId }: { propertyId?: string }) {
+  const { data } = useStore();
+  const today = todayParis();
+  const owned = useMemo(() => data.properties.filter((p) => p.status === 'acquis' && (p.usage ?? 'locatif') === 'locatif'), [data.properties]);
+  const lines = useMemo(() => new Map(patrimonyLines(owned, today).map((l) => [l.id, l])), [owned, today]);
+  const fromProperty = (id: string | null): TransferInputs => {
+    const p = owned.find((x) => x.id === id);
+    if (!p) return TRANSFER_DEFAULTS;
+    const l = lines.get(p.id);
+    const price = p.acquisition_breakdown?.price ?? (p.acquisition_cost ? Math.round(p.acquisition_cost / 1.08) : TRANSFER_DEFAULTS.purchasePrice);
+    const years = p.acquired_at ? Math.max(0, (Date.parse(today) - Date.parse(p.acquired_at)) / (365.25 * 864e5)) : TRANSFER_DEFAULTS.yearsHeld;
+    const remaining = l?.remaining ?? 0;
+    const rate = p.loan_rate ?? TRANSFER_DEFAULTS.loanRate;
+    const charges = (p.property_tax_annual ?? 0) + (p.copro_charges_annual ?? 0) + (p.pno_annual ?? 0) + (p.management_annual ?? 0) + (p.gli_annual ?? 0) + (p.other_charges_annual ?? 0);
+    return {
+      ...TRANSFER_DEFAULTS,
+      regime: p.tax_regime === 'reel_foncier' || p.tax_regime === 'micro_foncier' ? 'nu' : 'lmnp',
+      value: l?.value ?? price,
+      purchasePrice: price,
+      purchaseFees: (p.acquisition_breakdown?.notary ?? 0) + (p.acquisition_breakdown?.agency ?? 0) || Math.round(price * 0.08),
+      yearsHeld: Math.round(years * 10) / 10,
+      depreciationDeducted: 0,
+      remainingLoan: remaining,
+      loanRate: rate,
+      annualResult: Math.round((p.estimated_rent ?? 0) * 12 - charges - remaining * rate / 100),
+      landShare: p.acquisition_breakdown?.land_pct ?? TRANSFER_DEFAULTS.landShare,
+    };
+  };
+  const [source, setSource] = useState<string | null>(propertyId && owned.some((p) => p.id === propertyId) ? propertyId : null);
+  const [inputs, setInputs] = useState<TransferInputs>(() => fromProperty(source));
+  const pick = (id: string | null) => { setSource(id); setInputs(fromProperty(id)); };
+  const r = useMemo(() => transferCost(inputs), [inputs]);
+  return (
+    <>
+      <Section title="Le bien à transférer">
+        <div className="grid">
+          <Select label="Bien détenu" value={source} onChange={pick} allowEmpty="Exemple (valeurs modifiables)" options={owned.map((p) => [p.id, p.title] as const)} wide />
+          <Select label="Régime actuel" value={inputs.regime} onChange={(v) => setInputs((i) => ({ ...i, regime: v ?? 'lmnp' }))}
+            options={[['lmnp', 'Location meublée (LMNP)'], ['nu', 'Location nue']] as const} />
+        </div>
+        <div className="grid">
+          {TRANSFER_FIELDS.map(([k, label, suffix]) => (
+            <NumberInput key={k} label={label} value={inputs[k]} onChange={(v) => setInputs((i) => ({ ...i, [k]: v ?? 0 }))} suffix={suffix} />
+          ))}
+        </div>
+        <Checkbox label="Indemnités de remboursement anticipé prévues au contrat de prêt" checked={inputs.prepaymentPenalty} onChange={(v) => setInputs((i) => ({ ...i, prepaymentPenalty: v }))} />
+        <Help>Les amortissements déjà déduits figurent dans le suivi de vos liasses (Impôts › Déclaration fiscale) ; ils augmentent la plus-value imposable en location meublée.</Help>
+      </Section>
+      <Section title="Résultat">
+        <p className="lead">{r.verdict}</p>
+        <div className="two-col">
+          <div>
+            <h3>Coût immédiat</h3>
+            <KeyValue items={[
+              ['Droits de mutation', money(r.duties)], ['Frais d’acte', money(r.deedFees)],
+              ['Plus-value imposable', money(r.capitalGain)], ['Impôt sur la plus-value', money(r.capitalGainTax)],
+              ['Indemnités de remboursement anticipé', money(r.prepayment)], ['Total', <strong key="t">{money(r.cost)}</strong>],
+            ]} />
+          </div>
+          <div>
+            <h3>Chaque année ensuite</h3>
+            <KeyValue items={[
+              ['Impôt actuel sur ce bien', money(r.taxToday)], ['Impôt sur les sociétés estimé', money(r.taxCompany)],
+              ['Intérêts en plus (nouveau crédit)', money(r.extraInterest)], ['Frais de la société', money(inputs.companyFees)],
+              ['Gain annuel', <strong key="g">{money(r.annualGain)}</strong>],
+              ['Rentabilisé en', r.paybackYears === null ? 'jamais' : `${Math.max(1, Math.round(r.paybackYears))} ans`],
+            ]} />
+          </div>
+        </div>
+        <Help label="Hypothèses du calcul">
+          Vente ou apport à la société taxés comme une vente : droits de mutation (6,32 % dans la plupart des départements) et frais d’acte. La plus-value privée
+          est imposée le jour du transfert, avec les abattements pour durée de détention et la réintégration des amortissements LMNP (loi de finances pour 2025).
+          La société emprunte la valeur du bien et les frais ; le crédit actuel est remboursé. L’impôt de sortie de la société n’est pas compté ici : voyez
+          l’onglet Nouveau projet pour une comparaison jusqu’à la revente. Estimation à valider avec un notaire et un expert-comptable.
+        </Help>
       </Section>
     </>
   );

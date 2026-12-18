@@ -86,7 +86,7 @@ export function App() {
     active = p?.status === 'acquis' ? 'biens' : 'prospection';
     if (b && !sc && sync.state === 'loading') page = <p className="muted">Chargement…</p>;
     else page = <SimulatorPage key={key} propertyId={p?.id} />;
-  } else if (a === 'structures') { active = 'structures'; page = <StructuresPage key={key} propertyId={route.query.get('bien') ?? undefined} />; }
+  } else if (a === 'structures') { active = 'structures'; page = <StructuresPage key={key} propertyId={route.query.get('bien') ?? undefined} tab={route.query.get('onglet') === 'transfert' ? 'transfert' : 'projet'} />; }
   else if (a === 'contacts') { active = 'contacts'; page = b ? <ContactDetailPage key={b} id={b} /> : <ContactsPage />; }
   else if (a === 'parametres') { active = 'parametres'; page = <SettingsPage />; }
   else if (a === 'locataires') { active = 'locataires'; page = <LeasesPage key={key} tab={route.query.get('onglet') === 'locataires' ? 'locataires' : 'baux'} />; }
