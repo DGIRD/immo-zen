@@ -123,6 +123,36 @@
   });
 
   // ---------- 1 ter. Plafonnement des amortissements LMNP 2027
+  // ---------- Comparateur de structures (moteur partagé avec l'application : structures.js)
+  wire($('calc-structures'), (f) => {
+    const S = window.ImmoZenStructures;
+    if (!S) return;
+    const i = {
+      price: num(f.get('prix')), acquisitionFees: num(f.get('frais')), works: num(f.get('travaux')), furniture: num(f.get('mobilier')),
+      landShare: num(f.get('terrain')), downPayment: num(f.get('apport')), rate: num(f.get('taux')), loanYears: num(f.get('duree')),
+      insuranceRate: num(f.get('assurance')), furnishedRent: num(f.get('loyer_meuble')), unfurnishedRent: num(f.get('loyer_nu')),
+      charges: num(f.get('charges')), rentGrowth: num(f.get('revalo')), priceGrowth: num(f.get('valo')), horizon: num(f.get('horizon')),
+      tmi: num(f.get('tmi')), otherLmnpDepreciation: num(f.get('autres_amort')), jeanbrunDiscount: num(f.get('decote')),
+      lmnpFees: num(f.get('frais_lmnp')), companyFees: num(f.get('frais_societe')), companySetup: num(f.get('creation')),
+      exit: f.get('sortie') === 'conservation' ? 'conservation' : 'revente',
+    };
+    if (i.price <= 0) { set('st-result', '—'); set('st-verdict', 'Saisissez le prix du bien.'); return; }
+    const rs = S.compareStructures(i);
+    const best = rs.find((r) => r.eligible);
+    set('st-result', best ? S.STRUCTURE_LABELS[best.key].short : '—');
+    set('st-verdict', S.structureVerdict(rs));
+    const body = $('st-rows');
+    body.replaceChildren(...rs.map((r) => {
+      const tr = document.createElement('tr');
+      if (r === best) tr.className = 'best'; else if (!r.eligible) tr.className = 'off';
+      const cells = [S.STRUCTURE_LABELS[r.key].label, eur.format(Math.round(r.taxDuring)), `${eur.format(Math.round(r.monthlyCash))} / mois`, eur.format(Math.round(r.taxAtExit)), r.eligible ? eur.format(Math.round(r.wealth)) : 'non accessible'];
+      cells.forEach((c, k) => { const td = document.createElement('td'); td.textContent = c; if (k) td.className = 'num'; tr.appendChild(td); });
+      return tr;
+    }));
+    const warn = $('st-warnings');
+    warn.replaceChildren(...rs.flatMap((r) => r.warnings.map((w) => { const li = document.createElement('li'); li.textContent = `${S.STRUCTURE_LABELS[r.key].short} : ${w}`; return li; })));
+  });
+
   wire($('calc-lmnp2027'), (f) => {
     const biens = [1, 2, 3].map((i) => ({ base: num(f.get(`b${i}_base`)), duree: num(f.get(`b${i}_duree`)), tourisme: f.get(`b${i}_type`) === 'tourisme' }));
     const r = window.ImmoZenLmnp2027.calcul({ biens, resultat: num(f.get('resultat')), stock: num(f.get('stock')), tmi: num(f.get('tmi')) / 100 });

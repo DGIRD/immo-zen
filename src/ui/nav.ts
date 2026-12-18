@@ -29,6 +29,7 @@ export const SECTIONS: { key: Section; label: string; path: string; adminOnly?: 
 export const NAV: NavItem[] = [
   { key: 'dashboard', label: 'Tableau de bord', path: '/', section: 'accueil' },
   { key: 'prospection', label: 'Prospection', path: '/prospection', section: 'prospection' },
+  { key: 'structures', label: 'Choisir la structure', path: '/structures', section: 'prospection' },
   { key: 'biens', label: 'Mes biens', path: '/biens', section: 'biens' },
   { key: 'locataires', label: 'Locataires et baux', path: '/locataires', section: 'biens' },
   { key: 'candidatures', label: 'Candidatures', path: '/candidatures', section: 'biens' },

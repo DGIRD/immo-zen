@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { BRAND_SVG, siteHeader } from './site-header.mjs';
 import { TOOLS, toolPage, toolsIndex } from './outils.mjs';
 import { optinForm } from './optin.mjs';
+import { buildSync } from 'esbuild';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const srcDir = join(root, 'content/guides');
@@ -295,6 +296,13 @@ const prevVal = irl[`${Number(ly) - 1}-T${lq}`];
 const fr = (x) => String(x).replace('.', ',');
 const lastIrl = `Le dernier indice publié dans ce calculateur est celui du ${lq === '1' ? '1er' : `${lq}e`} trimestre ${ly} : ${fr(irl[lastKey])}, soit ${fr(((irl[lastKey] / prevVal - 1) * 100).toFixed(2))} % sur un an (${fr(prevVal)} un an plus tôt).`;
 writeFileSync(join(outilsDir, 'irl.js'), `/* Indices de référence des loyers (INSEE), repris de src/domain/irl.ts par scripts/guides.mjs. */\nwindow.IRL_VALUES = ${JSON.stringify(irl)};\n`);
+// Comparateur de structures : même moteur que l'application (src/domain/structures.ts), mis en paquet pour le site.
+buildSync({
+  entryPoints: [join(root, 'src/domain/structures.ts')], bundle: true, format: 'iife', globalName: 'ImmoZenStructures',
+  target: ['es2019'], minify: false, legalComments: 'none', outfile: join(outilsDir, 'structures.js'),
+  banner: { js: '/* Immo-Zen — comparateur de structures, généré depuis src/domain/structures.ts par scripts/guides.mjs. Ne pas modifier. */' },
+  logLevel: 'warning',
+});
 const TOOLS_DATE_FR = '9 novembre 2026';
 // Contenus chiffrés des pages outils, générés à partir des mêmes données que les calculettes.
 const toolTokens = {};

@@ -519,6 +519,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
                 <div><dt>Capital remboursé année 1</dt><dd>{money(r.year1PrincipalRepaid)}</dd></div>
               </dl>
               <Help>Le capital remboursé n’est pas une charge : il diminue la trésorerie mais constitue votre patrimoine. Aucune fiscalité n’est calculée.</Help>
+              {linkedProperty && <p className="small"><a href={href(`/structures?bien=${linkedProperty.id}`)}>LMNP, SCI à l’IS ou Jeanbrun ? Comparer la fiscalité de ce bien jusqu’à la revente →</a></p>}
               {r.warnings.length > 0 && <ul className="warnings">{r.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
               {sensitivity && sensitivity.length > 0 && (
                 <div className="sensitivity">

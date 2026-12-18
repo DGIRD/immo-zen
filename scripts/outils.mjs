@@ -16,6 +16,87 @@ const faq = (items) => items.map(([q, r]) => `<details><summary>${q}</summary><p
 
 export const TOOLS = [
   {
+    slug: 'comparateur-lmnp-sci-is',
+    short: 'LMNP, SCI à l’IS ou Jeanbrun ?',
+    title: 'LMNP, SCI à l’IS ou Jeanbrun : comparateur gratuit',
+    updated: '2026-12-18',
+    h1: 'LMNP, SCI à l’IS, holding ou Jeanbrun : quelle structure pour votre investissement ?',
+    description: 'Comparez gratuitement six façons de détenir un bien locatif, de l’achat à la revente : location nue au réel, micro-BIC, LMNP au réel plafonné en 2027, Jeanbrun, SCI à l’IS avec ou sans holding. Impôts, effort mensuel et enrichissement net. Sans inscription.',
+    pitch: 'Impôts pendant la détention, impôts à la revente et enrichissement net pour six structures, avec le plafonnement LMNP du budget 2027.',
+    card: 'Nu, micro-BIC, LMNP réel, Jeanbrun, SCI à l’IS, holding : la structure qui vous enrichit le plus.',
+    script: 'structures.js',
+    guides: [['sci-a-l-is', 'Investir en SCI à l’IS'], ['location-nue-ou-meublee-lmnp', 'Location nue ou meublée : quel régime fiscal ?']],
+    form: `<form class="calc tool-form" id="calc-structures" aria-labelledby="form-title">
+          <h2 id="form-title">Le bien et son financement</h2>
+          <div class="calc-grid">
+            ${field('Prix du bien (frais d’agence inclus)', 'prix', '200000', '€')}
+            ${field('Frais de notaire', 'frais', '15000', '€')}
+            ${field('Travaux', 'travaux', '10000', '€')}
+            ${field('Mobilier (location meublée)', 'mobilier', '6000', '€')}
+            ${field('Part du terrain', 'terrain', '20', '%')}
+            ${field('Apport', 'apport', '20000', '€')}
+            ${field('Taux du crédit', 'taux', '3,6', '%')}
+            ${select('Durée du crédit', 'duree', opt([[15, '15 ans'], [20, '20 ans'], [25, '25 ans']], 20))}
+            ${field('Assurance emprunteur', 'assurance', '0,30', '% / an')}
+          </div>
+          <h2>Les loyers et les charges</h2>
+          <div class="calc-grid">
+            ${field('Loyers en meublé, vacance déduite', 'loyer_meuble', '12000', '€ / an')}
+            ${field('Loyers en location nue, vacance déduite', 'loyer_nu', '10500', '€ / an')}
+            ${field('Charges non récupérables', 'charges', '2800', '€ / an')}
+            ${field('Hausse annuelle des loyers et charges', 'revalo', '1,5', '%')}
+            ${field('Hausse annuelle du prix du bien', 'valo', '1,5', '%')}
+          </div>
+          <h2>Votre situation</h2>
+          <div class="calc-grid">
+            ${select('Durée de détention', 'horizon', opt([[10, '10 ans'], [15, '15 ans'], [20, '20 ans'], [25, '25 ans'], [30, '30 ans']], 20))}
+            ${select('À la fin', 'sortie', opt([['revente', 'Je revends le bien'], ['conservation', 'Je garde le bien (transmission)']], 'revente'))}
+            ${select('Tranche marginale d’imposition', 'tmi', opt([[0, '0 %'], [11, '11 %'], [30, '30 %'], [41, '41 %'], [45, '45 %']], 30))}
+            ${field('Amortissement LMNP déjà déduit par vos autres meublés', 'autres_amort', '0', '€ / an')}
+            ${field('Décote du loyer Jeanbrun', 'decote', '15', '%')}
+            ${field('Comptabilité LMNP au réel', 'frais_lmnp', '400', '€ / an')}
+            ${field('Frais annuels de la société', 'frais_societe', '1500', '€ / an')}
+            ${field('Création de la société', 'creation', '1200', '€')}
+          </div>
+          <p class="small">Le plafond LMNP de 10 000 € vaut pour l’ensemble du foyer : indiquez l’amortissement que vos autres meublés au réel déduisent déjà. Les frais de la société comprennent l’expert-comptable, la banque et la CFE.</p>
+        </form>`,
+    out: `<div class="tool-out" aria-live="polite">
+          <p class="calc-label">La structure qui vous enrichit le plus</p>
+          <p class="calc-figure" id="st-result">—</p>
+          <p class="calc-verdict" id="st-verdict"></p>
+          <div class="table-scroll"><table class="tool-table">
+            <thead><tr><th>Structure</th><th class="num">Impôts pendant la détention</th><th class="num">Effort mensuel moyen</th><th class="num">Impôts à la sortie</th><th class="num">Enrichissement net</th></tr></thead>
+            <tbody id="st-rows"></tbody>
+          </table></div>
+          <ul class="small" id="st-warnings"></ul>
+          <div class="calc-cta">
+            <p>Dans Immo-Zen, chaque bien de votre prospection se compare structure par structure, avec ses vrais chiffres.</p>
+            <a class="btn btn-main" href="../app/">Essayer Immo-Zen gratuitement 30 jours</a>
+          </div>
+          ${share}
+        </div>`,
+    body: `<h2 id="pourquoi">Pourquoi la question se pose en 2027</h2>
+<p>Le budget 2027 limite l’amortissement des loueurs en meublé non professionnels à 2,5 % de la valeur du bien et à 10 000 € par an et par foyer, y compris pour les locations déjà en place. Le dispositif Jeanbrun, qui remplace le Pinel, impose un loyer plafonné et un engagement de 9 ans. Pour un premier bien, le LMNP au réel reste souvent le meilleur choix. Quand le foyer accumule les biens, ou paie déjà 41 % d’impôt marginal, la société à l’impôt sur les sociétés mérite d’être chiffrée.</p>
+<h2 id="methode">Comment le comparateur calcule</h2>
+<ul>
+<li><strong>Enrichissement net</strong> = trésorerie cumulée après impôts pendant la détention + somme nette à la revente (prix − crédit restant − impôts) − apport.</li>
+<li><strong>Location nue au réel</strong> : revenus fonciers à votre tranche + 17,2 %, déficit imputable sur le revenu global jusqu’à 10 700 €. La SCI à l’IR donne le même résultat.</li>
+<li><strong>Micro-BIC</strong> : abattement de 50 % sur les loyers meublés, sans amortissement.</li>
+<li><strong>LMNP au réel</strong> : charges et intérêts déduits, bâti amorti sur 30 ans dans la limite de 2,5 % et 10 000 € par foyer, mobilier et travaux hors plafond. À la revente, les amortissements déduits augmentent la plus-value.</li>
+<li><strong>Jeanbrun</strong> : loyer nu diminué de la décote, amortissement de 3,5 % de 80 % du prix (neuf, loyer intermédiaire), plafonné à 10 000 € par an.</li>
+<li><strong>SCI à l’IS</strong> : impôt de 15 % jusqu’à 42 500 € de bénéfice, 25 % au-delà, bâti amorti sur 30 ans sans plafond. À la revente, la plus-value est calculée sur la valeur nette comptable, puis le reste est versé en dividendes (PFU de 31,4 %), sauf si une holding le garde pour réinvestir.</li>
+</ul>
+<h2 id="lire">Bien lire le résultat</h2>
+<p>La SCI à l’IS paie peu ou pas d’impôt pendant la détention, mais beaucoup à la revente. Elle gagne surtout quand l’argent reste dans une holding pour être réinvesti, quand le bien est conservé longtemps, ou quand le plafond LMNP du foyer est déjà consommé. Le choix « Je garde le bien » montre le patrimoine sans impôt de sortie : utile pour un projet de transmission.</p>
+<h2 id="faq">Questions fréquentes</h2>
+${faq([
+  ['Faut-il passer ses biens LMNP actuels en société ?', 'Rarement : l’apport ou la vente à une société coûte des droits de mutation (environ 6 % à 6,5 % du prix) et déclenche la plus-value. Les amortissements accumulés avant 2027 restent en outre déductibles jusqu’en 2036. La question se pose surtout pour les biens suivants.'],
+  ['Une SCI peut-elle louer en meublé ?', 'Oui, si elle opte pour l’impôt sur les sociétés : la location meublée est une activité commerciale. Une SCI à l’IR qui loue en meublé de façon habituelle risque d’être soumise à l’IS d’office.'],
+  ['Le résultat vaut-il conseil ?', 'Non. C’est une simulation à partir d’hypothèses générales. Le choix d’une structure dépend de toute votre situation : faites-le valider par un expert-comptable ou un avocat fiscaliste.'],
+  ['Le plafonnement LMNP est-il définitif ?', 'Il figure dans le budget 2027 adopté fin décembre 2026 et doit encore passer le Conseil constitutionnel avant la promulgation. Le comparateur sera mis à jour avec le texte définitif.'],
+])}`,
+  },
+  {
     slug: 'simulateur-cash-flow',
     short: 'Simulateur de cash-flow',
     title: 'Simulateur de cash-flow locatif gratuit (crédit et charges)',

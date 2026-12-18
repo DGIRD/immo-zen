@@ -1265,3 +1265,5 @@ main.content:focus { outline: none; }
 .receipt-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .4rem .6rem; margin-top: .5rem; }
 .receipt-fields label { display: grid; gap: .15rem; font-size: .85rem; }
 .receipt-fields input, .receipt-fields select { width: 100%; min-width: 0; }
+.structures-table tbody tr.best th, .structures-table tbody tr.best td { background: var(--vert-tint); color: var(--vert); font-weight: 600; }
+.structures-table td { text-align: right; white-space: nowrap; }

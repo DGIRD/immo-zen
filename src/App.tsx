@@ -18,6 +18,7 @@ import { PropertyFormPage } from './pages/PropertyForm.tsx';
 import { ProspectionPage } from './pages/Prospection.tsx';
 import { SettingsPage } from './pages/Settings.tsx';
 import { SimulatorPage } from './pages/Simulator.tsx';
+import { StructuresPage } from './pages/Structures.tsx';
 import { DocumentsPage } from './pages/rental/Documents.tsx';
 import { ExpensesPage } from './pages/rental/Expenses.tsx';
 import { LeaseDetailPage } from './pages/rental/LeaseDetail.tsx';
@@ -85,7 +86,8 @@ export function App() {
     active = p?.status === 'acquis' ? 'biens' : 'prospection';
     if (b && !sc && sync.state === 'loading') page = <p className="muted">Chargement…</p>;
     else page = <SimulatorPage key={key} propertyId={p?.id} />;
-  } else if (a === 'contacts') { active = 'contacts'; page = b ? <ContactDetailPage key={b} id={b} /> : <ContactsPage />; }
+  } else if (a === 'structures') { active = 'structures'; page = <StructuresPage key={key} propertyId={route.query.get('bien') ?? undefined} />; }
+  else if (a === 'contacts') { active = 'contacts'; page = b ? <ContactDetailPage key={b} id={b} /> : <ContactsPage />; }
   else if (a === 'parametres') { active = 'parametres'; page = <SettingsPage />; }
   else if (a === 'locataires') { active = 'locataires'; page = <LeasesPage key={key} tab={route.query.get('onglet') === 'locataires' ? 'locataires' : 'baux'} />; }
   else if (a === 'baux' && b === 'nouveau') { active = 'locataires'; page = <LeaseFormPage key={key} propertyId={route.query.get('bien') ?? undefined} />; }
