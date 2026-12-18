@@ -23,6 +23,10 @@ verify_jwt = true
 # Appelée par l'application avec la session de l'utilisateur.
 verify_jwt = true
 
+[functions.justificatif]
+# Appelée par l'application avec la session de l'utilisateur (lecture d'une photo de ticket ou d'une facture).
+verify_jwt = true
+
 [functions.tdfc]
 # Appelée par l'application avec la session de l'utilisateur ; signe avec la clé secrète TDFC_PRIVATE_KEY.
 verify_jwt = true

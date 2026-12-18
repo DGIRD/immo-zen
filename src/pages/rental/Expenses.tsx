@@ -6,6 +6,7 @@ import { downloadBlob, stamp, toCsv, toXlsx, type ExportColumn } from '../../dom
 import { date, money2, todayParis } from '../../domain/format.ts';
 import { defaultNature, monthLabel, EXPENSE_CATEGORY_LABELS, EXPENSE_NATURE_LABELS, expenseTotals, isIncome, MAIN_EXPENSE_CATEGORIES, OTHER_EXPENSE_CATEGORIES } from '../../domain/rental.ts';
 import { ExpenseImportDialog } from './ExpenseImport.tsx';
+import { ReceiptImportDialog } from './ReceiptImport.tsx';
 import { IncomeCleanupDialog } from './IncomeCleanup.tsx';
 import { ExpensePie } from './ExpensePie.tsx';
 import { inPeriod, PERIOD_RE, periodLabel, PeriodSelect } from './PeriodSelect.tsx';
@@ -18,6 +19,8 @@ import { GridEditor, type GridColumn } from '../../ui/GridEditor.tsx';
 import { expenseDuplicates, findDuplicates, sameExpense } from '../../domain/duplicates.ts';
 import { Button, EmptyState, Help, MobileFold, Modal, NumberInput, PageHeader, Select, TextArea, TextInput, useConfirm, useNarrow, ExportMenu } from '../../ui/components.tsx';
 import { checkFile, openDocument, useUpload } from './Documents.tsx';
+import { readReceiptFile } from './receiptRead.ts';
+import { matchProperty } from '../../../supabase/functions/_shared/receipt.ts';
 
 const CATS = [...MAIN_EXPENSE_CATEGORIES, ...OTHER_EXPENSE_CATEGORIES].map((k) => [k, EXPENSE_CATEGORY_LABELS[k]] as [ExpenseCategory, string]);
 /** Ancienne recette « Loyer » : catégorie gardée pour l'afficher, plus proposée à la saisie (loyers dans Loyers et paiements). */
@@ -37,6 +40,8 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
   const [edit, setEdit] = useState<Expense | 'new' | null>(() => (!propertyId && new URLSearchParams(location.hash.split('?')[1] ?? '').get('ajout') === 'depense' ? 'new' : null));
   // ?ajout=releve (menu « + Nouveau », tableau de bord) : ouvre directement l'import du relevé bancaire
   const [importing, setImporting] = useState(() => new URLSearchParams(location.hash.split('?')[1] ?? '').get('ajout') === 'releve');
+  // ?ajout=justificatif : ouvre directement le scan des tickets et factures
+  const [scanning, setScanning] = useState(() => new URLSearchParams(location.hash.split('?')[1] ?? '').get('ajout') === 'justificatif');
   // filtres de l'écran Dépenses retrouvés au prochain passage (pas dans la fiche d'un bien)
   const narrow = useNarrow();
   const remember = propertyId ? null : 'depenses';
@@ -150,6 +155,7 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
     <>
       <PageHeader title="Dépenses" subtitle="Dépenses par bien, avec justificatif, part récupérable et nature (charge, immobilisation, capital, trésorerie)."
         actions={<>
+          <Button disabled={!owned.length} onClick={() => setScanning(true)} title="Photo d’un ticket de caisse ou factures (PDF, photos), plusieurs à la fois : une ligne de dépense par document">Scanner un ticket ou une facture</Button>
           <Button disabled={!owned.length} onClick={() => setImporting(true)} title="Dépenses et loyers du même relevé, en une fois">Importer un relevé (Excel, CSV)</Button>
           <Button variant="primary" disabled={!owned.length} title={owned.length ? undefined : 'Ajoutez d’abord un bien dans Mes biens'} onClick={() => setEdit('new')}>Ajouter une dépense</Button>
         </>} />
@@ -203,6 +209,7 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
       <Help>La nature d’une dépense sert au suivi ; elle ne vaut pas qualification fiscale. Faites valider les cas particuliers (travaux, mobilier) par un professionnel.</Help>
       <ExpenseDialog expense={edit} onClose={() => setEdit(null)} propertyId={property || propertyId} />
       <ExpenseImportDialog open={importing} onClose={() => setImporting(false)} />
+      <ReceiptImportDialog open={scanning} onClose={() => setScanning(false)} propertyId={property || propertyId} />
       <IncomeCleanupDialog open={cleanup} items={incomeDups} titles={titles} onClose={() => setCleanup(false)} />
       {dialog}
     </>
@@ -221,8 +228,31 @@ export function ExpenseDialog({ expense, onClose, propertyId }: { expense: Expen
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [dups, setDups] = useState<Expense[] | null>(null);
+  const [reading, setReading] = useState(false);
   const k = existing?.id ?? (expense === 'new' ? 'new' : null);
   if (k !== key) { setKey(k); setD(existing ? { ...existing } : blank()); setFile(null); setErr(null); setDups(null); }
+
+  /** Montant, date, fournisseur et catégorie lus sur le justificatif choisi (nouvelle dépense) ; les champs restent modifiables. */
+  async function fillFromFile(f: File) {
+    setReading(true); setErr(null);
+    try {
+      const res = await readReceiptFile(f, store.repo.mode === 'demo' ? null : store.repo.platform.readReceipt.bind(store.repo.platform));
+      const r = res.receipt;
+      setFile(res.file);
+      const prop = matchProperty(r.address, owned);
+      setD((x) => ({ ...x,
+        ...(prop ? { property_id: prop } : {}),
+        ...(r.date ? { expense_date: r.date, paid_on: r.paid === false ? null : r.date } : {}),
+        ...(r.amount !== null && !x.amount ? { amount: r.amount } : {}),
+        ...(r.category ? { category: r.category, nature: defaultNature(r.category) } : {}),
+        ...(r.supplier && !x.supplier ? { supplier: r.supplier } : {}),
+        ...(r.label && !x.label ? { label: r.label } : {}),
+        ...(r.paid === false ? { payment_status: 'a_payer' as const, paid_on: null } : {}),
+      }));
+      if (res.how === 'manuel') setErr(res.note ?? 'Justificatif non lu : complétez la saisie.');
+      else store.notify('Saisie préremplie depuis le justificatif : vérifiez-la avant d’enregistrer.');
+    } finally { setReading(false); }
+  }
   const set = <K extends keyof Expense>(f: K, v: Expense[K] | null | undefined) => { setDups(null); setD((x) => ({ ...x, [f]: v })); };
 
   async function save() {
@@ -258,7 +288,7 @@ export function ExpenseDialog({ expense, onClose, propertyId }: { expense: Expen
 
   return (
     <Modal open={!!expense} wide title={existing ? 'Modifier la dépense' : 'Ajouter une dépense'} onClose={onClose}
-      footer={<><Button onClick={onClose}>Annuler</Button><Button variant="primary" disabled={busy} onClick={() => void save()}>{busy ? 'Enregistrement…' : dups ? 'Enregistrer quand même' : 'Enregistrer'}</Button></>}>
+      footer={<><Button onClick={onClose}>Annuler</Button><Button variant="primary" disabled={busy || reading} onClick={() => void save()}>{busy ? 'Enregistrement…' : dups ? 'Enregistrer quand même' : 'Enregistrer'}</Button></>}>
       <div className="grid">
         <Select label="Bien" value={d.property_id || null} onChange={(v) => set('property_id', v ?? '')} allowEmpty="Choisir…" options={owned.map((p) => [p.id, p.title] as const)} />
         <TextInput label="Date" type="date" value={d.expense_date} onChange={(v) => set('expense_date', v)} />
@@ -281,8 +311,9 @@ export function ExpenseDialog({ expense, onClose, propertyId }: { expense: Expen
             const m = f ? checkFile(f) : null;
             setErr(m);
             setFile(f && !m ? f : null);
+            if (f && !m && !existing) void fillFromFile(f);
           }} />
-          <small className="muted">Enregistré dans Documents (catégorie Facture), 20 Mo maximum.</small>
+          <small className="muted">{reading ? 'Lecture du justificatif…' : existing ? 'Enregistré dans Documents (catégorie Facture), 20 Mo maximum.' : 'Photo ou PDF : montant, date et fournisseur sont lus pour préremplir la saisie. Enregistré dans Documents (catégorie Facture), 20 Mo maximum.'}</small>
         </div>
         <TextArea label="Notes" value={d.notes} onChange={(v) => set('notes', v || null)} rows={2} />
       </div>

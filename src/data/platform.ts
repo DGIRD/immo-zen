@@ -6,6 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { RepoError } from './repo.ts';
 import type { DvfEstimate, DvfType } from '../../supabase/functions/_shared/dvf.ts';
 import type { ListingData } from '../../supabase/functions/_shared/listing.ts';
+import type { ReceiptData, ReceiptMedia } from '../../supabase/functions/_shared/receipt.ts';
 import { demoPlan, type PlanInfo, type TierCode } from '../domain/plans.ts';
 import { createDemoMarket, createSupabaseMarket, type MarketApi } from './market.ts';
 import { todayParis } from '../domain/format.ts';
@@ -77,6 +78,8 @@ export interface PlatformApi {
   dvf(payload: { citycode: string; type: DvfType; surface: number; rooms: number | null; lat: number | null; lon: number | null }): Promise<DvfEstimate | null>;
   /** Lecture d'une annonce par la fonction serveur « annonce » : lien de la page, ou texte collé (lecture assistée). */
   readListing(payload: { url: string } | { text: string }): Promise<{ listing: ListingData; url: string | null; assisted: boolean }>;
+  /** Lecture assistée d'un justificatif (photo de ticket, facture PDF) par la fonction serveur « justificatif ». */
+  readReceipt(payload: { data: string; media_type: ReceiptMedia }): Promise<ReceiptData>;
   /** null : tables du lot 3 absentes (migration non exécutée). */
   state(): Promise<PlatformState | null>;
   checkout(plan: Plan['code']): Promise<string>;
@@ -181,6 +184,17 @@ export function createSupabasePlatform(sb: SupabaseClient): PlatformApi {
       }
       return data as { listing: ListingData; url: string | null; assisted: boolean };
     },
+    async readReceipt(payload) {
+      const { data, error } = await sb.functions.invoke('justificatif', { body: payload });
+      if (error) {
+        const ctx = (error as { context?: Response }).context;
+        if (!ctx || ctx.status === 404 || ctx.status === 503) throw new FunctionUnavailable('Lecture automatique des justificatifs pas encore activée : complétez les lignes à la main.');
+        let msg = 'Lecture automatique impossible pour ce fichier : complétez la ligne à la main.';
+        try { const j = await ctx.json(); if (j?.error) msg = j.error; } catch { /* corps illisible */ }
+        throw new RepoError(msg);
+      }
+      return (data as { receipt: ReceiptData }).receipt;
+    },
     async state() {
       const acc = await sb.rpc('iz_my_access').maybeSingle();
       if (missing(acc.error)) return null;
@@ -283,6 +297,7 @@ export function createDemoPlatform(storage: Storage, userId: () => string | null
     async ask() { throw new AssistantUnavailable('Mode démonstration : aide intégrée seulement.'); },
     async dvf() { throw new FunctionUnavailable('Mode démonstration.'); },
     async readListing() { throw new FunctionUnavailable('Mode démonstration : la page de l’annonce n’est pas téléchargée. Collez le texte de l’annonce.'); },
+    async readReceipt() { throw new FunctionUnavailable('Mode démonstration : pas de lecture automatique des photos. Les PDF contenant du texte sont lus ; complétez les autres lignes à la main.'); },
     async state() {
       const d = read();
       return { access: { has_access: true, reason: 'administrateur', until: null, is_admin: true, enforce: d.config.enforce_subscription }, config: d.config, plans: d.plans, subscription: null, supportUntil: d.supportUntil,

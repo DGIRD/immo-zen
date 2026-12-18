@@ -50,6 +50,7 @@ function useDismiss(open: boolean, close: () => void) {
 export const ADD_ACTIONS: [string, string, string][] = [
   ['Paiement de loyer', '/loyers?ajout=paiement', 'Loyer reçu d’un locataire'],
   ['Dépense', '/depenses?ajout=depense', 'Facture, taxe, travaux…'],
+  ['Ticket ou facture à scanner', '/depenses?ajout=justificatif', 'Photo ou PDF lus automatiquement, plusieurs à la fois'],
   ['Relevé bancaire', '/depenses?ajout=releve', 'Dépenses et loyers du relevé, en une fois'],
   ['Bien détenu', '/bien/nouveau?mode=owned', 'Un logement que vous possédez'],
   ['Bien en prospection', '/bien/nouveau', 'Une annonce à étudier'],

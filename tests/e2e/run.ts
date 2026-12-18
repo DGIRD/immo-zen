@@ -893,6 +893,58 @@ async function main() {
     await back.waitFor({ state: 'detached' });
   });
 
+  await step('tickets et factures : plusieurs documents à la fois, PDF lu sur place, photo à compléter, dépenses avec justificatif', async () => {
+    const { PDFDocument, StandardFonts } = await import('pdf-lib');
+    const pdf = await PDFDocument.create();
+    const pg = pdf.addPage([400, 500]);
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    ['Plomberie Martin SARL', 'FACTURE N° 2026-118', 'Date de la facture : 05/12/2026', 'Remplacement joint robinet', 'Total HT 250,00', 'TVA 10 % 25,00', 'Net à payer 275,00 €', 'Facture acquittée le 05/12/2026']
+      .forEach((t, i) => pg.drawText(t, { x: 30, y: 460 - i * 22, size: 12, font }));
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    await page.goto(url + '#/depenses');
+    const before = await page.locator('table.dt-table tbody tr').count();
+    await page.getByRole('button', { name: 'Scanner un ticket ou une facture' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Scanner des tickets et factures' });
+    await dlg.getByText('Prendre une photo').waitFor();
+    await dlg.getByLabel('Choisir des tickets ou factures').setInputFiles([
+      { name: 'facture-plombier.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) },
+      { name: 'ticket.png', mimeType: 'image/png', buffer: png },
+      { name: 'notes.exe', mimeType: 'application/x-msdownload', buffer: Buffer.from('MZ') },
+    ]);
+    await dlg.getByText(/notes\.exe/).first().waitFor(); // fichier refusé, signalé
+    const items = dlg.locator('.receipt-item');
+    await items.nth(0).getByText('lu dans le PDF').waitFor();
+    const first = items.nth(0);
+    assert.equal(await first.getByLabel(/Montant TTC/).inputValue(), '275');
+    assert.equal(await first.getByLabel('Date').inputValue(), '2026-12-05');
+    assert.equal(await first.getByLabel('Fournisseur').inputValue(), 'Plomberie Martin SARL');
+    assert.equal(await first.getByLabel('Paiement').inputValue(), 'paye');
+    const second = items.nth(1);
+    await second.getByText('à compléter').waitFor();
+    await first.getByLabel('Bien').selectOption({ label: 'Parking détenu' });
+    await second.getByLabel('Bien').selectOption({ label: 'Parking détenu' });
+    await second.getByText('Indiquez le montant').waitFor();
+    await second.getByLabel(/Montant TTC/).fill('12,40');
+    await second.getByLabel('Fournisseur').fill('Quincaillerie du coin');
+    await page.screenshot({ path: join(out, '70b-scan-tickets-factures.png'), fullPage: true });
+    await dlg.getByRole('button', { name: /^Créer 2 dépenses/ }).click();
+    await page.getByText(/2 dépenses créées/).waitFor();
+    await dlg.waitFor({ state: 'hidden' });
+    await page.locator('label.inline-select', { hasText: 'Période' }).locator('select').selectOption('annee:2026').catch(() => undefined);
+    const row = page.locator('table.dt-table tbody tr', { hasText: '275,00' });
+    await row.waitFor();
+    assert.ok(await row.getByRole('button', { name: 'Voir' }).count() === 1, 'justificatif joint à la dépense');
+    assert.ok(await page.locator('table.dt-table tbody tr').count() >= before, 'lignes ajoutées');
+    // une dépense seule : le justificatif choisi préremplit la saisie
+    await page.getByRole('button', { name: 'Ajouter une dépense' }).first().click();
+    const one = page.locator('dialog[open]');
+    await one.locator('#exp-file').setInputFiles({ name: 'facture.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) });
+    await page.getByText('Saisie préremplie depuis le justificatif').waitFor();
+    assert.equal(await one.getByLabel('Fournisseur').inputValue(), 'Plomberie Martin SARL');
+    assert.equal(await one.getByLabel('Date', { exact: true }).inputValue(), '2026-12-05');
+    await one.getByRole('button', { name: 'Annuler' }).click();
+  });
+
   await step('import d’un relevé collé depuis Excel : catégories, logement, anti-doublon', async () => {
     const T = (...c: string[]) => c.join('\t');
     const text = [
@@ -2123,6 +2175,11 @@ async function main() {
     await page.getByRole('button', { name: 'Nouveau' }).first().click();
     await page.getByRole('menuitem', { name: /Relevé bancaire/ }).click();
     await page.getByRole('heading', { name: 'Importer un relevé bancaire (dépenses et loyers)' }).waitFor();
+    await page.keyboard.press('Escape');
+    // tickets et factures : entrée directe depuis « + Nouveau »
+    await page.getByRole('button', { name: 'Nouveau' }).first().click();
+    await page.getByRole('menuitem', { name: /Ticket ou facture/ }).click();
+    await page.getByRole('heading', { name: 'Scanner des tickets et factures' }).waitFor();
     await page.keyboard.press('Escape');
   });
 
