@@ -134,12 +134,20 @@ test('outils 2027 : plafonnement LMNP et plus-value (exemples des pages)', async
   const load = (f: string, name: string) => { const m = req(join(site, 'outils', f)); return m?.calcul ? m : g[name]; };
   g.ImmoZenLmnp2027 = load('lmnp-2027.js', 'ImmoZenLmnp2027');
   g.ImmoZenPlusValue = load('plus-value.js', 'ImmoZenPlusValue');
-  const lm = g.ImmoZenLmnp2027.calcul({ biens: [{ base: 200000, duree: 30, avant: false, tourisme: false }], resultat: 9000, tmi: 0.3 });
+  const lm = g.ImmoZenLmnp2027.calcul({ biens: [{ base: 200000, duree: 30, tourisme: false }], resultat: 9000, tmi: 0.3 });
   assert.equal(Math.round(lm.impot), 810);
-  const exempte = g.ImmoZenLmnp2027.calcul({ biens: [{ base: 200000, duree: 30, avant: true, tourisme: false }], resultat: 9000, tmi: 0.3 });
-  assert.equal(exempte.impot, 0);
-  const deux = g.ImmoZenLmnp2027.calcul({ biens: [{ base: 200000, duree: 30, avant: false }, { base: 150000, duree: 25, avant: false }], resultat: 20000, tmi: 0.3 });
-  assert.equal(deux.apres, 7000);
+  // Texte adopté le 16/12/2026 : plus d'exception pour les locations commencées avant le 1/10/2026, plafond 10 000 €.
+  const ancien = g.ImmoZenLmnp2027.calcul({ biens: [{ base: 200000, duree: 30, avant: true, tourisme: false }], resultat: 9000, tmi: 0.3 });
+  assert.equal(Math.round(ancien.impot), 810);
+  const trois = g.ImmoZenLmnp2027.calcul({ biens: [{ base: 200000, duree: 30 }, { base: 150000, duree: 25 }, { base: 180000, duree: 25 }], resultat: 30000, tmi: 0.3 });
+  assert.equal(trois.apres, 10000);
+  const tourisme = g.ImmoZenLmnp2027.calcul({ biens: [{ base: 300000, duree: 25, tourisme: true }, { base: 200000, duree: 25, tourisme: true }, { base: 400000, duree: 30 }], resultat: 30000, tmi: 0.3 });
+  assert.equal(tourisme.apres, 10000);
+  assert.equal(g.ImmoZenLmnp2027.calcul({ biens: [{ base: 300000, duree: 25, tourisme: true }, { base: 200000, duree: 25, tourisme: true }], resultat: 30000, tmi: 0.3 }).apres, 5000);
+  // Le stock d'avant 2027 couvre le résultat : pas d'impôt en plus la première année.
+  const stock = g.ImmoZenLmnp2027.calcul({ biens: [{ base: 200000, duree: 30 }], resultat: 9000, stock: 5000, tmi: 0.3 });
+  assert.equal(stock.impot, 0);
+  assert.equal(stock.concerne, true);
   const pv = g.ImmoZenPlusValue;
   const r = pv.calcul({ prixAchat: 150000, prixVente: 250000, achat: '2012-06-01', vente: '2027-06-01', inflation: 0 });
   assert.equal(r.annees, 15);
