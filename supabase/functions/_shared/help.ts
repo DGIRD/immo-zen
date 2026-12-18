@@ -149,11 +149,12 @@ Règles : une révision par année de bail ; demande tardive sans effet rétroac
   },
   {
     id: 'depenses', title: 'Dépenses : saisie, import, suppression', pages: ['depenses'],
-    keywords: ['depense', 'depenses', 'facture', 'ajouter', 'supprimer', 'ligne', 'categorie', 'recuperable', 'nature', 'justificatif', 'dupliquer', 'rapide'],
+    keywords: ['depense', 'depenses', 'facture', 'ajouter', 'supprimer', 'ligne', 'categorie', 'recuperable', 'nature', 'justificatif', 'dupliquer', 'rapide', 'ticket', 'caisse', 'scanner', 'photo', 'appareil'],
     body: `La **ligne d'ajout rapide** au-dessus du tableau ajoute une dépense en une fois (date, bien, catégorie, libellé, montant). « Ajouter une dépense » ouvre la fiche complète : nature (charge, immobilisation, capital, trésorerie), part récupérable (ex. ordures ménagères), statut payé/à payer, justificatif, durée d'amortissement.
+**Scanner un ticket ou une facture** : photo prise avec le téléphone, ou plusieurs photos et PDF à la fois ; montant, date, fournisseur et catégorie sont lus automatiquement, vous vérifiez puis créez une dépense par document, justificatif rangé dans Documents.
 Chaque ligne a un bouton 🗑 ; cochez plusieurs lignes pour les supprimer ensemble ; « Dupliquer » recopie une ligne. Catégories : Crédit, Assurance crédit, Charges de copropriété, Assurance, Taxe foncière, Entretien amortissable ou non, Loyer (recette), Frais bancaires, Meuble, Frais de crédit, Gestion locative…`,
     actions: [{ label: 'Dépenses', path: '/depenses' }],
-    questions: ['Comment importer mon relevé bancaire ?', 'Comment supprimer plusieurs dépenses ?', 'Comment amortir un meuble ?'],
+    questions: ['Comment scanner un ticket de caisse ?', 'Comment importer mon relevé bancaire ?', 'Comment supprimer plusieurs dépenses ?', 'Comment amortir un meuble ?'],
   },
   {
     id: 'import-depenses', title: 'Importer un relevé de dépenses (Excel)', pages: ['depenses'],

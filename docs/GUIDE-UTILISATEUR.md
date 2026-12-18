@@ -131,6 +131,12 @@ Envoi automatique (option du bail) : la quittance part seule quand un paiement q
 
 Par bien : date, fournisseur, montant, catégorie, **nature** (charge, immobilisation, remboursement de capital, trésorerie), part récupérable sur le locataire, statut (payée ou à payer) et justificatif. Les totaux par nature et l'export Excel facilitent la préparation de la déclaration ; ils ne constituent pas une attestation fiscale.
 
+### Scanner un ticket ou une facture
+
+**Dépenses → Scanner un ticket ou une facture** (ou **+ Nouveau → Ticket ou facture à scanner**) : sur téléphone, **Prendre une photo** ouvre l'appareil photo (recommencez pour plusieurs tickets) ; **Choisir des fichiers** accepte plusieurs photos et PDF à la fois (jusqu'à 30, ou glissés dans la fenêtre sur ordinateur). Chaque document devient une ligne de dépense : montant TTC, date, fournisseur, objet, catégorie, payée ou à payer, et le bien quand son adresse figure sur le document. Les PDF contenant du texte sont lus sur place ; les photos et les PDF scannés sont lus automatiquement par le serveur (le fichier n'y est pas conservé ; chaque lecture compte dans le quota quotidien de l'assistant). Vérifiez ou complétez chaque ligne, décochez celles à ne pas créer (un doublon possible est signalé), puis **Créer N dépenses** : chaque justificatif est rangé dans Documents (catégorie Facture) et joint à sa dépense. Les photos sont réduites (2 000 px) avant envoi et rangement.
+
+Dans **Ajouter une dépense**, choisir un justificatif préremplit de la même façon la date, le montant, le fournisseur et la catégorie (les champs déjà saisis sont gardés).
+
 ### Importer un relevé
 
 **Filtres de Dépenses** : bien, année, **catégorie** et paiement (payées, à payer, doublons possibles).

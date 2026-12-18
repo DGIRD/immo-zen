@@ -512,7 +512,7 @@ button.figure { text-align: left; font: inherit; background: none; border: 0; bo
 
 /* Abonnement */
 .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; margin: .6rem 0; }
-.plan { border: 1px solid var(--line); border-radius: 10px; padding: 1rem; display: flex; flex-direction: column; gap: .6rem; }
+.plan { border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; display: flex; flex-direction: column; gap: .6rem; }
 .plan h3 { margin: 0; }
 .plan-price { font-size: 1.4rem; font-weight: 600; margin: 0; }
 .section-head .tabs { margin-bottom: 0; border-bottom: 0; }
@@ -537,7 +537,7 @@ button.figure { text-align: left; font: inherit; background: none; border: 0; bo
 .address-list li.active, .address-list li:hover { background: var(--vert-tint); }
 
 /* Dépenses : ajout rapide et suppression */
-.quick-add { display: grid; grid-template-columns: 9.5rem minmax(8rem, 1fr) minmax(10rem, 1.3fr) minmax(8rem, 1.5fr) 7rem auto; gap: .5rem; align-items: center; margin: 0 0 .8rem; padding: .6rem; border: 1px dashed var(--line-strong); border-radius: 10px; }
+.quick-add { display: grid; grid-template-columns: 9.5rem minmax(8rem, 1fr) minmax(10rem, 1.3fr) minmax(8rem, 1.5fr) 7rem auto; gap: .5rem; align-items: center; margin: 0 0 .8rem; padding: .6rem; border: 1px dashed var(--line-strong); border-radius: var(--radius); }
 .quick-add input, .quick-add select { min-width: 0; width: 100%; }
 @media (max-width: 760px) { .quick-add { grid-template-columns: 1fr 1fr; } .quick-add button { grid-column: 1 / -1; } }
 .row-delete { font-size: 1rem; opacity: .8; }
@@ -1251,3 +1251,17 @@ main.content:focus { outline: none; }
 .apply-detail { display: flex; flex-direction: column; gap: .6rem; }
 .apply-person-view { border-left: 3px solid var(--sapin); padding: .2rem .8rem; }
 .apply-person-view.apply-guarantor { border-left-color: var(--ocre); margin-left: 1rem; }
+
+/* Scan des tickets et factures → dépenses */
+.receipt-drop { border: 2px dashed var(--line); border-radius: var(--radius); padding: .8rem; margin-bottom: .8rem; display: grid; gap: .5rem; }
+.receipt-drop-over { border-color: var(--sapin); background: var(--vert-tint); }
+.receipt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.receipt-item { border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem .7rem; }
+.receipt-off { opacity: .55; }
+.receipt-head { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
+.receipt-head .checkbox { flex: 1 1 12rem; min-width: 0; }
+.receipt-name { overflow-wrap: anywhere; font-weight: 600; }
+.receipt-head .pill { margin-left: 0; }
+.receipt-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .4rem .6rem; margin-top: .5rem; }
+.receipt-fields label { display: grid; gap: .15rem; font-size: .85rem; }
+.receipt-fields input, .receipt-fields select { width: 100%; min-width: 0; }
