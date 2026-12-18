@@ -418,3 +418,6 @@ main > section.apercu { padding: clamp(2rem, 5vw, 3.5rem) 0 clamp(2.5rem, 6vw, 4
 .inscription[data-state="ok"] h1 { color: var(--sapin); }
 .inscription[data-state="erreur"] h1 { color: #9b3b2a; }
 .inscription-liens { display: flex; gap: .6rem; flex-wrap: wrap; margin: 1.4rem 0; }
+
+.coach-offer { background: var(--blanc); border: 1px solid var(--trait); border-left: 4px solid var(--sapin); border-radius: 4px; padding: 1rem 1.2rem .3rem; margin: 1rem 0; }
+.coach-offer h3 { margin-top: 0; }

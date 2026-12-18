@@ -113,7 +113,10 @@ const TOOL_FOR = {
   'revision-loyer-irl': 'revision-loyer-irl',
   'location-nue-ou-meublee-lmnp': 'calcul-rentabilite-locative',
   'rentabilite-patrimoine-projet-de-vie': 'calcul-rentabilite-locative',
-  'sci-a-l-is': 'simulateur-cash-flow',
+  'sci-a-l-is': 'comparateur-lmnp-sci-is',
+  'lmnp-plafonne-2027-que-faire': 'comparateur-lmnp-sci-is',
+  'holding-immobiliere': 'comparateur-lmnp-sci-is',
+  'apporter-bien-societe': 'comparateur-lmnp-sci-is',
   'quittance-de-loyer': 'revision-loyer-irl',
   'gerer-soi-meme-ou-agence': 'revision-loyer-irl',
   'impayes-de-loyer': 'revision-loyer-irl',
@@ -190,7 +193,7 @@ function indexPage(all) {
   const body = `    <div class="wrap">
       <nav class="breadcrumb" aria-label="Fil d'Ariane"><a href="../">Accueil</a> › <span>Guides</span></nav>
       <h1>Guides de l'investissement locatif</h1>
-      <p class="lead">Quatorze guides complets pour investir, financer, déclarer et gérer un bien locatif : méthodes, exemples chiffrés sur un même bien, règles en vigueur en 2026 et modèles à réutiliser.</p>${groups}
+      <p class="lead">Dix-sept guides complets pour investir, financer, déclarer et gérer un bien locatif : méthodes, exemples chiffrés sur un même bien, règles en vigueur en 2026 et modèles à réutiliser.</p>${groups}
       <div class="optin-pair">
         ${optinForm({ source: 'guide', prefix: '../' })}
         ${optinForm({ source: 'checklist', prefix: '../' })}
@@ -200,7 +203,7 @@ function indexPage(all) {
     </div>`;
   const jsonld = { '@context': 'https://schema.org', '@type': 'CollectionPage', name: "Guides de l'investissement locatif", inLanguage: 'fr-FR', url: `${SITE}/guides/`,
     hasPart: all.map((a) => ({ '@type': 'Article', headline: a.title, url: `${SITE}/guides/${a.slug}.html` })) };
-  return shell({ title: "Guides de l'investissement locatif — Immo-Zen", description: 'Quatorze guides complets et chiffrés : premier investissement, SCI à l’IS, rentabilité, cash-flow, crédit, fiscalité nue ou meublée, déclaration 2044, liasse LMNP, quittance, révision IRL, charges, impayés, gestion.', canonical: `${SITE}/guides/`, body, jsonld, prefix: '../' });
+  return shell({ title: "Guides de l'investissement locatif — Immo-Zen", description: 'Dix-sept guides complets et chiffrés : premier investissement, LMNP plafonné en 2027, SCI à l’IS, holding, rentabilité, cash-flow, crédit, fiscalité nue ou meublée, déclaration 2044, liasse LMNP, quittance, révision IRL, charges, impayés, gestion.', canonical: `${SITE}/guides/`, body, jsonld, prefix: '../' });
 }
 
 const all = readdirSync(srcDir).filter((f) => f.endsWith('.html')).sort().map((f) => parse(f));
