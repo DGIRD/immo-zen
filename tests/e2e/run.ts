@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import { chromium, type Page } from 'playwright';
 import { csv, salesAround } from '../fixtures/dvf.ts';
+import { DECLA_2025 } from '../fixtures/liasseDecla.ts';
 
 const root = join(import.meta.dirname, '..', '..');
 const dist = join(root, 'dist');
@@ -1684,6 +1685,49 @@ async function main() {
     await recapLmnp.getByText(/Stock d’amortissements reportables au 31 décembre/).waitFor();
     const suivi = page.locator('.tax-recap', { has: page.getByRole('heading', { name: 'Suivi des amortissements excédentaires reportables par bien' }) });
     await suivi.locator('tfoot', { hasText: 'Total suivi' }).waitFor();
+    // reprise de la liasse de l'an dernier (PDF decla.fr reconstitué) : vérification, rapprochement, stock repris
+    {
+      const { PDFDocument, StandardFonts } = await import('pdf-lib');
+      const doc = await PDFDocument.create();
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      let pg = doc.addPage([600, 842]), y = 820;
+      for (const line of DECLA_2025) {
+        if (y < 30) { pg = doc.addPage([600, 842]); y = 820; }
+        for (const t of line) {
+          const text = [...t.text].filter((c) => { try { font.encodeText(c); return true; } catch { return false; } }).join('');
+          if (text.trim()) pg.drawText(text, { x: (t.x ?? 0) - font.widthOfTextAtSize(text, 6), y, size: 6, font });
+        }
+        y -= 11;
+      }
+      await page.getByRole('button', { name: 'Reprendre la liasse de l’an dernier' }).click();
+      const dlg = page.getByRole('dialog', { name: 'Reprendre la liasse de l’an dernier' });
+      await dlg.getByLabel('Liasse fiscale (PDF)').setInputFiles({ name: 'liasse-lmnp-2025.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await doc.save()) });
+      await dlg.getByText(/Liasse 2025 lue dans « liasse-lmnp-2025.pdf » \(decla\.fr\), 3 bien\(s\)/).waitFor();
+      assert.equal(await dlg.getByLabel('Stock d’amortissements reportables au 31/12 (liasse)').inputValue(), '28939');
+      assert.equal(await dlg.getByLabel('Stock au 31/12/2025 de 12 pas des Lilas 75018 Paris 18').inputValue(), '16007');
+      await dlg.getByText(/Terrain \(31\/03\/23\)/).first().waitFor({ state: 'attached' });
+      assert.equal(await dlg.getByLabel('Bien Immo-Zen pour 12 pas des Lilas 75018 Paris 18').inputValue(), '', 'adresse différente : pas de rapprochement automatique');
+      await dlg.getByLabel('Bien Immo-Zen pour 12 pas des Lilas 75018 Paris 18').selectOption({ label: 'Parking détenu' });
+      // décomposition proposée pour un bien qui n'en a pas ; décochée ici (la suite du test garde le coût global)
+      await dlg.locator('details', { hasText: '12 pas des Lilas' }).locator('summary').click();
+      await dlg.getByLabel(/Compléter « Parking détenu » dans Mes biens/).uncheck();
+      await dlg.getByLabel(/Reprendre aussi le stock d’ouverture 2025/).uncheck();
+      await dlg.getByLabel(/Enregistrer les montants de la liasse 2025/).uncheck();
+      await page.screenshot({ path: join(out, '34c-reprise-liasse.png'), fullPage: true });
+      await dlg.getByRole('button', { name: 'Valider et reprendre ces valeurs' }).click();
+      await dlg.waitFor({ state: 'detached' });
+      assert.equal(await yearSel.inputValue(), '2026');
+      await page.getByText('Stocks d’amortissements reportables au 1er janvier 2026 repris de la liasse 2025 déposée.').waitFor();
+      assert.match((await suivi.innerText()).replace(/[\u202f\u00a0]/g, ' '), /16 007,00/);
+      await page.locator('.lmnp-cap').getByRole('heading', { name: /plafond LMNP/ }).waitFor();
+      // retour à l'année en cours, stock repris retiré pour la suite
+      await tab('Mes saisies');
+      const reprise = page.getByLabel('Stock d’amortissements reportables au 1er janvier 2026');
+      await reprise.fill('');
+      await reprise.press('Tab');
+      await yearSel.selectOption(String(new Date().getFullYear()));
+      await tab('Mes chiffres');
+    }
     // comparaison avec la déclaration déposée
     await page.getByText('Comparer avec la déclaration déposée').click();
     await page.getByLabel('Recettes déclaré').fill('1');

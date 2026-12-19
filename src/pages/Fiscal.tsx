@@ -17,7 +17,10 @@ import { LoanYearFields } from './FiscalLoan.tsx';
 import { reviewBilan } from '../domain/bilanReview.ts';
 import { href, navigate } from '../ui/router.ts';
 import { BilanReviewSection } from './FiscalBilan.tsx';
-import { AssetsDetail, DeferredTracking, recapFromFoncier, recapFromReelBic, ResultRecap } from './FiscalRecap.tsx';
+import { AssetsDetail, DeferredTracking, LmnpCapPanel, recapFromFoncier, recapFromReelBic, ResultRecap } from './FiscalRecap.tsx';
+import { LiasseImportModal, type LiasseImportResult } from './FiscalLiasseImport.tsx';
+import { applyLiasse } from '../domain/liasseImport.ts';
+import { lmnpCapEffect } from '../domain/lmnpCap.ts';
 import { tdfcVisible } from '../data/tdfc.ts';
 import { ENTITY_KIND_LABELS, entityDeclarations } from '../domain/entities.ts';
 
@@ -34,9 +37,12 @@ export function FiscalPage() {
     const ys = new Set<number>([thisYear - 1, thisYear]);
     for (const e of data.expenses) ys.add(Number((e.paid_on ?? e.expense_date).slice(0, 4)));
     for (const p of data.payments) ys.add(Number(p.paid_on.slice(0, 4)));
-    return [...ys].filter((y) => y > 1990).sort((a, b) => b - a);
-  }, [data.expenses, data.payments, thisYear]);
+    // années des saisies (stocks repris d'une liasse déposée…)
+    for (const k of Object.keys(data.settings?.tax_inputs ?? {})) if (/^\d{4}$/.test(k)) ys.add(Number(k));
+    return [...ys].filter((y) => y > 1990 && y <= thisYear + 1).sort((a, b) => b - a);
+  }, [data.expenses, data.payments, data.settings?.tax_inputs, thisYear]);
   const [year, setYear] = useState(thisYear - 1);
+  const [liasseOpen, setLiasseOpen] = useState(false);
   const [tab, setTabState] = useState<TabKey>(() => { try { return (localStorage.getItem('immozen:declaration-tab') as TabKey | null) ?? 'chiffres'; } catch { return 'chiffres'; } });
   const setTab = (t: TabKey) => { setTabState(t); try { localStorage.setItem('immozen:declaration-tab', t); } catch { /* préférence locale facultative */ } };
   const saved = (data.settings?.tax_inputs ?? {}) as TaxInputs;
@@ -77,6 +83,10 @@ export function FiscalPage() {
   }).filter((x) => x.items.length > 0);
   for (const a of amort) for (const i of a.items) boxes.push({ form: 'Amortissements', code: `${i.years} ans`, label: i.label, amount: i.amount, property: a.p.title });
   const owned = data.properties.filter((p) => p.status === 'acquis' && (p.usage ?? 'locatif') === 'locatif');
+  // meublés au réel déclarés par le foyer (nom propre ou indivision)
+  const lmnpOwned = owned.filter((p) => p.tax_regime === 'reel_bic' && (!p.entity_id || data.entities.find((e) => e.id === p.entity_id)?.kind === 'indivision'));
+  const importedFrom = inputs[String(year)]?.[FOYER]?.liasse_imported_from ?? null;
+  const capEffect = fiscal.reelBic ? lmnpCapEffect(fiscal.reelBic.perProperty, year) : null;
   const foyer = inputs[String(year)]?.[FOYER] ?? {};
   const reelProps = fiscal.reelBic ? fiscal.reelBic.perProperty.map((r) => data.properties.find((p) => p.id === r.propertyId)!).filter(Boolean) : [];
   const bilanReview = useMemo(() => fiscal.reelBic ? reviewBilan(year, { ...fiscalData, deposits: data.deposits }, reelProps, fiscal.reelBic.liasse, get, foyer) : null,
@@ -126,6 +136,18 @@ export function FiscalPage() {
     if (ok) { setDraft((d) => (d === sent ? null : d)); if (!silent) notify('Saisies enregistrées.'); }
     return ok;
   }
+  /** Reprise de la liasse déposée l'an dernier : saisies enregistrées tout de suite, décompositions complétées dans Mes biens. */
+  async function importLiasse(r: LiasseImportResult) {
+    const merged = applyLiasse(inputs, r.liasse, r.choice);
+    const ok = await saveSettings({ tax_inputs: merged });
+    if (!ok) return;
+    setDraft(null);
+    for (const b of r.breakdowns) await update('properties', b.property, { acquisition_breakdown: b.breakdown }, `Le bien « ${b.property.title} »`);
+    setLiasseOpen(false);
+    setYear(r.choice.year + 1);
+    setTab('chiffres');
+    notify(`Liasse ${r.choice.year} reprise : la déclaration ${r.choice.year + 1} repart de ses stocks d’amortissements reportables.`);
+  }
   async function exportXlsx() {
     downloadBlob(await toXlsx([{ name: `Déclaration ${year}`, rows: boxes, columns: [
       { label: 'Formulaire', value: (b: Box) => b.form }, { label: 'Case ou ligne', value: (b: Box) => b.code },
@@ -154,6 +176,7 @@ export function FiscalPage() {
           <label className="inline-select">Revenus de
             <select value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="Année des revenus">{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
           </label>
+          {lmnpOwned.length > 0 && <Button onClick={() => setLiasseOpen(true)}>Reprendre la liasse de l’an dernier</Button>}
           <Button onClick={() => void exportPdf()} disabled={!guide.length}>Dossier PDF</Button>
           <Button onClick={() => void exportXlsx()} disabled={!boxes.length}>Excel (.xlsx)</Button>
           <a className="btn btn-secondary" href={href("/documents?categorie=fiscal")}>Documents fiscaux</a>
@@ -212,11 +235,13 @@ export function FiscalPage() {
                   <ResultRecap title="Résultat par bien" rows={recapFromReelBic(fiscal.reelBic.perProperty)} properties={data.properties}
                     footer={[[`Résultat fiscal ${year}, après limitation de l’amortissement (${fiscal.reelBic.box5NY ? 'case 5NY : déficit' : 'case 5NA : bénéfice'})`, fiscal.reelBic.box5NY ? -fiscal.reelBic.box5NY : fiscal.reelBic.box5NA],
                       ['Stock d’amortissements reportables au 31 décembre', fiscal.reelBic.liasse.deferredAfter]]} />
+                  {importedFrom && <p className="note note-info small" role="status">Stocks d’amortissements reportables au 1er janvier {year} repris de la liasse {importedFrom} déposée.</p>}
                   <Help>Le « résultat » du tableau est le résultat comptable, toutes dotations déduites. Fiscalement, l’amortissement ne peut ni créer ni augmenter un déficit : la part non déduite rejoint le stock reportable ci-dessous.</Help>
                   {fiscal.reelBic.perProperty.some((r) => r.depreciationYear > 0 || r.deferredBefore > 0) && (
                     <DeferredTracking list={fiscal.reelBic.perProperty} properties={data.properties} year={year} editable={false}
                       opening={(pid) => inputs[String(year)]?.[pid]?.deferred_opening ?? null} setOpening={(pid, v) => setInput(String(year), pid, 'deferred_opening', v)} />
                   )}
+                  {capEffect && <LmnpCapPanel effect={capEffect} properties={data.properties} />}
                   <h3>Détail par bien</h3>
                   {fiscal.reelBic.perProperty.map((r) => (
                     <details key={r.propertyId} className="tax-lmnp" open={fiscal.reelBic!.perProperty.length === 1}>
@@ -438,6 +463,8 @@ export function FiscalPage() {
           </nav>
         </>
       )}
+      {liasseOpen && <LiasseImportModal properties={lmnpOwned} fiscalData={fiscalData} get={get} defaultYear={thisYear - 1}
+        onClose={() => setLiasseOpen(false)} onApply={importLiasse} />}
     </>
   );
 }
