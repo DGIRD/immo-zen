@@ -48,6 +48,7 @@ var ImmoZenStructures = (() => {
     loanYears: () => loanYears,
     privateCapitalGainsTax: () => privateCapitalGainsTax,
     structureInputsFromSimulation: () => structureInputsFromSimulation,
+    structureInputsFromSiteParams: () => structureInputsFromSiteParams,
     structureVerdict: () => structureVerdict
   });
   var STRUCTURE_DEFAULTS = {
@@ -365,6 +366,41 @@ var ImmoZenStructures = (() => {
       unfurnishedRent: r2(furnished ? rent / (1 + FURNISHED_PREMIUM) : rent),
       charges: r2(r.annualOwnerCharges)
     };
+  }
+  var SITE_PARAMS = [
+    ["prix", "price"],
+    ["frais", "acquisitionFees"],
+    ["travaux", "works"],
+    ["mobilier", "furniture"],
+    ["terrain", "landShare"],
+    ["apport", "downPayment"],
+    ["taux", "rate"],
+    ["duree", "loanYears"],
+    ["assurance", "insuranceRate"],
+    ["loyer_meuble", "furnishedRent"],
+    ["loyer_nu", "unfurnishedRent"],
+    ["charges", "charges"],
+    ["revalo", "rentGrowth"],
+    ["valo", "priceGrowth"],
+    ["horizon", "horizon"],
+    ["tmi", "tmi"],
+    ["autres_amort", "otherLmnpDepreciation"],
+    ["decote", "jeanbrunDiscount"],
+    ["frais_lmnp", "lmnpFees"],
+    ["frais_societe", "companyFees"],
+    ["creation", "companySetup"]
+  ];
+  function structureInputsFromSiteParams(q) {
+    if (!q.has("prix")) return null;
+    const out = { ...STRUCTURE_DEFAULTS };
+    for (const [key, field] of SITE_PARAMS) {
+      const raw = q.get(key);
+      if (raw === null || raw.trim() === "") continue;
+      const n = Number(raw.replace(/\s/g, "").replace(",", "."));
+      if (Number.isFinite(n) && n >= 0) out[field] = n;
+    }
+    out.exit = q.get("sortie") === "conservation" ? "conservation" : "revente";
+    return out.price > 0 ? out : null;
   }
   return __toCommonJS(structures_exports);
 })();
