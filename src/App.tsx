@@ -89,7 +89,7 @@ export function App() {
     active = p?.status === 'acquis' ? 'biens' : 'prospection';
     if (b && !sc && sync.state === 'loading') page = <p className="muted">Chargement…</p>;
     else page = <SimulatorPage key={key} propertyId={p?.id} />;
-  } else if (a === 'structures') { active = 'structures'; page = <StructuresPage key={key} siteInputs={structureInputsFromSiteParams(route.query)} propertyId={route.query.get('bien') ?? undefined} tab={route.query.get('onglet') === 'transfert' ? 'transfert' : 'projet'} />; }
+  } else if (a === 'structures') { active = 'structures'; page = <StructuresPage key={key} siteInputs={structureInputsFromSiteParams(route.query)} propertyId={route.query.get('bien') ?? undefined} tab={route.query.get('onglet') === 'transfert' ? 'transfert' : route.query.get('onglet') === 'sortie' ? 'sortie' : 'projet'} />; }
   else if (a === 'creer-sci') { active = 'creer-sci'; page = <SciStatutesPage />; }
   else if (a === 'societes') { active = 'societes'; page = b === 'nouvelle' ? <EntityFormPage key="new" /> : b ? <EntityFormPage key={b} id={b} /> : <EntitiesPage />; }
   else if (a === 'contacts') { active = 'contacts'; page = b ? <ContactDetailPage key={b} id={b} /> : <ContactsPage />; }
