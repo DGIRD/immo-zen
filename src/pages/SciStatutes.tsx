@@ -7,7 +7,7 @@ import {
   buildStatutes, capitalOf, checkStatutes, contribution, emptyPartner, formalitySteps, fullName, MARITAL_LABELS, partsOf, STATUTES_DEFAULTS, STATUTES_MODEL_VERSION,
   type Approval, type Majority, type MaritalStatus, type Partner, type SciStatutesInput,
 } from '../domain/sciStatutes.ts';
-import { Button, Checkbox, Help, NotAvailable, NumberInput, PageHeader, Section, Select, TextInput } from '../ui/components.tsx';
+import { Button, Checkbox, Help, NumberInput, PageHeader, Section, Select, TextInput } from '../ui/components.tsx';
 import { href, navigate } from '../ui/router.ts';
 
 const KEY = 'immozen:statuts-sci';
@@ -60,7 +60,7 @@ function PartnerFields({ p, k, onChange, onRemove }: { p: Partner; k: number; on
 }
 
 export function SciStatutesPage() {
-  const { platform, create, notify, data } = useStore();
+  const { create, notify, data } = useStore();
   const [f, setF] = useState<SciStatutesInput>(load);
   const [busy, setBusy] = useState(false);
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(f)); } catch { /* stockage plein */ } }, [f]);
@@ -71,10 +71,6 @@ export function SciStatutesPage() {
   const [thirdManager, setThirdManager] = useState(() => f.managers.filter((m) => !names.includes(m)).join(''));
   const capital = capitalOf(f);
   const already = data.entities.some((e) => e.name.trim().toLowerCase() === f.name.trim().toLowerCase());
-
-  if (!platform?.access.is_admin) {
-    return <><PageHeader title="Créer une SCI" /><NotAvailable>Création de SCI en ligne en préparation : les modèles de statuts sont en cours de validation par un avocat.</NotAvailable></>;
-  }
 
   async function pdf() {
     setBusy(true);
@@ -99,8 +95,8 @@ export function SciStatutesPage() {
   return (
     <>
       <PageHeader title="Créer une SCI" subtitle="Répondez au questionnaire : Immo-Zen complète des statuts types de SCI et liste les formalités. Vous relisez, signez et déposez le dossier." />
-      <div className="note note-warn">
-        <p><strong>Réservé à l’administrateur.</strong> Modèle {STATUTES_MODEL_VERSION}. Avant l’ouverture aux clients : relecture par un avocat, mentions légales et parcours de dépôt au guichet unique.</p>
+      <div className="note">
+        <p>Statuts types de SCI (modèle {STATUTES_MODEL_VERSION}), complétés avec vos réponses. Le texte est le même pour tous : seules les options du questionnaire changent. Immo-Zen ne donne pas de conseil juridique ou fiscal personnalisé : pour une situation particulière (démembrement, clauses sur mesure, apport d’un bien), faites appel à un avocat ou à un notaire.</p>
       </div>
 
       <Section title="1. La société">

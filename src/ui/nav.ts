@@ -31,7 +31,7 @@ export const NAV: NavItem[] = [
   { key: 'prospection', label: 'Prospection', path: '/prospection', section: 'prospection' },
   { key: 'structures', label: 'Choisir la structure', path: '/structures', section: 'prospection' },
   // création de SCI : administrateur seul tant que les modèles de statuts ne sont pas validés par un avocat
-  { key: 'creer-sci', label: 'Créer une SCI', path: '/creer-sci', section: 'prospection', adminOnly: true },
+  { key: 'creer-sci', label: 'Créer une SCI', path: '/creer-sci', section: 'prospection' },
   { key: 'biens', label: 'Mes biens', path: '/biens', section: 'biens' },
   { key: 'societes', label: 'Sociétés et indivisions', path: '/societes', section: 'biens' },
   { key: 'locataires', label: 'Locataires et baux', path: '/locataires', section: 'biens' },

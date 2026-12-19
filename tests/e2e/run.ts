@@ -641,6 +641,9 @@ async function main() {
     await page.getByRole('tab', { name: 'Sortir l’argent de la société' }).click();
     await page.getByRole('heading', { name: 'Votre situation' }).waitFor();
     await page.getByText('Dividendes (prélèvement forfaitaire de 31,4 %)').first().waitFor();
+    await page.goto(url + '#/declaration');
+    await page.getByText('Une déclaration par structure').waitFor();
+    await page.getByText(/SCI Test famille \(SCI à l’IR\)/).waitFor();
   });
 
   await step('ajout direct d’un bien déjà détenu', async () => {
@@ -2426,6 +2429,7 @@ async function main() {
     const p2 = await c2.newPage();
     await p2.goto(url);
     await p2.getByRole('heading', { name: 'Commencez par un premier bien' }).waitFor();
+    await p2.getByRole('button', { name: /J’investis en société ou j’ai plusieurs biens/ }).waitFor();
     await p2.getByRole('button', { name: /Je cherche mon premier investissement/ }).click();
     await p2.getByRole('heading', { name: 'Ajouter un bien en prospection' }).waitFor();
     await p2.getByLabel('Titre du bien *').fill('Profil prospection');

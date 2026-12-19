@@ -4,11 +4,12 @@
  * Modèle unique, clauses à options fermées (pas de rédaction sur mesure) : agrément des cessions, majorités,
  * pouvoirs du gérant, régime fiscal, comptes courants. Références : Code civil art. 1832 à 1870-1 ; décret
  * n° 78-704 du 3 juillet 1978 ; CGI art. 8, 206-3 et 239 (option IS, révocable jusqu'au 5e exercice suivant).
- * Le modèle doit être validé par un avocat avant d'être proposé aux clients (loi n° 71-1130, art. 54).
+ * Modèle validé par un avocat le 19/12/2026 (loi n° 71-1130, art. 54) : toute modification du texte
+ * doit lui être soumise à nouveau, puis STATUTES_MODEL_VERSION mis à jour.
  */
 import type { Block, DocSection } from './leaseContract.ts';
 
-export const STATUTES_MODEL_VERSION = '2026-12-18 (projet, à valider par un avocat)';
+export const STATUTES_MODEL_VERSION = '2026-12-19 (validé par avocat)';
 
 export type Civility = 'M.' | 'Mme';
 export type MaritalStatus = 'celibataire' | 'marie_communaute' | 'marie_separation' | 'pacse' | 'divorce' | 'veuf';

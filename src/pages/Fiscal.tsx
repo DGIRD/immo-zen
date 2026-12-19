@@ -19,6 +19,7 @@ import { href, navigate } from '../ui/router.ts';
 import { BilanReviewSection } from './FiscalBilan.tsx';
 import { AssetsDetail, DeferredTracking, recapFromFoncier, recapFromReelBic, ResultRecap } from './FiscalRecap.tsx';
 import { tdfcVisible } from '../data/tdfc.ts';
+import { ENTITY_KIND_LABELS, entityDeclarations } from '../domain/entities.ts';
 
 interface Box { form: string; code: string; label: string; amount: number; property?: string }
 
@@ -161,6 +162,17 @@ export function FiscalPage() {
 
       {owned.length === 0 ? <EmptyState title="Aucun bien détenu">Ajoutez vos logements dans <a href={href('/biens')}>Mes biens</a> et indiquez leur régime fiscal.</EmptyState> : (
         <>
+          {data.entities.some((e) => !e.archived_at) && (
+            <section className="note note-info declarants" aria-label="Déclarants">
+              <p><strong>Une déclaration par structure</strong> (<a href={href('/societes')}>Sociétés et indivisions</a>) :</p>
+              <ul>
+                <li>Foyer : {entityDeclarations('foyer', owned.filter((p) => !p.entity_id).map((p) => p.tax_regime).filter((r): r is TaxRegime => !!r)).map((d) => d.form).join(', ') || 'rien à déclarer'}</li>
+                {data.entities.filter((e) => !e.archived_at).map((e) => (
+                  <li key={e.id}>{e.name} ({ENTITY_KIND_LABELS[e.kind]}) : {entityDeclarations(e.kind, owned.filter((p) => p.entity_id === e.id).map((p) => p.tax_regime).filter((r): r is TaxRegime => !!r)).map((d) => d.form).join(', ') || '—'}</li>
+                ))}
+              </ul>
+            </section>
+          )}
           <TodoCard year={year} guide={guide} checks={checks} unsaved={!!draft} notify={notify} onTab={setTab} />
           <Tabs tabs={tabs} value={tab} onChange={setTab} />
 

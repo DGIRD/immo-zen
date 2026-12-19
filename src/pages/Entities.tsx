@@ -41,10 +41,11 @@ function PropertyList({ props }: { props: Property[] }) {
 }
 
 export function EntitiesPage() {
-  const { data, platform } = useStore();
+  const { data } = useStore();
   const owned = data.properties.filter((p) => p.status === 'acquis');
   const active = data.entities.filter((e) => !e.archived_at);
-  const household = owned.filter((p) => !entityOf(p, data.entities));
+  const household = owned.filter((p) => !entityOf(p, data.entities) && isRented(p));
+  const residences = owned.filter((p) => !isRented(p));
   const lmnp = householdLmnp(data.properties, data.entities);
   const issues = owned.flatMap((p) => propertyEntityIssues(p, entityOf(p, data.entities)));
 
@@ -52,7 +53,7 @@ export function EntitiesPage() {
     <>
       <PageHeader title="Sociétés et indivisions" subtitle="Qui détient vos biens : le foyer, une indivision, une SCI, une SARL de famille ou une holding. Les déclarations et le plafond LMNP en dépendent."
         actions={<>
-          {platform?.access.is_admin && <Button onClick={() => navigate('/creer-sci')}>Créer une SCI</Button>}
+          <Button onClick={() => navigate('/creer-sci')}>Créer une SCI</Button>
           <Button variant="primary" onClick={() => navigate('/societes/nouvelle')}>Ajouter une structure</Button>
         </>} />
       {lmnp.message && (
@@ -67,7 +68,8 @@ export function EntitiesPage() {
       <div className="entity-grid">
         <Section title="Le foyer (nom propre)" info={ENTITY_KIND_HINTS.foyer}>
           <PropertyList props={household} />
-          <Declarations kind="foyer" props={household.filter(isRented)} />
+          {residences.length > 0 && <p className="muted small">Résidences (hors déclarations locatives) : {residences.map((p) => p.title).join(', ')}.</p>}
+          <Declarations kind="foyer" props={household} />
         </Section>
         {active.map((e) => {
           const props = owned.filter((p) => p.entity_id === e.id);

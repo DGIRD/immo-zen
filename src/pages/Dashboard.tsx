@@ -12,14 +12,16 @@ import { patrimonyLines, patrimonyTotals } from '../domain/patrimony.ts';
 import { missingFields } from '../domain/personalInfo.ts';
 import { href, navigate } from '../ui/router.ts';
 import { CashChart, cashByMonth } from '../ui/CashChart.tsx';
+import { householdLmnp } from '../domain/entities.ts';
 
 const PIPELINE: PropertyStatus[] = ['repere', 'a_contacter', 'informations_demandees', 'visite_a_programmer', 'visite_programmee', 'visite', 'offre_envisagee', 'offre_transmise', 'negociation', 'offre_acceptee', 'sous_compromis'];
 
-type Profile = 'prospection' | 'proprietaire' | 'declaration';
+type Profile = 'prospection' | 'proprietaire' | 'declaration' | 'societe';
 /** Profils proposés à l'arrivée : premières étapes et premier écran adaptés. */
 const PROFILES: [Profile, string, string, string, string][] = [
   ['prospection', 'Je cherche mon premier investissement', 'Repérer des annonces, estimer le prix, simuler la rentabilité, préparer le dossier banque.', '/bien/nouveau', 'Ajouter une annonce'],
   ['proprietaire', 'J’ai déjà des biens en location', 'Baux, loyers et quittances, dépenses, cash-flow réel de chaque bien.', '/bien/nouveau?mode=owned', 'Ajouter un bien détenu'],
+  ['societe', 'J’investis en société ou j’ai plusieurs biens', 'LMNP, SCI à l’IS ou holding : comparer avant d’acheter, suivre vos sociétés, associés et déclarations.', '/structures', 'Comparer les structures'],
   ['declaration', 'Je viens surtout pour ma déclaration', 'Revenus fonciers ou LMNP : les cases à remplir, calculées depuis vos loyers et dépenses.', '/bien/nouveau?mode=owned', 'Ajouter mes biens'],
 ];
 
@@ -75,7 +77,7 @@ export function DashboardPage() {
   const hasCash = cash.some((m) => m.received || m.spent);
   const [hideStart, setHideStart] = useState(() => { try { return localStorage.getItem('immozen:demarrage-masque') === '1'; } catch { return false; } });
   const prefs = (data.settings?.ui_prefs ?? {}) as Record<string, unknown>;
-  const profile = (['prospection', 'proprietaire', 'declaration'] as const).find((x) => x === prefs.profil) ?? null;
+  const profile = (['prospection', 'proprietaire', 'declaration', 'societe'] as const).find((x) => x === prefs.profil) ?? null;
   const chooseProfile = async (p: Profile, to: string) => { await saveSettings({ ui_prefs: { ...prefs, profil: p } }); navigate(to); };
   const prospectSteps: [boolean, string, string][] = [
     [v.prospects.length > 0, 'Ajouter un bien en prospection (annonce, prix, loyer)', '/bien/nouveau'],
@@ -98,8 +100,17 @@ export function DashboardPage() {
     [v.owned.length > 0 && v.owned.every((p) => p.tax_regime), 'Choisir le régime fiscal de chaque bien', '/declaration'],
     [missingFields(data.settings?.personal_info ?? {}).length === 0, 'Compléter Mon compte (dossier banque et offre d’achat pré-remplis)', '/compte'],
   ];
+  const societySteps: [boolean, string, string][] = [
+    [data.properties.length > 0, 'Ajouter vos biens (détenus ou en prospection)', '/bien/nouveau?mode=owned'],
+    [data.entities.length > 0, 'Déclarer vos sociétés et indivisions, avec leurs associés', '/societes'],
+    [data.properties.some((p) => p.entity_id), 'Rattacher chaque bien à sa structure', '/societes'],
+    [v.prospects.length > 0, 'Comparer LMNP, SCI à l’IS et holding pour le prochain achat', '/structures'],
+    [v.owned.length > 0 && v.owned.every((p) => p.tax_regime || (p.usage ?? 'locatif') !== 'locatif'), 'Vérifier le régime fiscal de chaque bien', '/declaration'],
+  ];
   // étapes de démarrage selon le profil choisi à l'arrivée (sans profil : propriétaire, comme avant)
-  const start = profile === 'prospection' ? prospectSteps : profile === 'declaration' ? declarationSteps : ownerSteps;
+  const start = profile === 'prospection' ? prospectSteps : profile === 'declaration' ? declarationSteps : profile === 'societe' ? societySteps : ownerSteps;
+  // prochaine étape : plafond LMNP du foyer atteint ou partagé entre plusieurs meublés
+  const lmnp = householdLmnp(data.properties, data.entities);
   const startLeft = start.filter(([done]) => !done).length;
   const empty = data.properties.length === 0;
 
@@ -127,6 +138,12 @@ export function DashboardPage() {
                 {profile && <button type="button" className="link small start-profile" onClick={() => void saveSettings({ ui_prefs: { ...prefs, profil: null } })} title="Revenir aux étapes générales">Profil : {PROFILES.find(([p]) => p === profile)![1]} · changer</button>}
                 <button type="button" className="link small" onClick={() => { setHideStart(true); try { localStorage.setItem('immozen:demarrage-masque', '1'); } catch { /* facultatif */ } }}>Masquer</button></div>
               <ol>{start.map(([done, label, to]) => <li key={label} className={done ? 'done' : ''}>{done ? <span aria-label="fait">✓ {label}</span> : <a href={href(to)}>{label}</a>}</li>)}</ol>
+            </section>
+          )}
+          {lmnp.capBinding && !data.entities.length && (
+            <section className="note note-info next-step" aria-label="Prochaine étape">
+              <p><strong>Prochaine étape :</strong> {lmnp.message}</p>
+              <p className="small"><a href={href('/societes')}>Voir qui détient vos biens</a> · <a href={href('/structures')}>Comparer pour le prochain achat</a></p>
             </section>
           )}
           <div className="figures">
