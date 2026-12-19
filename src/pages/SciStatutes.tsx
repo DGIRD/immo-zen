@@ -98,7 +98,7 @@ export function SciStatutesPage() {
       <PageHeader title="Créer une SCI" subtitle="Répondez au questionnaire : Immo-Zen complète des statuts types de SCI et liste les formalités. Vous relisez, signez et déposez le dossier." />
       <div className="note">
         <p>Statuts types de SCI (modèle {STATUTES_MODEL_VERSION}), complétés avec vos réponses. Le texte est le même pour tous : seules les options du questionnaire changent. Immo-Zen ne donne pas de conseil juridique ou fiscal personnalisé : pour une situation particulière (démembrement, clauses sur mesure, apport d’un bien), faites appel à un avocat ou à un notaire.</p>
-        <p className="small muted">Tarif : {SOCIETY_OFFER.sciCreationHt} € HT ({SOCIETY_OFFER.sciCreationProHt} € HT avec la formule Pro), hors frais légaux (annonce légale, greffe, bénéficiaires effectifs : environ 310 €). Gratuit pendant la phase de lancement.</p>
+        <p className="small muted">Tarif : {SOCIETY_OFFER.sciCreationHt} € HT ({SOCIETY_OFFER.sciCreationProHt} € HT avec la formule Pro), hors frais légaux (annonce légale, greffe, bénéficiaires effectifs : environ 310 €). Gratuit pendant la phase de lancement, jusqu’au 28 février 2027.</p>
       </div>
 
       <Section title="1. La société">

@@ -108,7 +108,7 @@ export function SubscriptionPage() {
       <Section title="Ma formule">
         <p className="current-tier"><Pill tone={plan.tier === 'decouverte' ? 'neutral' : 'ok'}>{current.label}</Pill> {ACCESS_REASONS[plan.reason] ?? ACCESS_REASONS[access.reason] ?? access.reason}</p>
         {!plan.enforce ? (
-          <p className="muted small">Phase de lancement : toutes les fonctions sont ouvertes sans abonnement pour l’instant. Les limites ci-dessous s’appliqueront à l’ouverture des abonnements.</p>
+          <p className="muted small">Phase de lancement : toutes les fonctions sont ouvertes sans abonnement jusqu’au 28 février 2027. Les limites ci-dessous s’appliqueront à partir du 1er mars 2027.</p>
         ) : (
           <div className="meters">
             <Meter label="Biens détenus" used={usage.owned} max={plan.limits.owned} />
