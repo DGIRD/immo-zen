@@ -1276,3 +1276,9 @@ main.content:focus { outline: none; }
 fieldset.partner { border: 1px solid var(--line, #d9e0dc); border-radius: var(--radius); padding: .6rem 1rem 1rem; margin: 0 0 1rem; }
 fieldset.partner legend { font-weight: 600; display: flex; gap: .6rem; align-items: center; padding: 0 .3rem; }
 .actions-row { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+
+/* reprise de la liasse de l'an dernier : montants modifiables dans les tableaux */
+.liasse-import .amount-cell { display: inline-flex; max-width: 10rem; }
+.liasse-import .amount-cell input { width: 100%; text-align: right; }
+.liasse-import h3 { margin-top: 1.25rem; }
+.liasse-import td select { max-width: 12rem; }

@@ -226,6 +226,10 @@ export interface TaxPropertyInputs {
   filed_depreciation?: number | null;
   filed_result?: number | null;
   filed_deferred_end?: number | null;
+  /** Déficits restant à reporter au 31/12 selon la liasse déposée (cases 5GA à 5GJ l'année suivante). */
+  filed_deficit_end?: number | null;
+  /** Foyer (année N + 1) : année de la liasse déposée dont les stocks d'ouverture ont été repris (import PDF). */
+  liasse_imported_from?: number | null;
   /** Micro-BIC : nature de la location meublée (cases 5NI, 5NG ou 5NH de la 2042-C-PRO). */
   meuble_kind?: MeubleKind;
   /** Déficits fonciers antérieurs non encore imputés (case 4BD), saisis depuis l'avis d'imposition. */
