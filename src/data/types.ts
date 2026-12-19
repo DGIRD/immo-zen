@@ -94,6 +94,8 @@ export interface Property extends Versioned {
   /** Tableau d'amortissement du crédit importé du document de la banque (prioritaire sur l'échéancier calculé). */
   loan_schedule?: LoanSchedule | null;
   primary_scenario_id: string | null;
+  /** Scénarios d'offre (4 au plus) : variantes de la simulation du bien, voir domain/offerScenarios.ts. Absent sur une base pas encore migrée. */
+  offer_scenarios?: unknown[] | null;
   legacy_simulation_id: string | null;
   legacy_ref: string | null;
 }

@@ -10,6 +10,7 @@ import { MarketRentPanel } from '../ui/MarketRentPanel.tsx';
 import { RenegotiationHint } from '../ui/LoanRateHint.tsx';
 import { normalizeInputs, simulate, simulatedCashflow } from '../domain/simulator.ts';
 import { PurchaseOfferButton } from './PurchaseOffer.tsx';
+import { OfferScenariosPanel } from './OfferScenarios.tsx';
 import { Button, EmptyState, Help, KeyValue, PageHeader, Section, StatusBadge, Tabs, TextInput, useConfirm } from '../ui/components.tsx';
 import { href, navigate } from '../ui/router.ts';
 import { usePropertyActions } from './useActions.tsx';
@@ -215,6 +216,7 @@ export function PropertyDetailPage({ id }: { id: string }) {
         } : undefined}
         onUse={async (s) => { await update('properties', p, { primary_scenario_id: s.id }, `Le bien « ${p.title} »`); notify('Simulation du bien remplacée.'); }}
         onDelete={async (s) => { if (await ask('Supprimer l’ancienne simulation', `« ${s.name} » sera supprimée. La simulation du bien n’est pas modifiée.`, 'Supprimer')) await remove('scenarios', s.id); }}
+        offers={!owned ? (main) => <OfferScenariosPanel property={p} main={main} recipient={[agent?.name, agency?.name].filter(Boolean).join(', ') || undefined} /> : undefined}
       />}
 
       {tab === 'historique' && <Timeline propertyId={p.id} events={events} />}
@@ -246,9 +248,11 @@ function SnapshotFigures({ inputs }: { inputs: Scenario['inputs'] }) {
 }
 
 /** Simulation unique du bien ; les simulations enregistrées avant ce fonctionnement restent consultables. */
-function SimulationPanel({ propertyId, main, scenarios, onUse, onDelete, offer }: {
+function SimulationPanel({ propertyId, main, scenarios, onUse, onDelete, offer, offers }: {
   propertyId: string; main: Scenario | undefined; scenarios: Scenario[]; onUse: (s: Scenario) => void; onDelete: (s: Scenario) => void;
   offer?: (main: Scenario) => React.ReactNode;
+  /** Scénarios d'offre (biens en prospection), sous la simulation. */
+  offers?: (main: Scenario) => React.ReactNode;
 }) {
   const others = scenarios.filter((s) => s.id !== main?.id && !s.archived_at);
   const r = main ? scenarioResult(main) : null;
@@ -261,8 +265,9 @@ function SimulationPanel({ propertyId, main, scenarios, onUse, onDelete, offer }
             ['Rendement brut', pct(r.grossYield)], ['Cash-flow / mois', money(simulatedCashflow(r))], ['Mise à jour', date(main.updated_at)],
           ]} />
           : <p className="muted">Hypothèses invalides : ouvrez la simulation pour les corriger.</p>}
-        <Help>Une seule simulation par bien : modifiez-la autant que vous le souhaitez, elle met à jour la fiche (prix, surface, travaux, loyer).</Help>
+        <Help>Une seule simulation par bien : modifiez-la autant que vous le souhaitez, elle met à jour la fiche (prix, surface, travaux, loyer). Pour comparer plusieurs offres, utilisez les scénarios d’offre.</Help>
       </Section>
+      {main && r && offers?.(main)}
       {others.length > 0 && (
         <Section title={`Anciennes simulations (${others.length})`}>
           <Help>Enregistrées quand plusieurs simulations par bien étaient possibles. Elles ne sont plus utilisées : reprenez-en une comme simulation du bien, ou supprimez-les.</Help>

@@ -369,6 +369,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .compare thead th { font-family: var(--serif); font-size: 1rem; }
 .compare tbody th { color: var(--ink-soft); font-weight: 500; white-space: nowrap; }
 .compare td.best { background: var(--vert-tint); color: var(--vert); font-weight: 600; }
+.offer-scenarios thead th, .offer-scenarios td { text-align: right; vertical-align: top; font-variant-numeric: tabular-nums; }
+.offer-scenarios thead th { font-family: inherit; }
+.offer-scenarios .offer-name { display: block; font-family: var(--serif); font-size: 1rem; }
+.offer-scenarios .offer-tag { display: block; font-size: .78rem; font-weight: 500; color: var(--sapin); }
+.offer-scenarios .offer-tag.pos { color: var(--vert); }
+.offer-scenarios .retained { background: var(--mousse); }
+.offer-scenarios .offer-actions .row { justify-content: flex-end; }
+.offer-preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .6rem 1rem; margin-top: 1rem; padding: .8rem 1rem; background: var(--paper); border-radius: var(--radius); }
+.offer-preview > div { display: flex; flex-direction: column; }
+.offer-preview strong { font-size: 1.05rem; }
+.modal-foot .offer-delete { margin-right: auto; }
 
 /* ---------- Fenêtres, messages ---------- */
 .modal { border: 0; border-radius: var(--radius-lg); padding: 0; width: min(560px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); background: var(--surface); color: var(--ink); box-shadow: 0 20px 60px rgb(10 25 22 / .3); }

@@ -346,6 +346,51 @@ async function main() {
     await page.getByLabel('Durée').fill('20');
   });
 
+  await step('scénarios d’offre : jusqu’à 4, comparés, puis retenus dans la simulation', async () => {
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await page.getByText('Bien et simulation enregistrés.').waitFor();
+    await page.getByRole('button', { name: 'Voir la fiche' }).click();
+    await page.getByRole('tab', { name: 'Simulation', exact: true }).click();
+    await page.getByText('Aucun scénario.').waitFor();
+    for (let i = 1; i <= 3; i++) {
+      await page.getByRole('button', { name: 'Ajouter un scénario' }).click();
+      const dlg = page.getByRole('dialog', { name: 'Nouveau scénario d’offre' });
+      assert.equal(await dlg.getByLabel('Nom').inputValue(), `Offre ${i}`);
+      await dlg.getByRole('button', { name: 'Enregistrer' }).click();
+      await page.getByText(`Scénario « Offre ${i} » ajouté.`).waitFor();
+    }
+    const table = page.locator('table.offer-scenarios');
+    assert.equal(await table.locator('thead th').count(), 4, '3 scénarios + colonne des critères');
+    assert.equal(await table.locator('thead th.retained').count(), 1, 'le premier reprend la simulation');
+    await table.getByText('meilleur cash-flow').waitFor();
+    await page.getByRole('button', { name: 'Ajouter un scénario' }).click();
+    await page.getByRole('dialog', { name: 'Nouveau scénario d’offre' }).getByRole('button', { name: 'Enregistrer' }).click();
+    await page.getByText('Scénario « Offre 4 » ajouté.').waitFor();
+    assert.ok(await page.getByRole('button', { name: 'Ajouter un scénario' }).isDisabled(), '4 au plus');
+    await page.screenshot({ path: join(out, '02b-scenarios-offre.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Retenir « Offre 3 »' }).click();
+    await page.getByText('« Offre 3 » retenu').waitFor();
+    const d = await page.evaluate(() => JSON.parse(localStorage.getItem('immozen:demo:v1')!));
+    const t3 = d.properties.find((p: { title: string }) => p.title === 'T3 test balcon');
+    assert.equal(t3.offer_scenarios.length, 4);
+    const o3 = t3.offer_scenarios.find((x: { name: string }) => x.name === 'Offre 3');
+    const sc = d.scenarios.find((x: { id: string }) => x.id === t3.primary_scenario_id);
+    assert.equal(sc.inputs.price + (sc.inputs.priceMode === 'honoraires_inclus' ? 0 : sc.inputs.agencyFees), o3.price, 'simulation mise à jour');
+    assert.equal(await table.locator('thead th.retained').count(), 1);
+    await table.getByRole('button', { name: 'Offre d’achat (PDF)' }).waitFor();
+    // retour à la simulation d'origine (les étapes suivantes s'appuient sur ses chiffres)
+    await page.getByRole('button', { name: 'Retenir « Offre 1 »' }).click();
+    await page.getByText('« Offre 1 » retenu').waitFor();
+    await page.getByRole('button', { name: 'Modifier « Offre 4 »' }).click();
+    const edit = page.getByRole('dialog', { name: 'Modifier le scénario d’offre' });
+    await edit.getByRole('button', { name: 'Supprimer' }).click();
+    await page.getByText('Scénario « Offre 4 » supprimé.').waitFor();
+    assert.ok(await page.getByRole('button', { name: 'Ajouter un scénario' }).isEnabled());
+    await page.goto(url + '#/prospection');
+    await page.getByRole('columnheader', { name: /Scénarios d’offre/ }).first().waitFor();
+    await page.getByText(/^3 scénarios, /).first().waitFor();
+  });
+
   await step('simulation : négociation, loyer au m² bas/haut, charges de copropriété à 80 %', async () => {
     await page.goto(url + '#/bien/nouveau');
     const val = async (label: string, expected?: string) => {
