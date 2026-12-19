@@ -29,7 +29,7 @@ type Db = { [K in TableName]: Tables[K][] } & { user_settings: UserSettings; rec
 function emptyDb(): Db {
   return {
     properties: [], scenarios: [], pro_contacts: [], property_tasks: [], timeline_events: [], tenants: [], leases: [], lease_tenants: [],
-    rent_charges: [], payments: [], payment_allocations: [], deposit_movements: [], reminders: [], documents: [], expenses: [],
+    rent_charges: [], payments: [], payment_allocations: [], deposit_movements: [], reminders: [], documents: [], expenses: [], entities: [],
     receipts: [], email_outbox: [], lease_revisions: [], tenant_accounts: [],
     user_settings: { user_id: USER, simulator_defaults: {}, ui_prefs: {}, rental_settings: {}, version: 1, updated_at: new Date().toISOString() },
   };
@@ -39,7 +39,7 @@ const PROPERTY_DEFAULTS: Omit<Property, 'id' | 'user_id' | 'version' | 'created_
   status: 'repere', status_before_archive: null, occupation_status: null, property_type: 'appartement',
   address: null, zip: null, city: null, surface: null, rooms: null, dpe: null, listing_url: null,
   asking_price: null, offer_price: null, works_budget: null, estimated_rent: null, charges_provision: null, property_tax_annual: null, copro_charges_annual: null, pno_annual: null, management_annual: null, gli_annual: null, other_charges_annual: null, agency_id: null, agent_id: null,
-  next_action: null, follow_up_date: null, visit_at: null, comments: null, vigilance: [], ownership_mode: null,
+  next_action: null, follow_up_date: null, visit_at: null, comments: null, vigilance: [], ownership_mode: null, entity_id: null,
   usage: 'locatif', tax_regime: null, acquired_at: null, acquisition_cost: null, acquisition_snapshot: null, acquisition_breakdown: null, loan_schedule: null, primary_scenario_id: null,
   legacy_simulation_id: null, legacy_ref: null,
 };
@@ -58,6 +58,7 @@ const DEFAULTS: Partial<Record<TableName, Record<string, unknown>>> = {
   deposit_movements: { comment: null },
   reminders: { level: 1, charge_ids: [], debt_amount: 0, recipients: [], status: 'brouillon', created_by: 'proprietaire', sent_at: null, error: null },
   documents: { property_id: null, lease_id: null, tenant_id: null, category: 'autre', notes: null, shared_with_tenant: false },
+  entities: { siren: null, fiscal_year_end: '12-31', created_on: null, members: [], notes: null, archived_at: null },
   expenses: { supplier: null, label: null, nature: 'charge', recoverable_amount: 0, payment_status: 'paye', paid_on: null, document_id: null, notes: null, account: null, import_ref: null },
 };
 const UNVERSIONED: TableName[] = ['timeline_events', 'lease_tenants', 'payment_allocations', 'deposit_movements'];
@@ -245,6 +246,7 @@ export function createDemoRepo(storage: Storage = localStorage): Repo {
       db.pro_contacts.forEach((c) => { if (c.organization_id === id) c.organization_id = null; });
       db.timeline_events.forEach((e) => { if (e.contact_id === id) e.contact_id = null; });
     }
+    if (table === 'entities') db.properties.forEach((p) => { if (p.entity_id === id) p.entity_id = null; });
     if (table === 'scenarios') db.properties.forEach((p) => { if (p.primary_scenario_id === id) p.primary_scenario_id = null; });
   }
 
@@ -271,7 +273,7 @@ export function createDemoRepo(storage: Storage = localStorage): Repo {
         properties: db.properties, scenarios: db.scenarios, contacts: db.pro_contacts, tasks: db.property_tasks, events: db.timeline_events,
         tenants: db.tenants, leases: db.leases, leaseTenants: db.lease_tenants, charges: db.rent_charges, payments: db.payments,
         allocations: db.payment_allocations, deposits: db.deposit_movements, receipts: db.receipts, reminders: db.reminders,
-        documents: db.documents, expenses: db.expenses, outbox: db.email_outbox, revisions: db.lease_revisions ?? [], tenantAccounts: db.tenant_accounts ?? [], settings: db.user_settings, loadedAt: now(),
+        documents: db.documents, expenses: db.expenses, outbox: db.email_outbox, revisions: db.lease_revisions ?? [], entities: db.entities ?? [], tenantAccounts: db.tenant_accounts ?? [], settings: db.user_settings, loadedAt: now(),
       };
     },
     async insert(table, row) {

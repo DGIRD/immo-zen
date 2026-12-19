@@ -173,7 +173,7 @@ async function main() {
     // sous-onglets
     await page.locator('#main-nav').getByRole('link', { name: 'Mes biens' }).click();
     await page.locator('.section-tabs a', { hasText: 'Contacts' }).waitFor();
-    assert.deepEqual((await page.locator('.section-tabs a').allInnerTexts()).map((x) => x.trim()), ['Mes biens', 'Locataires et baux', 'Candidatures', 'Documents', 'Signatures', 'Contacts']);
+    assert.deepEqual((await page.locator('.section-tabs a').allInnerTexts()).map((x) => x.trim()), ['Mes biens', 'Sociétés et indivisions', 'Locataires et baux', 'Candidatures', 'Documents', 'Signatures', 'Contacts']);
     await page.locator('#main-nav').getByRole('link', { name: 'Loyers et dépenses' }).click();
     await page.locator('.section-tabs a', { hasText: 'Loyers et paiements' }).waitFor();
     assert.deepEqual((await page.locator('.section-tabs a').allInnerTexts()).map((x) => x.trim()), ['Loyers et paiements', 'Dépenses']);
@@ -577,6 +577,29 @@ async function main() {
     await page.goto(url + '#/simulateur');
     await page.getByRole('heading', { name: 'Ajouter un bien en prospection' }).waitFor();
     assert.equal(await page.getByLabel('Bien', { exact: true }).count(), 0, 'plus de choix du bien dans la simulation');
+  });
+
+  await step('sociétés et indivisions : SCI déclarée, associés contrôlés, choix sur la fiche du bien', async () => {
+    await page.goto(url + '#/societes');
+    await page.getByRole('heading', { name: 'Sociétés et indivisions' }).waitFor();
+    await page.getByText('Le foyer (nom propre)').first().waitFor();
+    await page.getByRole('button', { name: 'Ajouter une structure' }).click();
+    await page.getByLabel('Nom *').fill('SCI Test famille');
+    await page.getByLabel('Type').selectOption('sci_ir');
+    await page.getByLabel('Nom de l’associé 1').fill('Alice');
+    await page.getByLabel('Nom de l’associé 2').fill('Bruno');
+    await page.getByLabel('Quote-part de l’associé 2').fill('40');
+    await page.getByText(/totalisent 90 %/).waitFor();
+    await page.getByLabel('Quote-part de l’associé 1').fill('60');
+    assert.equal(await page.getByText(/totalisent/).count(), 0, 'quotes-parts à 100 %');
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
+    await page.getByText('Structure enregistrée.').waitFor();
+    await page.getByText('2072-S').waitFor();
+    await page.screenshot({ path: join(out, '05b-societes.png'), fullPage: true });
+    await page.goto(url + `#/bien/${propertyId}/modifier`);
+    await page.getByText('Détention', { exact: true }).first().click().catch(() => undefined);
+    await page.getByLabel('Détenu par').waitFor();
+    assert.match(await page.getByLabel('Détenu par').innerText(), /SCI Test famille/);
   });
 
   await step('ajout direct d’un bien déjà détenu', async () => {

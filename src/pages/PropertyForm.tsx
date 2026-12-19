@@ -3,11 +3,12 @@ import { AutosaveStatus, useAutosave, useSerial } from '../ui/autosave.tsx';
 import { useStore } from '../data/store.tsx';
 import type { AcquisitionBreakdown, Contact, Insert, OccupationStatus, OwnershipMode, Property, PropertyStatus, PropertyType, PropertyUsage, TaxRegime } from '../data/types.ts';
 import { acquisitionComponents, breakdownTotal, DEFAULT_TAX_INPUTS } from '../domain/fiscal.ts';
+import { allowedRegimes, defaultRegime, ENTITY_KIND_LABELS, ownershipModeFor, propertyEntityIssues } from '../domain/entities.ts';
 import { DPE_VALUES, OCCUPATION_LABELS, OWNERSHIP_LABELS, STATUS_LABELS, STATUS_ORDER, TAX_REGIME_LABELS, TYPE_LABELS, USAGE_LABELS } from '../domain/labels.ts';
 import { money2, todayParis } from '../domain/format.ts';
 import { ANNUAL_CHARGE_FIELDS, annualChargesTotal, LOAN_FIELDS, loanInfo, rentWithCharges } from '../domain/property.ts';
 import { Button, focusFirstError, Help, NumberInput, PageHeader, Section, Select, TextArea, TextInput } from '../ui/components.tsx';
-import { navigate } from '../ui/router.ts';
+import { href, navigate } from '../ui/router.ts';
 import { AddressFields } from '../ui/AddressFields.tsx';
 import { EstimatePanel } from '../ui/EstimatePanel.tsx';
 import { LoanScheduleBlock } from './LoanScheduleImport.tsx';
@@ -215,6 +216,18 @@ export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' |
         <Section title="Détention" collapsible defaultOpen={!existing}
           summary={[draft.ownership_mode ? OWNERSHIP_LABELS[draft.ownership_mode] : null, residence ? null : draft.tax_regime ? TAX_REGIME_LABELS[draft.tax_regime] : 'régime fiscal à choisir', draft.acquired_at ? `acquis le ${draft.acquired_at.split('-').reverse().join('/')}` : null].filter(Boolean).join(' · ')}>
           <div className="grid">
+            {data.entities.length > 0 && (
+              <Select label="Détenu par" value={draft.entity_id ?? null} allowEmpty="Le foyer (nom propre)"
+                options={data.entities.filter((e) => !e.archived_at || e.id === draft.entity_id).map((e) => [e.id, `${e.name} (${ENTITY_KIND_LABELS[e.kind]})`] as const)}
+                onChange={(v) => setDraft((d) => {
+                  const e = v ? data.entities.find((x) => x.id === v) : null;
+                  const kind = e?.kind ?? 'foyer';
+                  const mode = ownershipModeFor(kind);
+                  const regime = d.tax_regime && !allowedRegimes(kind).includes(d.tax_regime) ? defaultRegime(kind) : d.tax_regime;
+                  return { ...d, entity_id: v, ownership_mode: e ? (mode === 'autre' ? d.ownership_mode ?? 'autre' : mode) : d.ownership_mode === 'sci_is' || d.ownership_mode === 'sci_ir' ? 'nom_propre' : d.ownership_mode, tax_regime: residence ? d.tax_regime : regime ?? null };
+                })}
+                hint={<a href={href('/societes')}>Gérer les sociétés et indivisions</a>} />
+            )}
             <Select label="Mode de détention" value={draft.ownership_mode ?? null} onChange={(v) => set('ownership_mode', v as OwnershipMode | null)} allowEmpty="Non renseigné" options={entries(OWNERSHIP_LABELS)} />
             {!residence && <Select label="Régime fiscal renseigné" value={draft.tax_regime ?? null} onChange={(v) => set('tax_regime', v as TaxRegime | null)} allowEmpty="Non renseigné" options={entries(TAX_REGIME_LABELS)}
               hint="Utilisé par la déclaration fiscale." />}
@@ -224,6 +237,13 @@ export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' |
             {!residence && <Select label="Occupation" value={draft.occupation_status ?? 'vacant'} onChange={(v) => set('occupation_status', (v ?? 'vacant') as OccupationStatus)}
               options={entries(OCCUPATION_LABELS)} hint="« Loué » découle des baux en cours." />}
           </div>
+          {data.entities.length === 0 && !residence && (
+            <p className="muted small">Bien détenu par une SCI, une indivision ou une holding ? <a href={href('/societes/nouvelle')}>Déclarez la structure</a> pour suivre les associés et les déclarations.</p>
+          )}
+          {(() => {
+            const issues = propertyEntityIssues({ ...(draft as Property), status: 'acquis' }, data.entities.find((e) => e.id === draft.entity_id) ?? null);
+            return issues.length > 0 && <ul className="warnings">{issues.map((m) => <li key={m}>{m}</li>)}</ul>;
+          })()}
         </Section>
       )}
 

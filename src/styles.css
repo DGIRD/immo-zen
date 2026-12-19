@@ -1267,3 +1267,9 @@ main.content:focus { outline: none; }
 .receipt-fields input, .receipt-fields select { width: 100%; min-width: 0; }
 .structures-table tbody tr.best th, .structures-table tbody tr.best td { background: var(--vert-tint); color: var(--vert); font-weight: 600; }
 .structures-table td { text-align: right; white-space: nowrap; }
+
+/* Sociétés et indivisions */
+.entity-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; align-items: start; }
+.entity-members input { width: 100%; min-width: 6rem; }
+.entity-members td.num input { text-align: right; max-width: 9rem; }
+.stack { display: flex; flex-direction: column; gap: .4rem; }

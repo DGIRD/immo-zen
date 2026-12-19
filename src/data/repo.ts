@@ -1,7 +1,7 @@
 import type { PlatformApi } from './platform.ts';
 import type { TenantAccount } from './types.ts';
 import type {
-  Allocation, Contact, DepositMovement, DocumentRow, Expense, Insert, Lease, LeaseTenant, OutboxMessage, Patch, Payment, Property, PropertyTask,
+  Allocation, Contact, DepositMovement, Entity, DocumentRow, Expense, Insert, Lease, LeaseTenant, OutboxMessage, Patch, Payment, Property, PropertyTask,
   Receipt, Reminder, RentCharge, Scenario, Tables, TableName, Tenant, TimelineEvent, UserSettings, VersionedTable, LeaseRevision } from './types.ts';
 
 export interface SessionInfo {
@@ -31,6 +31,8 @@ export interface Snapshot {
   expenses: Expense[];
   outbox: OutboxMessage[];
   revisions: LeaseRevision[];
+  /** Structures de détention (SCI, indivision, holding…). */
+  entities: Entity[];
   /** Accès des locataires à leur espace. */
   tenantAccounts: TenantAccount[];
   settings: UserSettings | null;
@@ -41,14 +43,14 @@ export interface Snapshot {
 
 export const EMPTY_SNAPSHOT: Snapshot = {
   properties: [], scenarios: [], contacts: [], tasks: [], events: [], tenants: [], leases: [], leaseTenants: [], charges: [], payments: [],
-  allocations: [], deposits: [], receipts: [], reminders: [], documents: [], expenses: [], outbox: [], revisions: [], tenantAccounts: [], settings: null, missingTables: [], loadedAt: '',
+  allocations: [], deposits: [], receipts: [], reminders: [], documents: [], expenses: [], outbox: [], revisions: [], entities: [], tenantAccounts: [], settings: null, missingTables: [], loadedAt: '',
 };
 
 /** Correspondance table serveur → liste du Snapshot. */
 export const SNAPSHOT_KEY = {
   properties: 'properties', scenarios: 'scenarios', pro_contacts: 'contacts', property_tasks: 'tasks', timeline_events: 'events',
   tenants: 'tenants', leases: 'leases', lease_tenants: 'leaseTenants', rent_charges: 'charges', payments: 'payments',
-  payment_allocations: 'allocations', deposit_movements: 'deposits', reminders: 'reminders', documents: 'documents', expenses: 'expenses',
+  payment_allocations: 'allocations', deposit_movements: 'deposits', reminders: 'reminders', documents: 'documents', expenses: 'expenses', entities: 'entities',
 } as const satisfies Record<TableName, keyof Snapshot>;
 
 export type UpdateResult<T> =
