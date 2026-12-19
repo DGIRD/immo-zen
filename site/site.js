@@ -102,7 +102,7 @@
       const biens = Math.max(0, Math.round(n(f.get('biens')))), loyer = Math.max(0, n(f.get('loyer'))), taux = n(f.get('taux')) / 100;
       const relocation = f.get('relocation') ? biens * loyer / 3 : 0;
       const agence = biens * loyer * 12 * taux + relocation;
-      const abo = biens === 0 ? 0 : biens <= 3 ? 99 : biens <= 10 ? 199 : 399;
+      const abo = biens === 0 ? 0 : biens <= 5 ? 69 : 129;
       const eco = agence - abo;
       out('sv-agence', `${eurS.format(Math.round(agence))} / an`);
       out('sv-abo', `${eurS.format(abo)} / an`);
@@ -146,7 +146,7 @@
       ctaText.textContent = cf < 0
         ? 'Découvrez comment améliorer ce résultat : Immo-Zen compare le prix aux ventes réelles du quartier pour négocier, et teste l’effet de l’apport, de la durée, des travaux ou du meublé sur votre cash-flow.'
         : 'Bonne nouvelle ! Après l’achat, Immo-Zen vous fait gagner du temps sur la gestion : échéances créées automatiquement, quittances prêtes dès que le loyer est réglé, montants de la déclaration préparés.';
-      ctaBtn.textContent = cf < 0 ? 'Améliorer ce résultat : essai gratuit 30 jours' : 'Essayer gratuitement 30 jours';
+      ctaBtn.textContent = cf < 0 ? 'Améliorer ce résultat : commencer gratuitement' : 'Commencer gratuitement';
     }
   }
   const cta = document.getElementById('cf-cta');

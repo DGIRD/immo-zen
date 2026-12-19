@@ -558,9 +558,9 @@ async function main() {
     await p.goto(site + '#tarifs');
     const t = T(await p.locator('#tarifs').innerText());
     await p.close();
-    for (const s of ['9,90', '19,90', '39,90', '99', '199', '399']) assert.ok(t.includes(s), `prix ${s} absent du site`);
-    for (const s of ['1 bien', '3 biens', '10 biens']) assert.ok(t.includes(s), `limite « ${s} » absente du site`);
-    return 'prix (9,90 / 19,90 / 39,90 €, 99 / 199 / 399 €/an) et limites identiques à l’application';
+    for (const s of ['6,90', '12,90', '24,90', '69', '129', '249']) assert.ok(t.includes(s), `prix ${s} absent du site`);
+    for (const s of ['1 bien', '5 biens', 'illimités']) assert.ok(t.includes(s), `limite « ${s} » absente du site`);
+    return 'prix (6,90 / 12,90 / 24,90 €, 69 / 129 / 249 €/an) et limites identiques à l’application';
   });
 
   await c('SIT-07', async () => {

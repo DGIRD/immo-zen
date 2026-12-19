@@ -351,9 +351,9 @@ async function main() {
     const heads = (await det.locator('thead th').allInnerTexts()).map((t) => t.trim());
     const rows = await det.locator('tbody tr').count();
     const txt = T(await det.innerText());
-    for (const p of ['9,90', '19,90', '39,90']) assert.ok(txt.includes(p), `prix ${p} absent`);
+    for (const p of ['6,90', '12,90', '24,90']) assert.ok(txt.includes(p), `prix ${p} absent`);
     assert.equal(rows, 10, `${rows} lignes`);
-    return `comparatif dépliable : colonnes ${heads.slice(1).join(', ')} ; ${rows} lignes (prix, limites, fonctions) ; prix 9,90 / 19,90 / 39,90 € par mois`;
+    return `comparatif dépliable : colonnes ${heads.slice(1).join(', ')} ; ${rows} lignes (prix, limites, fonctions) ; prix 6,90 / 12,90 / 24,90 € par mois`;
   });
 
   // ---------- dossier banque

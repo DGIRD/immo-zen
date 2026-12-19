@@ -7,6 +7,7 @@ import {
   buildStatutes, capitalOf, checkStatutes, contribution, emptyPartner, formalitySteps, fullName, MARITAL_LABELS, partsOf, STATUTES_DEFAULTS, STATUTES_MODEL_VERSION,
   type Approval, type Majority, type MaritalStatus, type Partner, type SciStatutesInput,
 } from '../domain/sciStatutes.ts';
+import { SOCIETY_OFFER } from '../domain/plans.ts';
 import { Button, Checkbox, Help, NumberInput, PageHeader, Section, Select, TextInput } from '../ui/components.tsx';
 import { href, navigate } from '../ui/router.ts';
 
@@ -97,6 +98,7 @@ export function SciStatutesPage() {
       <PageHeader title="Créer une SCI" subtitle="Répondez au questionnaire : Immo-Zen complète des statuts types de SCI et liste les formalités. Vous relisez, signez et déposez le dossier." />
       <div className="note">
         <p>Statuts types de SCI (modèle {STATUTES_MODEL_VERSION}), complétés avec vos réponses. Le texte est le même pour tous : seules les options du questionnaire changent. Immo-Zen ne donne pas de conseil juridique ou fiscal personnalisé : pour une situation particulière (démembrement, clauses sur mesure, apport d’un bien), faites appel à un avocat ou à un notaire.</p>
+        <p className="small muted">Tarif : {SOCIETY_OFFER.sciCreationHt} € HT ({SOCIETY_OFFER.sciCreationProHt} € HT avec la formule Pro), hors frais légaux (annonce légale, greffe, bénéficiaires effectifs : environ 310 €). Gratuit pendant la phase de lancement.</p>
       </div>
 
       <Section title="1. La société">

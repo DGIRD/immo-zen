@@ -24,15 +24,17 @@ select public.iz_admin_set_config(true, 30, null);
 select tests.ok((select enforce_subscription and trial_tier = 'decouverte' and trial_days = 30 from public.app_config), 'contrôle activé, offre Découverte de 30 jours');
 select set_config('request.jwt.claims', '', false);
 
--- ---------- Émile : offre Découverte terminée (compte de 40 jours), sans abonnement → consultation seule
+-- ---------- Émile : compte de 40 jours, sans abonnement → offre Découverte gratuite, sans limite de durée
 begin;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"c0000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
-select tests.ok((select not has_access and reason = 'decouverte_terminee' from public.iz_my_access()), 'Découverte terminée : accès en consultation seule');
-select tests.ok((select count(*) from public.properties) = 1, 'Découverte terminée : données consultables');
-update public.properties set title = 'Modifié';
-select tests.ok((select title from public.properties) = 'Bien d''Émile', 'Découverte terminée : modification sans effet');
-select tests.fails($q$ insert into public.properties (title, status) values ('Nouveau', 'repere') $q$, 'Découverte terminée : création refusée');
+select tests.ok((select has_access and reason = 'gratuit' and until is null from public.iz_my_access()), 'après 30 jours : offre Découverte gratuite, sans limite de durée');
+select tests.ok((select public.iz_my_plan() ->> 'tier') = 'decouverte', 'après 30 jours : limites Découverte');
+update public.properties set title = 'Bien d''Émile modifié';
+select tests.ok((select title from public.properties) = 'Bien d''Émile modifié', 'après 30 jours : modification possible');
+select tests.fails($q$ insert into public.properties (title, status) values ('Deuxième bien', 'acquis') $q$, 'après 30 jours : 2e bien détenu refusé (limite Découverte)');
+insert into public.properties (title, status) values ('Prospect', 'repere');
+select tests.ok((select count(*) from public.properties) = 2, 'après 30 jours : prospection possible');
 commit;
 
 -- ---------- Carole : compte de 10 jours, sans abonnement → offre Découverte (30 jours) et ses limites
@@ -91,9 +93,9 @@ select set_config('request.jwt.claims', '{"sub":"c0000000-0000-0000-0000-0000000
 select tests.ok((select public.iz_my_plan() ->> 'tier') = 'essentiel', 'Essentiel : formule déduite du prix Stripe');
 insert into public.properties (title, status) select 'Prospect E' || g, 'repere' from generate_series(1, 10) g;
 select tests.ok(true, 'Essentiel : prospection illimitée');
-update public.properties set status = 'acquis' where title in ('Prospect 1', 'Prospect 2');
-select tests.ok((select count(*) from public.properties where status = 'acquis') = 3, 'Essentiel : 3 biens détenus');
-select tests.fails($q$ update public.properties set status = 'acquis' where title = 'Prospect 3' $q$, 'Essentiel : 4e bien détenu refusé');
+update public.properties set status = 'acquis' where title in ('Prospect 1', 'Prospect 2', 'Prospect 3', 'Prospect 4');
+select tests.ok((select count(*) from public.properties where status = 'acquis') = 5, 'Essentiel : 5 biens détenus');
+select tests.fails($q$ update public.properties set status = 'acquis' where title = 'Prospect 6' $q$, 'Essentiel : 6e bien détenu refusé');
 insert into public.pro_contacts (kind, name) values ('agence', 'Agence du centre');
 select tests.ok(true, 'Essentiel : contacts immobiliers inclus');
 update public.leases set receipt_auto_send = true;
@@ -113,7 +115,7 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"c0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 select tests.ok((select public.iz_my_plan() ->> 'tier') = 'decouverte', 'fin d''abonnement : retour en Découverte');
 update public.properties set title = title || ' (modifié)' where status = 'acquis';
-select tests.ok((select count(*) from public.properties where title like '%(modifié)') = 3, 'fin d''abonnement : les 3 biens détenus restent modifiables');
+select tests.ok((select count(*) from public.properties where title like '%(modifié)') = 5, 'fin d''abonnement : les 5 biens détenus restent modifiables');
 update public.leases set rent_hc = 610;
 select tests.ok((select rent_hc from public.leases limit 1) = 610, 'fin d''abonnement : un bail déjà automatisé reste modifiable');
 select tests.fails($q$ insert into public.properties (title, status) values ('Nouveau', 'repere') $q$, 'fin d''abonnement : nouveau bien refusé au-delà des limites');

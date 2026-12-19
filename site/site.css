@@ -92,7 +92,7 @@ main > section { padding: clamp(3rem, 7vw, 5.5rem) 0; }
 
 /* profils */
 .profile-tabs { display: none; }
-.js .profile-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin: 2rem 0 0; }
+.js .profile-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; margin: 2rem 0 0; }
 .profile-tabs button { text-align: left; font: inherit; color: var(--encre); background: var(--blanc); border: 1px solid var(--trait); border-bottom: 0; border-radius: 6px 6px 0 0; padding: .9rem 1.1rem; cursor: pointer; }
 .profile-tabs button:hover { background: var(--lichen); }
 .profile-tabs button[aria-selected="true"] { background: var(--sapin); color: var(--blanc); border-color: var(--sapin); }
@@ -185,6 +185,8 @@ details p { margin: .8rem 0 0; color: var(--ardoise); }
   .tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6rem 1.2rem; }
   .pain-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .profile { grid-template-columns: 1fr; }
+  .js .profile-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .profile-tabs button { border-radius: 6px; border-bottom: 1px solid var(--trait); }
 }
 @media (max-width: 760px) {
   .tiers { grid-template-columns: 1fr; }
@@ -421,3 +423,4 @@ main > section.apercu { padding: clamp(2rem, 5vw, 3.5rem) 0 clamp(2.5rem, 6vw, 4
 
 .coach-offer { background: var(--blanc); border: 1px solid var(--trait); border-left: 4px solid var(--sapin); border-radius: 4px; padding: 1rem 1.2rem .3rem; margin: 1rem 0; }
 .coach-offer h3 { margin-top: 0; }
+.societe .tiers + .small { margin-top: 1.2rem; }

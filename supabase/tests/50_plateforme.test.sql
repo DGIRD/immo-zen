@@ -15,7 +15,7 @@ select tests.fails($q$ select * from public.iz_admin_users() $q$, 'admin : liste
 select tests.fails($q$ insert into public.admins (user_id) values ('11111111-1111-1111-1111-111111111111') $q$, 'admin : impossible de se nommer administrateur');
 select tests.fails($q$ insert into public.subscriptions (user_id, status) values ('11111111-1111-1111-1111-111111111111', 'active') $q$, 'abonnement : impossible de s''attribuer un abonnement');
 update public.plans set amount_cents = 1 where code = 'essentiel_mensuel';
-select tests.ok((select amount_cents from public.plans where code = 'essentiel_mensuel') = 990, 'offres : tarif non modifiable par un non-administrateur');
+select tests.ok((select amount_cents from public.plans where code = 'essentiel_mensuel') = 690, 'offres : tarif non modifiable par un non-administrateur');
 select tests.ok((select count(*) from public.stripe_events) = 0 and (select count(*) from public.admin_audit) = 0, 'journal et événements invisibles');
 select tests.fails($q$ insert into public.platform_leads (name) values ('X') $q$, 'prospects commerciaux réservés aux administrateurs');
 select tests.fails($q$ insert into public.support_access (user_id, granted_until) values ('11111111-1111-1111-1111-111111111111', now() + interval '90 days') $q$,
@@ -41,12 +41,11 @@ commit;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
-select tests.ok((select not has_access and reason = 'decouverte_terminee' from public.iz_my_access()), 'sans abonnement, offre Découverte terminée : consultation seule');
+select tests.ok((select has_access and reason = 'gratuit' from public.iz_my_access()), 'sans abonnement, essai terminé : offre Découverte gratuite');
 select tests.ok((select public.iz_my_plan() ->> 'tier') = 'decouverte', 'sans abonnement : formule Découverte');
 select tests.ok((select count(*) from public.properties) > 0, 'sans abonnement : consultation toujours possible');
 update public.properties set title = title || ' modifié';
-select tests.ok((select count(*) from public.properties where title like '% modifié') = 0, 'sans abonnement : modifications sans effet');
-select tests.fails($q$ insert into public.properties (title, status) values ('Refusé', 'repere') $q$, 'sans abonnement : création refusée');
+select tests.ok((select count(*) from public.properties where title like '% modifié') > 0, 'sans abonnement : modifications possibles');
 insert into public.support_access (user_id, granted_until) values ('11111111-1111-1111-1111-111111111111', now() + interval '7 days');
 select tests.ok(true, 'accès support : autorisation donnée par l''abonnée');
 commit;

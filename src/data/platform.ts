@@ -128,7 +128,7 @@ export const ACCESS_REASONS: Record<string, string> = {
   resilie_fin_de_periode: 'Résilié, accès jusqu’à la fin de la période payée', sans_abonnement: 'Sans abonnement',
   abonnement_active: 'Abonnement actif', abonnement_trialing: 'Essai Stripe', abonnement_past_due: 'Paiement en retard (accès maintenu pendant les relances)',
   abonnement_canceled: 'Abonnement terminé', abonnement_unpaid: 'Impayé', abonnement_incomplete: 'Paiement à finaliser', abonnement_paused: 'Suspendu',
-  abonnement_incomplete_expired: 'Paiement abandonné', decouverte: 'Formule Découverte (gratuite)',
+  abonnement_incomplete_expired: 'Paiement abandonné', decouverte: 'Formule Découverte (gratuite)', gratuit: 'Formule Découverte (gratuite, sans limite de durée)',
   decouverte_terminee: 'Offre Découverte terminée : consultation seule',
 };
 

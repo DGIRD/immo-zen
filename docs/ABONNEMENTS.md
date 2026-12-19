@@ -1,11 +1,11 @@
 # Abonnements, administration et accès support (lot 3)
 
-## Formules (18 octobre 2026)
+## Formules (grille du 19 décembre 2026)
 
 | | Découverte | Essentiel | Patrimoine | Pro |
 |---|---|---|---|---|
-| Prix TTC | gratuit | 9,90 €/mois ou 99 €/an | 19,90 €/mois ou 199 €/an | 39,90 €/mois ou 399 €/an |
-| Biens détenus (statut « acquis ») | 1 | 3 | 10 | illimité |
+| Prix TTC | gratuit, sans limite de durée | 6,90 €/mois ou 69 €/an | 12,90 €/mois ou 129 €/an | 24,90 €/mois ou 249 €/an |
+| Biens détenus (statut « acquis ») | 1 | 5 | illimité | illimité |
 | Biens en prospection (hors archivés, refusés, abandonnés) | 5 | illimité | illimité | illimité |
 | Scénarios actifs par bien | 2 | illimité | illimité | illimité |
 | Documents | 100 Mo | 1 Go | 5 Go | 20 Go |
@@ -13,8 +13,13 @@
 | Quittances automatiques, relances d'impayés, e-mail de confirmation | — | oui | oui | oui |
 | Cash-flow consolidé (tableau de bord) | — | — | oui | oui |
 | Déclaration fiscale | — | pack fiscal 49 € / 12 mois | pack fiscal | incluse |
+| Sociétés suivies | option 4,90 €/mois par société | option | option | 1 incluse, puis option |
 
-- **Formule en vigueur** (`iz_user_tier`) : administrateur → Pro ; contrôle désactivé → Pro pour tous (lancement) ; abonnement actif, en retard ou résilié jusqu'à la fin de la période → formule du prix Stripe ; accès manuel → formule choisie par l'administrateur ; essai (30 jours par défaut) → Patrimoine ; sinon Découverte.
+Offres liées à la société (affichées, paiement à brancher) : création de SCI 99 € HT (79 € HT en Pro, frais légaux en sus), bilan de structuration 290 € (déduit d'une création de SCI), pack fiscal à 129 € une fois la télétransmission EDI ouverte. Offre fondateurs : −30 % à vie sur l'annuel, 300 premiers abonnés (48,30 €, 90,30 €, 174,30 €).
+
+Grille alignée le 19/12/2026 sur la concurrence (Rentila Silver 5,90 € HT/mois pour 2 à 5 lots, Gold 11,90 € HT illimité ; logiciels LMNP 179 à 299 €/an ; création de SCI en ligne 99 à 129 € HT). Migration `20261219000100_grille_2027.sql` : nouveaux montants, limites, Découverte sans limite de durée, et identifiants de prix Stripe des formules effacés (à recréer dans Stripe puis à saisir dans Administration › Offres et tarifs).
+
+- **Formule en vigueur** (`iz_user_tier`) : administrateur → Pro ; contrôle désactivé → Pro pour tous (lancement) ; abonnement actif, en retard ou résilié jusqu'à la fin de la période → formule du prix Stripe ; accès manuel → formule choisie par l'administrateur ; essai (30 jours, formule réglable) ; sinon Découverte, gratuite et sans limite de durée (plus de consultation seule).
 - **Limites vérifiées par la base** (déclencheurs) quelle que soit l'origine de l'écriture ; l'interface fait la même vérification avant l'envoi (`src/domain/plans.ts`). Les données au-delà d'une limite après un changement de formule restent consultables, modifiables et exportables : seuls les ajouts sont refusés, et les automatisations d'un bail sont suspendues.
 - **Exports** (Excel, CSV, sauvegarde) ouverts à toutes les formules.
 - **Pack fiscal** : paiement ponctuel Stripe (`platform` action `pack`), crédité par le webhook une fois le paiement encaissé (`iz_grant_fiscal_pack`, 12 mois, prolongé en cas de rachat).

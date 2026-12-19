@@ -1,6 +1,6 @@
 /**
- * Formules Immo-Zen (grille du 18/10/2026) : limites, fonctions, prix affichés.
- * La base fait foi (table plan_tiers et déclencheurs, migration 20261018000500_formules.sql) ;
+ * Formules Immo-Zen (grille du 19/12/2026) : limites, fonctions, prix affichés.
+ * La base fait foi (table plan_tiers et déclencheurs, migrations 20261018000500_formules.sql et 20261219000100_grille_2027.sql) ;
  * ce module sert à l'affichage, au mode démonstration et aux vérifications faites avant l'envoi.
  */
 import type { Snapshot } from '../data/repo.ts';
@@ -21,22 +21,34 @@ export interface TierDef {
 }
 
 export const TIERS: TierDef[] = [
-  { code: 'decouverte', label: 'Découverte', monthly: 0, annual: 0, pitch: 'Pour découvrir Immo-Zen avec un premier bien, gratuitement pendant 30 jours.',
+  { code: 'decouverte', label: 'Découverte', monthly: 0, annual: 0, pitch: 'Pour gérer un premier bien, gratuitement et sans limite de durée.',
     limits: { owned: 1, prospects: 5, scenarios: 2, storage_mb: 100 },
     features: { contacts: false, automations: false, consolidated: false, fiscal: false, sharing: false } },
-  { code: 'essentiel', label: 'Essentiel', monthly: 9.9, annual: 99, pitch: 'Pour l’investisseur qui prospecte et gère jusqu’à 3 biens.',
-    limits: { owned: 3, prospects: null, scenarios: null, storage_mb: 1024 },
+  { code: 'essentiel', label: 'Essentiel', monthly: 6.9, annual: 69, pitch: 'Pour l’investisseur qui prospecte et gère jusqu’à 5 biens.',
+    limits: { owned: 5, prospects: null, scenarios: null, storage_mb: 1024 },
     features: { contacts: true, automations: true, consolidated: false, fiscal: false, sharing: false } },
-  { code: 'patrimoine', label: 'Patrimoine', monthly: 19.9, annual: 199, pitch: 'Pour piloter un patrimoine jusqu’à 10 biens.',
-    limits: { owned: 10, prospects: null, scenarios: null, storage_mb: 5120 },
+  { code: 'patrimoine', label: 'Patrimoine', monthly: 12.9, annual: 129, pitch: 'Pour piloter un patrimoine, sans limite de biens.',
+    limits: { owned: null, prospects: null, scenarios: null, storage_mb: 5120 },
     features: { contacts: true, automations: true, consolidated: true, fiscal: false, sharing: false } },
-  { code: 'pro', label: 'Pro', monthly: 39.9, annual: 399, pitch: 'Pour les grands patrimoines, avec la déclaration fiscale incluse.',
+  { code: 'pro', label: 'Pro', monthly: 24.9, annual: 249, pitch: 'Pour investir en société : déclaration fiscale et une société incluses.',
     limits: { owned: null, prospects: null, scenarios: null, storage_mb: 20480 },
     features: { contacts: true, automations: true, consolidated: true, fiscal: true, sharing: true } },
 ];
 const PRO = TIERS[TIERS.length - 1] as TierDef;
 export const tierDef = (code: string | null | undefined): TierDef => TIERS.find((t) => t.code === code) ?? PRO;
 export const FISCAL_PACK_PRICE = 49;
+/** Offres liées à l'investissement en société (grille du 19/12/2026, prix affichés). */
+export const SOCIETY_OFFER = {
+  /** Option par structure suivie au-delà de celle incluse dans Pro, TTC par mois. */
+  optionMonthly: 4.9,
+  /** Création de SCI (statuts types et formalités), HT, frais légaux en sus. */
+  sciCreationHt: 99,
+  sciCreationProHt: 79,
+  /** Bilan de structuration, TTC, déduit d'une création de SCI faite ensuite. */
+  structuringReview: 290,
+  /** Pack fiscal une fois la télétransmission EDI ouverte. */
+  fiscalPackWithEdi: 129,
+} as const;
 
 /** Formule du compte connecté, telle que renvoyée par iz_my_plan(). */
 export interface PlanInfo {
