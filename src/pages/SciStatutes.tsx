@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useStore } from '../data/store.tsx';
+import { usePlan, useStore } from '../data/store.tsx';
+import { describeError } from '../data/repo.ts';
+import { isAndroidApp } from '../domain/androidApp.ts';
 import { buildDocPdf } from '../domain/docPdf.ts';
 import { downloadBlob } from '../domain/exporting.ts';
 import { money2 } from '../domain/format.ts';
@@ -9,7 +11,7 @@ import {
 } from '../domain/sciStatutes.ts';
 import { SOCIETY_OFFER } from '../domain/plans.ts';
 import { Button, Checkbox, Help, NumberInput, PageHeader, Section, Select, TextInput } from '../ui/components.tsx';
-import { href, navigate } from '../ui/router.ts';
+import { href, navigate, useRoute } from '../ui/router.ts';
 
 const KEY = 'immozen:statuts-sci';
 const APPROVAL: [Approval, string][] = [
@@ -61,9 +63,14 @@ function PartnerFields({ p, k, onChange, onRemove }: { p: Partner; k: number; on
 }
 
 export function SciStatutesPage() {
-  const { create, notify, data } = useStore();
+  const { create, notify, data, repo } = useStore();
+  const plan = usePlan();
+  const paidBack = useRoute().query.get('retour') === 'paye';
   const [f, setF] = useState<SciStatutesInput>(load);
   const [busy, setBusy] = useState(false);
+  // création de SCI à payer (limites des formules appliquées, aucun crédit pour cette SCI)
+  const [toPay, setToPay] = useState(false);
+  const proPrice = plan?.tier === 'pro';
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(f)); } catch { /* stockage plein */ } }, [f]);
   const set = <K extends keyof SciStatutesInput>(k: K, v: SciStatutesInput[K]) => setF((x) => ({ ...x, [k]: v }));
   const setPartner = (i: number, patch: Partial<Partner>) => set('partners', f.partners.map((p, j) => (j === i ? { ...p, ...patch } : p)));
@@ -73,9 +80,19 @@ export function SciStatutesPage() {
   const capital = capitalOf(f);
   const already = data.entities.some((e) => e.name.trim().toLowerCase() === f.name.trim().toLowerCase());
 
+  async function pay() {
+    setBusy(true);
+    try { location.assign(await repo.platform.buyAddon('creation_sci')); }
+    catch (e) { notify(describeError(e), 'error'); setBusy(false); }
+  }
+
   async function pdf() {
     setBusy(true);
     try {
+      const credit = await repo.platform.useSciCredit(f.name).catch((e) => { notify(describeError(e), 'error'); return null; });
+      if (!credit) return;
+      if (!credit.ok) { setToPay(true); return; }
+      setToPay(false);
       const doc = buildStatutes(f);
       const lib = await import('pdf-lib');
       const bytes = await buildDocPdf(lib as never, { title: doc.title, subtitle: doc.subtitle, sections: doc.sections, footer: `${f.name.trim()} – statuts – modèle Immo-Zen ${STATUTES_MODEL_VERSION}` });
@@ -146,6 +163,14 @@ export function SciStatutesPage() {
         </div>
         {check.errors.length > 0 && <div className="note note-warn"><p><strong>À compléter avant de générer les statuts :</strong></p><ul>{check.errors.map((e) => <li key={e}>{e}</li>)}</ul></div>}
         {check.warnings.length > 0 && <ul className="warnings">{check.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
+        {paidBack && <p className="note" role="status">Paiement transmis : les statuts se téléchargent dès que Stripe confirme le paiement (quelques secondes par carte). Cliquez à nouveau sur « Télécharger les statuts ».</p>}
+        {toPay && (
+          <div className="note note-warn">
+            <p><strong>Création de SCI : {proPrice ? SOCIETY_OFFER.sciCreationProHt : SOCIETY_OFFER.sciCreationHt} € HT</strong>{proPrice ? ' (tarif formule Pro)' : ` (${SOCIETY_OFFER.sciCreationProHt} € HT avec la formule Pro)`}, hors frais légaux. Une fois payés, les statuts de cette SCI se téléchargent autant de fois que nécessaire. Un bilan de structuration payé comprend la création de SCI.</p>
+            {isAndroidApp() ? <p className="muted small">Le paiement se fait depuis le site immo-zen.fr.</p>
+              : <Button variant="primary" disabled={busy || repo.mode === 'demo'} onClick={() => void pay()}>{busy ? 'Redirection…' : 'Payer la création de SCI'}</Button>}
+          </div>
+        )}
         <div className="actions-row">
           <Button variant="primary" disabled={busy || check.errors.length > 0} onClick={() => void pdf()}>Télécharger les statuts (PDF)</Button>
           <Button disabled={check.errors.length > 0 || already} onClick={() => void addEntity()}>{already ? 'SCI déjà dans vos sociétés' : 'Ajouter la SCI à mes sociétés'}</Button>

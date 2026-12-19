@@ -18,6 +18,20 @@ import { createDemoManagement, createSupabaseManagement, type ManagementApi } fr
 
 export type SubscriptionStatus = 'none' | 'trialing' | 'active' | 'past_due' | 'unpaid' | 'canceled' | 'incomplete' | 'incomplete_expired' | 'paused';
 
+/** Offre société du compte (fonction iz_my_societe_offer). */
+export interface SocieteOffer {
+  /** Sociétés suivies autorisées (null : sans limite, phase de lancement ou administrateur). */
+  allowance: number | null;
+  /** Options société payées en plus de la formule. */
+  slots: number;
+  /** Sociétés suivies (hors foyer, non archivées). */
+  used: number;
+  /** Créations de SCI payées et pas encore utilisées. */
+  sci_credits: number;
+  sci_paid_for: string[];
+  bilans: number;
+}
+
 export interface AccessState { has_access: boolean; reason: string; until: string | null; is_admin: boolean; enforce: boolean }
 export interface AppConfig { enforce_subscription: boolean; trial_days: number; support_email: string | null; updated_at: string; trial_tier?: TierCode; /** mode démonstration */ demo_tier?: TierCode }
 export interface Plan {
@@ -29,6 +43,8 @@ export interface Subscription {
   user_id: string; source: 'stripe' | 'manuel'; status: SubscriptionStatus; plan_code: string | null; stripe_customer_id: string | null;
   current_period_end: string | null; cancel_at_period_end: boolean; canceled_at: string | null; note: string | null; updated_at: string;
   manual_tier?: TierCode | null; fiscal_pack_until?: string | null;
+  /** Options société payées (sociétés suivies en plus de celle incluse dans Pro). */
+  societe_slots?: number;
 }
 export interface PlatformState {
   access: AccessState; config: AppConfig | null; plans: Plan[]; subscription: Subscription | null; supportUntil: string | null;
@@ -86,6 +102,14 @@ export interface PlatformApi {
   checkout(plan: Plan['code']): Promise<string>;
   /** Paiement ponctuel du pack fiscal (12 mois). */
   buyFiscalPack(): Promise<string>;
+  /** Paiement unique de l'offre société : création de SCI ou bilan de structuration (URL de paiement Stripe). */
+  buyAddon(item: 'creation_sci' | 'bilan_structuration'): Promise<string>;
+  /** Sociétés suivies en option (4,90 €/mois chacune), ajoutées à l'abonnement en cours. */
+  setSocieteSlots(quantity: number): Promise<void>;
+  /** Sociétés autorisées et achats de l'offre société (null : migration absente). */
+  societeOffer(): Promise<SocieteOffer | null>;
+  /** Génération des statuts d'une SCI : autorisée (lancement, déjà payée, crédit disponible) ou à payer. */
+  useSciCredit(name: string): Promise<{ ok: boolean; reason: string }>;
   /** Espace client Stripe ; avec un code d'offre, ouvre directement la confirmation du changement de formule. */
   portal(plan?: string): Promise<string>;
   /** Lien de téléchargement (PDF) d'une facture du compte. */
@@ -225,6 +249,18 @@ export function createSupabasePlatform(sb: SupabaseClient): PlatformApi {
     },
     async checkout(plan) { return String((await invoke({ action: 'checkout', plan })).url); },
     async buyFiscalPack() { return String((await invoke({ action: 'pack' })).url); },
+    async buyAddon(item) { return String((await invoke({ action: 'achat', item })).url); },
+    async setSocieteSlots(quantity) { await invoke({ action: 'societes', quantity }); },
+    async societeOffer() {
+      const r = await sb.rpc('iz_my_societe_offer');
+      if (missing(r.error)) return null;
+      return check(r) as SocieteOffer;
+    },
+    async useSciCredit(name) {
+      const r = await sb.rpc('iz_use_sci_credit', { p_name: name });
+      if (missing(r.error)) return { ok: true, reason: 'lancement' };
+      return check(r) as { ok: boolean; reason: string };
+    },
     async portal(plan?: string) { return String((await invoke({ action: 'portal', ...(plan ? { plan } : {}) })).url); },
     async invoiceUrl(id: string) { return String((await invoke({ action: 'invoice', id })).url); },
     async setSupportAccess(until) {
@@ -268,10 +304,13 @@ const DEMO_KEY = 'immozen:demo:platform';
 const demoOffer = (code: string, label: string, euros: number, interval: Plan['billing_interval'], tier: TierCode | null, sort: number): Plan =>
   ({ code, label, amount_cents: Math.round(euros * 100), currency: 'eur', billing_interval: interval, stripe_price_id: null, active: false, tier, kind: tier ? 'formule' : 'option', sort });
 const DEMO_PLANS: Plan[] = [
-  demoOffer('essentiel_mensuel', 'Essentiel, mensuel', 9.9, 'month', 'essentiel', 10), demoOffer('essentiel_annuel', 'Essentiel, annuel', 99, 'year', 'essentiel', 11),
-  demoOffer('patrimoine_mensuel', 'Patrimoine, mensuel', 19.9, 'month', 'patrimoine', 20), demoOffer('patrimoine_annuel', 'Patrimoine, annuel', 199, 'year', 'patrimoine', 21),
-  demoOffer('pro_mensuel', 'Pro, mensuel', 39.9, 'month', 'pro', 30), demoOffer('pro_annuel', 'Pro, annuel', 399, 'year', 'pro', 31),
+  demoOffer('essentiel_mensuel', 'Essentiel, mensuel', 6.9, 'month', 'essentiel', 10), demoOffer('essentiel_annuel', 'Essentiel, annuel', 69, 'year', 'essentiel', 11),
+  demoOffer('patrimoine_mensuel', 'Patrimoine, mensuel', 12.9, 'month', 'patrimoine', 20), demoOffer('patrimoine_annuel', 'Patrimoine, annuel', 129, 'year', 'patrimoine', 21),
+  demoOffer('pro_mensuel', 'Pro, mensuel', 24.9, 'month', 'pro', 30), demoOffer('pro_annuel', 'Pro, annuel', 249, 'year', 'pro', 31),
   demoOffer('pack_fiscal', 'Pack fiscal (12 mois)', 49, 'year', null, 90),
+  demoOffer('option_societe', 'Option société (par structure, mensuel)', 4.9, 'month', null, 91),
+  demoOffer('creation_sci', 'Création de SCI', 118.8, 'year', null, 92), demoOffer('creation_sci_pro', 'Création de SCI (formule Pro)', 94.8, 'year', null, 93),
+  demoOffer('bilan_structuration', 'Bilan de structuration', 290, 'year', null, 94),
 ];
 interface DemoPlatform { config: AppConfig; plans: Plan[]; leads: Lead[]; audit: AuditEntry[]; supportUntil: string | null }
 
@@ -309,6 +348,10 @@ export function createDemoPlatform(storage: Storage, userId: () => string | null
     },
     checkout: async () => noPay(),
     buyFiscalPack: async () => noPay(),
+    buyAddon: async () => noPay(),
+    setSocieteSlots: async () => noPay(),
+    societeOffer: async () => ({ allowance: null, slots: 0, used: 0, sci_credits: 0, sci_paid_for: [], bilans: 0 }),
+    useSciCredit: async () => ({ ok: true, reason: 'administrateur' }),
     portal: async () => noPay(),
     invoiceUrl: async () => noPay(),
     async setSupportAccess(until) { const d = read(); d.supportUntil = until; write(d); },

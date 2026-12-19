@@ -1961,13 +1961,13 @@ async function main() {
     await page.goto(url + '#/abonnement');
     await page.getByText('Le paiement en ligne n’est pas encore ouvert').waitFor();
     for (const t of ['Essentiel', 'Patrimoine', 'Pro']) await page.getByRole('heading', { name: t, exact: true }).waitFor();
-    await page.getByText('199,00 €').waitFor();
+    await page.getByText('129,00 €').waitFor();
     await page.getByText('Phase de lancement : toutes les fonctions sont ouvertes').waitFor();
     await page.locator('.account-toggle').click();
     await page.getByRole('menuitem', { name: 'Administration' }).click();
     await page.getByRole('heading', { name: 'Administration' }).waitFor();
     await page.getByRole('tab', { name: 'Offres et tarifs' }).click();
-    assert.equal(await page.locator('.plan').count(), 7, 'trois formules × deux périodicités, et le pack fiscal');
+    assert.equal(await page.locator('.plan').count(), 11, 'trois formules × deux périodicités, le pack fiscal et les quatre offres société');
     const plan = page.locator('.plan').first();
     await plan.getByText('Formule Essentiel · mensuel').waitFor();
     await plan.getByLabel('Offre ouverte aux abonnements').check();
@@ -2036,7 +2036,7 @@ async function main() {
     await page.goto(url + '#/abonnement');
     await page.getByText('Biens détenus', { exact: true }).waitFor();
     await page.getByRole('tab', { name: 'Mensuel' }).click();
-    await page.getByText('9,90 €').first().waitFor();
+    await page.getByText('6,90 €').first().waitFor();
     assert.ok(await page.getByRole('button', { name: 'Choisir Essentiel' }).isDisabled(), 'aucun paiement en mode démonstration');
     await page.screenshot({ path: join(out, '24-abonnement.png'), fullPage: true });
     // biens détenus déjà au-delà de la limite : consultables, mais pas d'ajout

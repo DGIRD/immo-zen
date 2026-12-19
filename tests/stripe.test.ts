@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FOUNDER_CODE, usableFounderPromotion, fiscalPackFromSession, invoiceEmail, invoiceInfo, paymentFailedEmail, signStripePayload, subscriptionFields, subscriptionIdOf, verifyStripeSignature } from '../supabase/functions/_shared/stripe.ts';
+import { FOUNDER_CODE, usableFounderPromotion, fiscalPackFromSession, purchaseFromSession, societeSlots, invoiceEmail, invoiceInfo, paymentFailedEmail, signStripePayload, subscriptionFields, subscriptionIdOf, verifyStripeSignature } from '../supabase/functions/_shared/stripe.ts';
 
 const SECRET = 'whsec_test';
 const body = JSON.stringify({ id: 'evt_1', type: 'customer.subscription.updated', created: 1760000000, data: { object: { id: 'sub_1' } } });
@@ -129,4 +129,25 @@ test('TVA : taux fixe Stripe ajouté à la ligne de la page de paiement', async 
   assert.deepEqual(taxRateParams(''), {}, 'variable absente : aucun paramètre');
   assert.deepEqual(taxRateParams(undefined), {});
   assert.deepEqual(taxRateParams('pk_live_x'), {}, 'identifiant qui n’est pas un taux');
+});
+
+test('option société : quantité de la ligne recopiée, formule inchangée', () => {
+  const sub = {
+    id: 'sub_3', customer: 'cus_3', status: 'active', cancel_at_period_end: false, canceled_at: null,
+    items: { data: [{ price: { id: 'price_pro' }, quantity: 1 }, { price: { id: 'price_soc' }, quantity: 3 }] },
+  };
+  const f = subscriptionFields(sub, { price_pro: 'pro_annuel' }, 1, 'price_soc');
+  assert.equal(f.plan_code, 'pro_annuel');
+  assert.equal(f.societe_slots, 3);
+  assert.equal(societeSlots({ ...sub, items: { data: [{ price: { id: 'price_pro' } }] } }, 'price_soc'), 0, 'sans option');
+  assert.equal('societe_slots' in subscriptionFields(sub, { price_pro: 'pro_annuel' }, 1, null), false, 'prix de l’option pas encore déclaré : valeur conservée');
+});
+
+test('achats de l’offre société : enregistrés une fois payés', () => {
+  const ev = (type: string, object: Record<string, unknown>) => ({ id: 'e', type, created: 1, data: { object } });
+  const paid = { id: 'cs_1', mode: 'payment', payment_status: 'paid', client_reference_id: 'u1', metadata: { addon: 'creation_sci', user_id: 'u1' }, amount_total: 11880 };
+  assert.deepEqual(purchaseFromSession(ev('checkout.session.completed', paid)), { userId: 'u1', kind: 'creation_sci', sessionId: 'cs_1', amount: 11880 });
+  assert.equal(purchaseFromSession(ev('checkout.session.completed', { ...paid, payment_status: 'unpaid' })), null, 'SEPA pas encore confirmé');
+  assert.equal(purchaseFromSession(ev('checkout.session.completed', { ...paid, metadata: { addon: 'pack_fiscal' } })), null, 'pack fiscal : traité à part');
+  assert.equal(purchaseFromSession(ev('checkout.session.async_payment_succeeded', { ...paid, metadata: { addon: 'bilan_structuration' } }))?.kind, 'bilan_structuration');
 });

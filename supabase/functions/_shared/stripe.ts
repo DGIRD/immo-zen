@@ -11,7 +11,7 @@ export interface StripeSubscription {
   canceled_at: number | null;
   current_period_end?: number;
   metadata?: Record<string, string>;
-  items?: { data: { price: { id: string }; current_period_end?: number }[] };
+  items?: { data: { id?: string; price: { id: string }; quantity?: number; current_period_end?: number }[] };
 }
 
 export interface StripeEvent {
@@ -55,7 +55,11 @@ export async function signStripePayload(payload: string, secret: string, t: numb
 const KNOWN = ['trialing', 'active', 'past_due', 'unpaid', 'canceled', 'incomplete', 'incomplete_expired', 'paused'];
 
 /** Champs de la table `subscriptions` pour un abonnement Stripe. */
-export function subscriptionFields(sub: StripeSubscription, planByPrice: Record<string, string>, eventCreated: number) {
+/**
+ * Ligne Stripe → `subscriptions`. `societePriceId` : prix de l'option société ; sa quantité donne le nombre
+ * de sociétés suivies en plus de celle incluse dans Pro (0 sans la ligne, ou si le prix n'est pas encore déclaré).
+ */
+export function subscriptionFields(sub: StripeSubscription, planByPrice: Record<string, string>, eventCreated: number, societePriceId?: string | null) {
   // ligne de la formule (une option éventuelle ne détermine pas l'offre)
   const item = sub.items?.data?.find((i) => planByPrice[i.price.id]) ?? sub.items?.data?.[0];
   const end = sub.current_period_end ?? item?.current_period_end ?? null;
@@ -70,7 +74,28 @@ export function subscriptionFields(sub: StripeSubscription, planByPrice: Record<
     canceled_at: sub.canceled_at ? new Date(sub.canceled_at * 1000).toISOString() : null,
     stripe_updated_at: eventCreated,
     updated_at: new Date().toISOString(),
+    ...(societePriceId ? { societe_slots: societeSlots(sub, societePriceId) } : {}),
   };
+}
+
+/** Quantité de l'option société sur un abonnement (0 si absente). */
+export function societeSlots(sub: StripeSubscription, societePriceId: string): number {
+  const q = sub.items?.data?.filter((i) => i.price.id === societePriceId).reduce((n, i) => n + Math.max(0, Math.round(i.quantity ?? 1)), 0) ?? 0;
+  return Math.min(100, q);
+}
+
+/** Achats ponctuels de l'offre société (création de SCI, bilan de structuration). */
+export const PURCHASE_ADDONS = ['creation_sci', 'bilan_structuration'] as const;
+export type PurchaseAddon = (typeof PURCHASE_ADDONS)[number];
+
+/** Achat ponctuel à enregistrer, uniquement une fois le paiement encaissé (SEPA : plus tard). */
+export function purchaseFromSession(ev: StripeEvent): { userId: string; kind: PurchaseAddon; sessionId: string; amount: number } | null {
+  if (ev.type !== 'checkout.session.completed' && ev.type !== 'checkout.session.async_payment_succeeded') return null;
+  const o = ev.data.object as { id?: string; mode?: string; payment_status?: string; client_reference_id?: string | null; metadata?: Record<string, string>; amount_total?: number | null };
+  const kind = o.metadata?.addon as PurchaseAddon | undefined;
+  if (o.mode !== 'payment' || !kind || !PURCHASE_ADDONS.includes(kind) || o.payment_status !== 'paid' || !o.id) return null;
+  const userId = o.client_reference_id ?? o.metadata?.user_id ?? null;
+  return userId ? { userId, kind, sessionId: o.id, amount: Math.max(0, Math.round(o.amount_total ?? 0)) } : null;
 }
 
 /** Identifiant d'abonnement concerné par un événement (ou null si l'événement est sans effet sur l'accès). */
@@ -106,7 +131,7 @@ export const HANDLED_EVENTS = [
 ];
 
 /** Appel REST Stripe (paramètres encodés en formulaire, notation a[b][c]). */
-export async function stripeRequest<T>(secret: string, method: 'GET' | 'POST', path: string, params: Record<string, string | number | boolean> = {}): Promise<T> {
+export async function stripeRequest<T>(secret: string, method: 'GET' | 'POST' | 'DELETE', path: string, params: Record<string, string | number | boolean> = {}): Promise<T> {
   const body = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
   const url = `https://api.stripe.com/v1/${path}${method === 'GET' && body.size ? `?${body}` : ''}`;
   const res = await fetch(url, {
