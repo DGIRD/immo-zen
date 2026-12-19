@@ -63,11 +63,14 @@ export interface Declaration { form: string; label: string; teletransmission: 'd
 export function entityDeclarations(kind: EntityKind, regimes: TaxRegime[] = []): Declaration[] {
   const meubleReel = regimes.includes('reel_bic');
   switch (kind) {
-    case 'foyer':
+    case 'foyer': {
+      const foncier = regimes.some((r) => r === 'micro_foncier' || r === 'reel_foncier');
       return [
-        { form: '2042 / 2044', label: 'Revenus fonciers sur la déclaration de revenus', teletransmission: 'hors_edi' },
+        ...(foncier ? [{ form: regimes.includes('reel_foncier') ? '2042 / 2044' : '2042 (4BE)', label: 'Revenus fonciers sur la déclaration de revenus', teletransmission: 'hors_edi' as const }] : []),
+        ...(regimes.includes('micro_bic') ? [{ form: '2042-C-PRO', label: 'Location meublée au micro-BIC', teletransmission: 'hors_edi' as const }] : []),
         ...(meubleReel ? [{ form: '2031 + 2033', label: 'Liasse LMNP au réel, puis report en 2042-C-PRO', teletransmission: 'disponible' as const }] : []),
       ];
+    }
     case 'indivision':
       return [
         ...(meubleReel ? [{ form: '2031 + 2033', label: 'Liasse LMNP au nom de l’indivision ; chaque indivisaire reporte sa quote-part', teletransmission: 'disponible' as const }] : []),

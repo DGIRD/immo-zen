@@ -46,7 +46,7 @@ export function StructuresPage({ propertyId, tab: initialTab, siteInputs }: { pr
 }
 
 function ProjectComparison({ propertyId, siteInputs }: { propertyId?: string; siteInputs?: StructureInputs | null }) {
-  const { data, simulatorDefaults, platform } = useStore();
+  const { data, simulatorDefaults } = useStore();
   const candidates = useMemo(() => data.properties
     .filter((p) => p.status !== 'archive')
     .map((p) => ({ p, m: metrics(p, data.scenarios, simulatorDefaults) }))
@@ -116,7 +116,7 @@ function ProjectComparison({ propertyId, siteInputs }: { propertyId?: string; si
       <Section title="Ensuite">
         <ul className="plain">
           <li><a href={href('/societes')}>Sociétés et indivisions</a> : déclarez la structure qui achète (SCI, holding, indivision) pour suivre associés et déclarations.</li>
-          {platform?.access.is_admin && <li><a href={href('/creer-sci')}>Créer une SCI</a> : questionnaire et statuts types.</li>}
+          <li><a href={href('/creer-sci')}>Créer une SCI</a> : questionnaire et statuts types.</li>
           <li><a href="https://immo-zen.fr/#accompagnement" target="_blank" rel="noopener">Bilan de structuration</a> : vos chiffres étudiés avec vous, synthèse à remettre à votre expert-comptable ou à votre notaire.</li>
         </ul>
       </Section>

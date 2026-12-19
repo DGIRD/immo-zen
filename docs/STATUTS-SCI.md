@@ -1,6 +1,6 @@
 # Création de SCI en ligne : statuts types
 
-Page `#/creer-sci` (menu Prospection, **administrateur seul** tant que le modèle n'est pas validé par un avocat).
+Page `#/creer-sci` (menu Prospection), ouverte à tous les comptes depuis le 19/12/2026 : le modèle a été validé par un avocat. Toute modification du texte des statuts doit lui être soumise à nouveau avant mise en ligne, puis `STATUTES_MODEL_VERSION` mis à jour.
 Code : `src/domain/sciStatutes.ts` (modèle, contrôles, formalités), `src/pages/SciStatutes.tsx` (questionnaire, PDF, ajout aux sociétés).
 
 ## Principe (modèle « legaltech »)
@@ -20,7 +20,7 @@ Code : `src/domain/sciStatutes.ts` (modèle, contrôles, formalités), `src/page
 | Gérance | associés et/ou un tiers ; gratuite ou rémunérée ; plafond d'emprunt sans accord des associés |
 | Comptes courants | sans intérêt, préavis de remboursement en mois |
 
-## Points à faire valider par l'avocat
+## Points soumis à l'avocat (modèle validé le 19/12/2026)
 1. La rédaction de chaque article, en particulier l'agrément (art. 1861 à 1863), la transmission par décès et le démembrement des droits de vote.
 2. La clause sur l'option IS : délai de notification et rédaction de la révocation.
 3. Le traitement de l'apport en nature : faut-il le renvoyer systématiquement vers un notaire, sans le générer ?
