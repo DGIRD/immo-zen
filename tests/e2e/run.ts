@@ -1228,6 +1228,52 @@ async function main() {
     await page.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
   });
 
+  await step('attestation d’assurance : demande au locataire, dépôt par lien sans compte, rangée dans les documents du bail', async () => {
+    await page.goto(url + '#/locataires?onglet=locataires');
+    const row = page.locator('tbody tr', { hasText: 'Léa Martin' }).first();
+    await row.getByText('Attestation à demander').waitFor();
+    await row.getByLabel('Actions').click();
+    await row.getByRole('menuitem', { name: 'Demander l’attestation d’assurance' }).click();
+    await page.locator('dialog[open]').getByRole('button', { name: 'Envoyer la demande' }).click();
+    const sent = page.locator('dialog[open]');
+    await sent.getByRole('heading', { name: 'Demande d’attestation envoyée' }).waitFor();
+    await sent.getByText(/aucun e-mail n’est envoyé/).waitFor();
+    const link = await sent.locator('code').innerText();
+    assert.match(link, /#\/assurance\?jeton=[0-9a-f]{64}$/);
+    await sent.getByRole('button', { name: 'Fermer' }).last().click();
+    await row.getByText('Attestation demandée').waitFor();
+    // le locataire ouvre son lien, sans compte
+    await page.goto(link);
+    await page.getByRole('heading', { name: 'Votre attestation d’assurance habitation' }).waitFor();
+    await page.getByText(/vous demande votre attestation d’assurance habitation/).waitFor();
+    await page.getByRole('button', { name: 'Envoyer mon attestation' }).click();
+    await page.getByText('Choisissez la photo ou le PDF de votre attestation.').waitFor();
+    await page.locator('#insurance-file').setInputFiles({ name: 'attestation-maif.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% attestation\n%%EOF') });
+    const year = new Date().getFullYear() + 1;
+    await page.getByLabel('Valable jusqu’au (facultatif)').fill(`${year}-09-30`);
+    await page.screenshot({ path: join(out, '33b-depot-attestation-assurance.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Envoyer mon attestation' }).click();
+    await page.getByRole('heading', { name: 'Attestation envoyée' }).waitFor();
+    // le bailleur la retrouve dans les documents du bail, avec le bien et le locataire
+    await page.goto(url + '#/locataires?onglet=locataires');
+    await page.reload();
+    await page.locator('tbody tr', { hasText: 'Léa Martin' }).first().getByText('Attestation à jour').waitFor();
+    const doc = await page.evaluate(() => JSON.parse(localStorage.getItem('immozen:demo:v1')!).documents.find((d: { category: string }) => d.category === 'assurance'));
+    assert.ok(doc?.lease_id && doc.property_id && doc.tenant_id, 'attestation rattachée au bail, au bien et au locataire');
+    assert.equal(doc.title, `Attestation d’assurance habitation – Léa Martin (jusqu’au 30/09/${year})`);
+    await page.goto(url + '#/baux/' + doc.lease_id);
+    await page.getByRole('tab', { name: /^Titulaires/ }).click();
+    await page.getByText(`valable jusqu’au 30/09/${year}`).waitFor();
+    await page.screenshot({ path: join(out, '33c-titulaires-attestation-assurance.png'), fullPage: true });
+    await page.getByRole('tab', { name: 'Documents' }).click();
+    await page.getByText(`Attestation d’assurance habitation – Léa Martin`).first().waitFor();
+    // lien déjà utilisé : le locataire voit que c'est reçu
+    await page.goto(link);
+    await page.getByRole('heading', { name: 'Attestation déjà reçue' }).waitFor();
+    await page.goto(url + '#/');
+    await page.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
+  });
+
   await step('loyers : tableau unique (une ligne par mois, réglé, reçu, écart, quittance), réédition de quittance, paiement modifié, suppression', async () => {
     await page.goto(url + '#/loyers');
     // tous les baux : un bandeau repliable par bail, plus de colonne « Bail »

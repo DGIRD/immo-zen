@@ -14,7 +14,7 @@ import { renderWelcomeHtml, type WelcomeData } from './welcomeEmail.ts';
 
 export interface OutboxRow {
   id: string;
-  kind: 'confirmation_paiement' | 'quittance' | 'relance' | 'relance_a_valider' | 'invitation_locataire' | 'contact_site' | 'facture_abonnement' | 'alerte_exploitation' | 'inscription_site' | 'alerte_irl' | 'bienvenue';
+  kind: 'confirmation_paiement' | 'quittance' | 'relance' | 'relance_a_valider' | 'invitation_locataire' | 'contact_site' | 'facture_abonnement' | 'alerte_exploitation' | 'inscription_site' | 'alerte_irl' | 'bienvenue' | 'alerte_bailleur' | 'attestation_assurance';
   to_emails: string[];
   subject: string;
   body_text: string;

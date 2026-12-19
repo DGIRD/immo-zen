@@ -13,6 +13,7 @@ import { todayParis } from '../domain/format.ts';
 import { createDemoTdfc, createSupabaseTdfc, type TdfcApi } from './tdfc.ts';
 import { createDemoEsign, createSupabaseEsign, type EsignApi } from './esign.ts';
 import { createDemoCandidatures, createSupabaseCandidatures, type CandidaturesApi } from './candidatures.ts';
+import { createDemoAssurance, createSupabaseAssurance, type AssuranceApi } from './assurance.ts';
 import { createDemoManagement, createSupabaseManagement, type ManagementApi } from './management.ts';
 
 export type SubscriptionStatus = 'none' | 'trialing' | 'active' | 'past_due' | 'unpaid' | 'canceled' | 'incomplete' | 'incomplete_expired' | 'paused';
@@ -98,6 +99,8 @@ export interface PlatformApi {
   esign: EsignApi;
   /** Candidatures des locataires par lien public. */
   candidatures: CandidaturesApi;
+  /** Attestations d'assurance des locataires (demande par e-mail, dépôt par lien sans compte). */
+  assurance: AssuranceApi;
   /** Gestion déléguée (administrateur seul, en attendant la carte professionnelle). */
   management: ManagementApi;
   admin: {
@@ -235,6 +238,7 @@ export function createSupabasePlatform(sb: SupabaseClient): PlatformApi {
     tdfc: createSupabaseTdfc(sb),
     esign: createSupabaseEsign(sb),
     candidatures: createSupabaseCandidatures(sb),
+    assurance: createSupabaseAssurance(sb),
     management: createSupabaseManagement(sb),
     admin: {
       async users() { return check(await sb.rpc('iz_admin_users')) as AdminUser[]; },
@@ -312,6 +316,7 @@ export function createDemoPlatform(storage: Storage, userId: () => string | null
     tdfc: createDemoTdfc(storage),
     esign: createDemoEsign(storage, userId, email),
     candidatures: createDemoCandidatures(storage, userId, email),
+    assurance: createDemoAssurance(storage, userId),
     management: createDemoManagement(storage, userId),
     admin: {
       async users() {

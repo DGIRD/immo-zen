@@ -15,6 +15,7 @@ import { Button, Checkbox, EmptyState, focusFirstError, Help, InfoTip, Modal, Nu
 import { navigate } from '../../ui/router.ts';
 import { LeaseBadge, useRental } from './common.tsx';
 import { AccessPill, useTenantAccess } from './TenantAccess.tsx';
+import { InsurancePill, useInsurance } from './Insurance.tsx';
 import { accessStatus } from '../../domain/tenantPortal.ts';
 import { leaseFormIssues } from '../../domain/leaseContract.ts';
 
@@ -92,6 +93,7 @@ function TenantTable({ onEdit }: { onEdit: (t: Tenant) => void }) {
   const { ask, dialog } = useConfirm();
   const { leaseLabel, today } = useRental();
   const access = useTenantAccess();
+  const insurance = useInsurance();
   const [archived, setArchived] = useState(false);
   const rows = data.tenants.filter((t) => (archived ? !!t.archived_at : !t.archived_at));
   const leasesOf = (t: Tenant) => data.leaseTenants.filter((x) => x.tenant_id === t.id).map((x) => data.leases.find((l) => l.id === x.lease_id)).filter((l): l is Lease => !!l);
@@ -106,14 +108,20 @@ function TenantTable({ onEdit }: { onEdit: (t: Tenant) => void }) {
         return current ? <a href={`#/baux/${current.id}`}>Bail en cours</a> : ls.length ? <span className="muted">{ls.length} bail(s) passé(s) ou à venir</span> : <span className="muted">Aucun</span>;
       }, mobile: true },
     { id: 'portal', label: 'Espace locataire', value: (t) => accessStatus(data.tenantAccounts.find((x) => x.tenant_id === t.id)), render: (t) => <AccessPill tenant={t} />, mobile: true },
+    { id: 'insurance', label: 'Assurance', value: (t) => { const l = insurance.currentLease(t); return l ? insurance.view(t.id, l.id).state : null; },
+      render: (t) => { const l = insurance.currentLease(t); return l ? <InsurancePill v={insurance.view(t.id, l.id)} /> : <span className="muted">—</span>; }, mobile: true },
   ];
   return (
     <>
       <DataTable id="locataires" rows={rows} columns={columns} rowKey={(t) => t.id} initialSort={{ id: 'name', dir: 'asc' }} onOpen={onEdit}
-        toolbar={<Checkbox label="Archivés" checked={archived} onChange={setArchived} />}
+        toolbar={<>
+          <Checkbox label="Archivés" checked={archived} onChange={setArchived} />
+          {!archived && <Button size="sm" onClick={() => void insurance.requestMissing()}>Demander les attestations d’assurance manquantes</Button>}
+        </>}
         rowActions={(t) => [
           { label: 'Modifier', onSelect: () => onEdit(t) },
           ...access.actions(t),
+          ...(insurance.currentLease(t) && !t.archived_at ? [{ label: insurance.view(t.id, insurance.currentLease(t)!.id).pending ? 'Renvoyer la demande d’attestation d’assurance' : 'Demander l’attestation d’assurance', onSelect: () => void insurance.request(t) }] : []),
           { label: 'Supprimer', danger: true, onSelect: async () => {
             const n = leasesOf(t).length;
             if (n) { await ask('Suppression impossible', `${tenantName(t)} figure sur ${n} bail(s). Archivez la fiche pour conserver l’historique.`, 'Compris', false); return; }
@@ -123,6 +131,7 @@ function TenantTable({ onEdit }: { onEdit: (t: Tenant) => void }) {
         empty={<EmptyState title={archived ? 'Aucun locataire archivé' : 'Aucun locataire'}>Les locataires peuvent aussi être créés directement depuis le formulaire de bail.</EmptyState>} />
       {dialog}
       {access.ui}
+      {insurance.ui}
     </>
   );
 }
