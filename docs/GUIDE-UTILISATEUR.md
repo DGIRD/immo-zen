@@ -165,7 +165,7 @@ Pour chaque bien détenu : locataire actif, « Loué » dès qu'un bail est en c
 
 ## Mon abonnement
 
-**Offre Découverte** : 30 jours gratuits à la création du compte, sans carte bancaire (1 bien détenu, 5 biens en prospection, 2 scénarios par bien, 100 Mo de documents). À son terme, sans abonnement, vos données restent consultables et exportables mais ne sont plus modifiables (rien n'est supprimé). État de votre accès (offre Découverte, abonnement, résiliation programmée, fin d'accès), offres et paiement sécurisé par Stripe, puis espace client Stripe pour les factures, le moyen de paiement et la résiliation. Si l'accès prend fin, vos données restent consultables et exportables. **Paramètres → Accès support** : autorisez, pour 7 jours, le support à consulter un résumé chiffré de votre compte.
+**Offre Découverte** : gratuite et sans limite de durée, sans carte bancaire (1 bien détenu, 5 biens en prospection, 2 scénarios par bien, 100 Mo de documents). **Essentiel** : 6,90 €/mois ou 69 €/an, jusqu'à 5 biens. **Patrimoine** : 12,90 €/mois ou 129 €/an, biens illimités et cash-flow consolidé. **Pro** : 24,90 €/mois ou 249 €/an, déclaration fiscale et une société incluses. Option société : 4,90 €/mois par structure supplémentaire. Pack fiscal : 49 € pour 12 mois. Offre fondateurs : −30 % à vie sur l'abonnement annuel pour les 300 premiers abonnés.
 
 ## Contacts
 

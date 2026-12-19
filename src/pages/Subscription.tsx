@@ -123,11 +123,11 @@ export function SubscriptionPage() {
           ...(s?.current_period_end && running ? [[s.cancel_at_period_end ? 'Fin d’accès' : 'Prochaine échéance', date(s.current_period_end)] as [string, string]] : []),
           ...(packValid ? [['Pack fiscal', `valable jusqu’au ${date(packValid)}`] as [string, string]] : []),
         ]} />
-        {access.reason === 'essai' && plan.enforce && <p className="muted">Offre {tierDef(plan.trial_tier ?? 'decouverte').label} : 30 jours gratuits, sans carte bancaire. À son terme, sans abonnement, vos données restent consultables et exportables mais ne sont plus modifiables : rien n’est supprimé.</p>}
+        {access.reason === 'essai' && plan.enforce && <p className="muted">Offre {tierDef(plan.trial_tier ?? 'decouverte').label} pendant vos 30 premiers jours, sans carte bancaire. Ensuite, sans abonnement, votre compte reste gratuit avec les limites de l’offre Découverte (1 bien détenu) : rien n’est supprimé.</p>}
         {access.reason === 'decouverte_terminee' && <p className="form-error">Votre offre Découverte de 30 jours est terminée : vos données restent consultables et exportables.{android ? '' : ' Choisissez une formule pour continuer à les modifier.'}</p>}
-        {s?.cancel_at_period_end && s.status !== 'canceled' && <p className="muted">Résiliation programmée : l’abonnement reste actif jusqu’au {date(s.current_period_end)}, puis le compte passe en consultation seule, sans nouveau prélèvement.</p>}
+        {s?.cancel_at_period_end && s.status !== 'canceled' && <p className="muted">Résiliation programmée : l’abonnement reste actif jusqu’au {date(s.current_period_end)}, puis le compte revient à l’offre Découverte gratuite, sans nouveau prélèvement.</p>}
         {s?.status === 'past_due' && <p className="form-error">Le dernier prélèvement a échoué. Stripe va le retenter ; mettez à jour votre moyen de paiement pour éviter l’interruption.</p>}
-        {plan.enforce && plan.tier === 'decouverte' && access.has_access && <p>Pendant l’offre Découverte, les ajouts au-delà des limites sont bloqués ; vos données restent modifiables et exportables.</p>}
+        {plan.enforce && plan.tier === 'decouverte' && access.has_access && <p>Avec l’offre Découverte, gratuite et sans limite de durée, les ajouts au-delà des limites sont bloqués ; vos données restent modifiables et exportables.</p>}
       </Section>
 
       {android && (
@@ -180,7 +180,7 @@ export function SubscriptionPage() {
         {!plans.some((p) => p.tier && p.active && p.stripe_price_id) && (
           <NotAvailable>Le paiement en ligne n’est pas encore ouvert.{config?.support_email ? <> Contact : <a href={`mailto:${config.support_email}`}>{config.support_email}</a>.</> : null}</NotAvailable>
         )}
-        {!running && <Help>Offre Découverte gratuite pendant 30 jours à la création du compte : 1 bien détenu, 5 biens en prospection avec leur simulation, 100 Mo de documents ; ensuite, sans abonnement, consultation et export seulement. Paiement sécurisé par Stripe (carte bancaire, Apple Pay, Google Pay ou prélèvement SEPA) : Immo-Zen ne voit jamais vos coordonnées bancaires. Sans engagement : résiliation en ligne à tout moment, effective à la fin de la période payée.</Help>}
+        {!running && <Help>Offre Découverte gratuite, sans limite de durée : 1 bien détenu, 5 biens en prospection avec leur simulation, 100 Mo de documents. Paiement sécurisé par Stripe (carte bancaire, Apple Pay, Google Pay ou prélèvement SEPA) : Immo-Zen ne voit jamais vos coordonnées bancaires. Sans engagement : résiliation en ligne à tout moment, effective à la fin de la période payée.</Help>}
         {!running && s?.stripe_customer_id && <Button size="sm" disabled={!!busy} onClick={() => void go('portal')}>Mes factures</Button>}
       </Section>}
 
@@ -227,7 +227,7 @@ function TierCompare() {
   const lim = (v: number | null, unit = '') => (v == null ? 'Illimité' : `${v.toLocaleString('fr-FR')}${unit}`);
   const yes = (b: boolean) => (b ? <span aria-label="inclus">✓</span> : <span className="muted" aria-label="non inclus">—</span>);
   const rows: [string, (t: (typeof TIERS)[number]) => ReactNode][] = [
-    ['Prix TTC', (t) => (t.monthly ? `${money2(t.monthly)}/mois ou ${t.annual} €/an` : 'Gratuit 30 jours')],
+    ['Prix TTC', (t) => (t.monthly ? `${money2(t.monthly)}/mois ou ${t.annual} €/an` : 'Gratuit')],
     ['Nombre de biens détenus', (t) => lim(t.limits.owned)],
     ['Nombre de biens en prospection', (t) => lim(t.limits.prospects)],
     ['Simulations par bien', (t) => lim(t.limits.scenarios)],
@@ -236,7 +236,7 @@ function TierCompare() {
     ['Quittances et relances automatiques', (t) => yes(t.features.automations)],
     ['Cash-flow consolidé', (t) => yes(t.features.consolidated)],
     ['Déclaration fiscale', (t) => (t.features.fiscal ? yes(true) : <span className="muted small">pack fiscal en option</span>)],
-    ['Partage', (t) => yes(t.features.sharing)],
+    ['Sociétés suivies et partage', (t) => (t.features.sharing ? '1 incluse' : <span className="muted small">option par société</span>)],
   ];
   return (
     <details className="tier-compare">

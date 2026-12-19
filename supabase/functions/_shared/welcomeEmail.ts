@@ -135,7 +135,7 @@ ${docKey === 'calcul' ? `<div style="font-family:${SANS};font-size:12px;color:${
     '8px 28px 18px',
   );
   rows += section(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.goldBg};border-radius:10px;"><tr><td style="padding:16px 20px;font-family:${SANS};font-size:14px;line-height:1.55;color:${C.ink};">
-<strong>Et quand vous voulez aller plus loin :</strong> Immo-Zen gère vos loyers, vos quittances et prépare votre déclaration. ${link('Essayez 30 jours gratuitement, sans carte bancaire', `${SITE}/app/`)}.
+<strong>Et quand vous voulez aller plus loin :</strong> Immo-Zen gère vos loyers, vos quittances et prépare votre déclaration. ${link('Essayez gratuitement, sans carte bancaire', `${SITE}/app/`)}.
 </td></tr></table>`, '0 28px 18px');
   rows += signature('Une question sur votre projet ? Répondez simplement à cet e-mail : nous lisons tout.');
   return { rows, preheader: doc ? `${doc.card} : votre lien est à l’intérieur.` : 'Votre inscription est faite : voici ce qui vous attend.' };
@@ -151,7 +151,7 @@ function step2(): { rows: string; preheader: string } {
   rows += section(
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
 ${col('#ffffff', C.line, 'Agence', '≈&nbsp;1&nbsp;070&nbsp;€', C.red, 'par an pour 1 logement<br>(gestion + relocation)')}
-${col(C.lichen, C.lichen, 'Immo-Zen', '69&nbsp;€', C.sapin, 'par an jusqu’à 3 biens<br>(offre fondateurs)')}
+${col(C.lichen, C.lichen, 'Immo-Zen', '48&nbsp;€', C.sapin, 'par an jusqu’à 5 biens<br>(offre fondateurs)')}
 </tr></table>` +
       p('Agence : 8,4&nbsp;% TTC des loyers et un changement de locataire tous les 3 ans. Immo-Zen : formule Essentiel en annuel, −30&nbsp;% à vie pour les 300 premiers abonnés. Estimation indicative, avant impôts.', `margin:12px 0 0;font-size:12px;color:${C.muted};text-align:center;`),
     '24px 23px 10px',
@@ -172,7 +172,7 @@ ${check('La <strong>révision annuelle du loyer</strong>, calculée avec le bon 
   rows += section(
     p('Faites le calcul avec <strong>vos</strong> loyers, en 30 secondes :', 'margin:0 0 6px;') +
       button('Calculer mes économies', `${SITE}/#economies`) +
-      p(`ou ${link('essayez Immo-Zen 30 jours gratuitement', `${SITE}/app/`)}, sans carte bancaire.`, 'margin:10px 0 0;font-size:14px;'),
+      p(`ou ${link('essayez Immo-Zen gratuitement', `${SITE}/app/`)}, sans carte bancaire.`, 'margin:10px 0 0;font-size:14px;'),
     '4px 28px 18px',
   );
   rows += signature('Vous gérez déjà vous-même ? Alors vous connaissez le temps que ça prend. C’est exactement ce temps qu’Immo-Zen vous rend.');
@@ -180,7 +180,7 @@ ${check('La <strong>révision annuelle du loyer</strong>, calculée avec le bon 
 }
 
 function step3(): { rows: string; preheader: string } {
-  let rows = hero('Essai gratuit', '30 jours pour voir la différence.', 'Sans carte bancaire, sans engagement. Avec vos vrais biens.');
+  let rows = hero('Gratuit pour un bien', 'Sans limite de durée.', 'Sans carte bancaire, sans engagement. Avec vos vrais biens.');
   const tile = (name: string, title: string, sub: string) =>
     `<td width="50%" valign="top" style="padding:0 6px 14px;">
 <img src="${SITE}/img/email/${name}.jpg" width="240" alt="${esc(title)}" style="display:block;width:100%;max-width:240px;height:auto;border:0;border-radius:8px;">
@@ -200,7 +200,7 @@ ${tile('declaration', 'Votre déclaration', 'Les montants à reporter, prêts.')
   rows += section(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.goldBg};border:1px solid #ecd9b0;border-radius:10px;"><tr><td style="padding:18px 20px;text-align:center;font-family:${SANS};">
 <div style="font-size:12px;letter-spacing:2px;font-weight:bold;color:${C.gold};text-transform:uppercase;">Offre fondateurs</div>
 <div style="font-family:${SERIF};font-size:24px;font-weight:bold;color:${C.ink};margin:6px 0 4px;">−30&nbsp;% à vie</div>
-<div style="font-size:14px;line-height:1.5;color:${C.muted};">sur l’abonnement annuel, réservé aux 300 premiers abonnés.<br>Dès 69&nbsp;€ par an.</div>
+<div style="font-size:14px;line-height:1.5;color:${C.muted};">sur l’abonnement annuel, réservé aux 300 premiers abonnés.<br>Dès 48,30&nbsp;€ par an.</div>
 </td></tr></table>`, '4px 28px 14px');
   rows += section(
     `<div style="text-align:center;">${button('Démarrer mon essai gratuit', `${SITE}/app/`)}</div>`.replace('<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 4px;">', '<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:6px auto 4px;">') +
@@ -212,7 +212,7 @@ ${check('À la fin de l’essai, rien n’est supprimé')}
     '4px 28px 16px',
   );
   rows += signature('Besoin d’un coup de main pour démarrer ? Répondez à cet e-mail : nous vous aidons à saisir votre premier bien.');
-  return { rows, preheader: '30 jours gratuits, sans carte bancaire. Et −30 % à vie pour les 300 premiers abonnés.' };
+  return { rows, preheader: 'Gratuit pour un bien, sans carte bancaire. Et −30 % à vie pour les 300 premiers abonnés.' };
 }
 
 /** HTML illustré d'un e-mail de la séquence de bienvenue. */

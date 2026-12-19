@@ -10,6 +10,7 @@ export const NAV_LINKS = [
   { label: 'Acheter', anchor: 'decider' },
   { label: 'Gérer', anchor: 'gerer' },
   { label: 'Déclarer', anchor: 'declarer' },
+  { label: 'Société', anchor: 'societe' },
   { label: 'Tarifs', anchor: 'tarifs' },
   { label: 'Outils', page: 'outils/' },
   { label: 'Guides', page: 'guides/' },

@@ -152,9 +152,9 @@ function AccessConfig({ run, onSaved, api }: { run: Run; onSaved: () => Promise<
   return (
     <Section title="Application des formules">
       <Checkbox label="Appliquer les limites des formules" checked={enforce} onChange={setEnforce} />
-      <Help>Désactivé (phase de lancement) : tout le monde dispose de toutes les fonctions. Activé : chaque compte a les limites de sa formule. Un nouveau compte dispose de l’offre Découverte (1 bien détenu, 5 en prospection) pendant la durée ci-dessous ; ensuite, sans abonnement ni accès manuel, il passe en consultation seule (données consultables et exportables, plus de modification). Les administrateurs ont toujours la formule Pro.</Help>
+      <Help>Désactivé (phase de lancement) : tout le monde dispose de toutes les fonctions. Activé : chaque compte a les limites de sa formule. Un nouveau compte dispose de l’offre Découverte (1 bien détenu, 5 en prospection) avec la formule choisie ci-dessous pendant la durée indiquée ; ensuite, sans abonnement ni accès manuel, il reste gratuitement en Découverte (1 bien détenu, 5 en prospection), sans limite de durée. Les administrateurs ont toujours la formule Pro.</Help>
       <div className="grid">
-        <NumberInput label="Durée de l’offre Découverte" suffix="jours" value={trial} onChange={setTrial} hint="Comptée depuis la création du compte (30 jours annoncés sur le site)" />
+        <NumberInput label="Durée de l’offre Découverte" suffix="jours" value={trial} onChange={setTrial} hint="Comptée depuis la création du compte" />
         <Select label="Formule pendant cette période" value={trialTier} onChange={(v) => setTrialTier(v ?? 'decouverte')} options={TIER_OPTIONS} />
         <TextInput label="E-mail du support" type="email" value={email} onChange={setEmail} />
         {demo && <Select label="Formule simulée (démonstration)" value={demoTier} onChange={(v) => setDemoTier(v ?? 'pro')} options={TIER_OPTIONS} hint="Mode démonstration : formule appliquée au compte local quand les limites sont activées." />}
@@ -162,7 +162,7 @@ function AccessConfig({ run, onSaved, api }: { run: Run; onSaved: () => Promise<
       <Button variant="primary" onClick={async () => {
         const days = Math.round(trial ?? 0);
         if (days < 0 || days > 365) { await run(async () => { throw new Error('Essai entre 0 et 365 jours.'); }); return; }
-        if (enforce && !c?.enforce_subscription && !(await ask('Appliquer les formules', 'Les comptes de moins de 30 jours auront les limites de l’offre Découverte ; les comptes plus anciens sans abonnement passeront immédiatement en consultation seule. Vérifiez d’abord que les offres sont ouvertes et que le webhook Stripe fonctionne.', 'Appliquer'))) return;
+        if (enforce && !c?.enforce_subscription && !(await ask('Appliquer les formules', 'Les comptes de moins de 30 jours auront les limites de l’offre Découverte ; les comptes plus anciens sans abonnement passeront en Découverte gratuite (ajouts au-delà de 1 bien détenu bloqués, données conservées). Vérifiez d’abord que les offres sont ouvertes et que le webhook Stripe fonctionne.', 'Appliquer'))) return;
         if (await run(() => api.setConfig(enforce, days, email, trialTier, demoTier), 'Configuration enregistrée.') !== null) await onSaved();
       }}>Enregistrer</Button>
       {dialog}

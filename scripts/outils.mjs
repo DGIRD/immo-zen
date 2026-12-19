@@ -144,7 +144,7 @@ ${faq([
           </dl>
           <div class="calc-cta">
             <p id="cf-cta-text"></p>
-            <a class="btn btn-main" href="../app/">Essayer Immo-Zen gratuitement 30 jours</a>
+            <a class="btn btn-main" href="../app/">Essayer Immo-Zen gratuitement</a>
           </div>
           ${share}
         </div>`,
@@ -240,7 +240,7 @@ ${faq([
           </dl>
           <div class="calc-cta">
             <p id="rt-cta-text"></p>
-            <a class="btn btn-main" href="../app/">Essayer Immo-Zen gratuitement 30 jours</a>
+            <a class="btn btn-main" href="../app/">Essayer Immo-Zen gratuitement</a>
           </div>
           ${share}
         </div>`,
@@ -331,7 +331,7 @@ ${faq([
           <p class="tool-note">Barème de l’arrêté préfectoral du 12 juin 2026, prorogé par l’arrêté du 23 novembre 2026 : il s’applique aux baux signés ou renouvelés depuis le 1er juillet 2026, jusqu’à la publication de la grille suivante. L’encadrement est prolongé jusqu’au 23 novembre 2028.</p>
           <div class="calc-cta">
             <p>Immo-Zen vérifie le plafond pour chaque bien en zone encadrée, à côté du loyer de marché et de la simulation de rentabilité.</p>
-            <a class="btn btn-main" href="../app/">Essayer Immo-Zen gratuitement 30 jours</a>
+            <a class="btn btn-main" href="../app/">Essayer Immo-Zen gratuitement</a>
           </div>
           ${share}
         </div>`,
@@ -393,7 +393,7 @@ ${faq([
           <button type="button" class="btn-link" id="irl-copier">Copier la lettre</button>
           <div class="calc-cta">
             <p>Dans Immo-Zen, la révision est proposée chaque année à la bonne date et le nouvel avis d’échéance est prêt.</p>
-            <a class="btn btn-main" href="../app/">Essayer Immo-Zen gratuitement 30 jours</a>
+            <a class="btn btn-main" href="../app/">Essayer Immo-Zen gratuitement</a>
           </div>
           ${share}
         </div>`,
@@ -468,7 +468,7 @@ ${faq([
           </dl>
           <div class="calc-cta">
             <p>Dans Immo-Zen, chaque meublé a son plan d’amortissement, et la déclaration prépare votre liasse 2031 au réel.</p>
-            <a class="btn btn-main" href="../app/">Essayer Immo-Zen gratuitement 30 jours</a>
+            <a class="btn btn-main" href="../app/">Essayer Immo-Zen gratuitement</a>
           </div>
           ${share}
         </div>`,
@@ -553,7 +553,7 @@ ${faq([
           </dl>
           <div class="calc-cta">
             <p>Dans Immo-Zen, chaque bien garde son prix, ses frais et ses travaux : votre plus-value se calcule le jour où vous y pensez.</p>
-            <a class="btn btn-main" href="../app/">Essayer Immo-Zen gratuitement 30 jours</a>
+            <a class="btn btn-main" href="../app/">Essayer Immo-Zen gratuitement</a>
           </div>
           ${share}
         </div>`,

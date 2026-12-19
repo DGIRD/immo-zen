@@ -9,20 +9,25 @@ const snap = (over: Partial<Snapshot>): Snapshot => ({ ...EMPTY_SNAPSHOT, ...ove
 const decouverte = demoPlan('decouverte', true);
 const essentiel = demoPlan('essentiel', true);
 
-test('formules : limites identiques à la base (migration plan_tiers)', () => {
+test('formules : limites identiques à la base (migrations plan_tiers et grille 2027)', () => {
   const sql = readFileSync(new URL('../supabase/migrations/20261018000500_formules.sql', import.meta.url), 'utf8');
+  const grid = readFileSync(new URL('../supabase/migrations/20261219000100_grille_2027.sql', import.meta.url), 'utf8');
   const num = (v: string) => (v === 'null' ? null : Number(v));
   for (const t of TIERS) {
     const m = sql.match(new RegExp(`\\('${t.code}',\\s*'[^']+',\\s*\\d+,\\s*(\\w+),\\s*(\\w+),\\s*(\\w+),\\s*(\\w+),\\s*(\\w+),\\s*(\\w+),\\s*(\\w+),\\s*(\\w+),\\s*(\\w+)\\)`));
     assert.ok(m, `ligne ${t.code} trouvée`);
-    const [, owned, prospects, scenarios, storage, contacts, automations, consolidated, fiscal, sharing] = m!;
-    assert.deepEqual(t.limits, { owned: num(owned!), prospects: num(prospects!), scenarios: num(scenarios!), storage_mb: num(storage!) }, t.code);
+    const [, owned0, prospects, scenarios, storage, contacts, automations, consolidated, fiscal, sharing] = m!;
+    const over = grid.match(new RegExp(`set max_owned = (\\w+), updated_at = now\\(\\) where code = '${t.code}'`));
+    const owned = over ? over[1]! : owned0!;
+    assert.deepEqual(t.limits, { owned: num(owned), prospects: num(prospects!), scenarios: num(scenarios!), storage_mb: num(storage!) }, t.code);
     assert.deepEqual(t.features, { contacts: contacts === 'true', automations: automations === 'true', consolidated: consolidated === 'true', fiscal: fiscal === 'true', sharing: sharing === 'true' }, t.code);
   }
-  for (const [code, cents] of [['essentiel_mensuel', 990], ['essentiel_annuel', 9900], ['patrimoine_mensuel', 1990], ['patrimoine_annuel', 19900], ['pro_mensuel', 3990], ['pro_annuel', 39900], ['pack_fiscal', 4900]] as const) {
-    assert.match(sql, new RegExp(`'${code}',\\s*'[^']+',\\s*${cents},`), `prix affiché ${code}`);
+  for (const [code, cents] of [['essentiel_mensuel', 690], ['essentiel_annuel', 6900], ['patrimoine_mensuel', 1290], ['patrimoine_annuel', 12900], ['pro_mensuel', 2490], ['pro_annuel', 24900]] as const) {
+    assert.match(grid, new RegExp(`\\('${code}', ${cents}\\)`), `prix affiché ${code}`);
+    const t = TIERS.find((x) => code.startsWith(x.code))!;
+    assert.equal(Math.round((code.endsWith('mensuel') ? t.monthly : t.annual) * 100), cents, `prix de l'interface ${code}`);
   }
-  assert.equal(TIERS.find((t) => t.code === 'patrimoine')!.annual, 199);
+  assert.match(sql, /'pack_fiscal',\s*'[^']+',\s*4900,/, 'prix affiché pack_fiscal');
 });
 
 test('lancement ou migration absente : aucune limite', () => {
