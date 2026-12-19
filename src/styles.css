@@ -1276,3 +1276,11 @@ main.content:focus { outline: none; }
 fieldset.partner { border: 1px solid var(--line, #d9e0dc); border-radius: var(--radius); padding: .6rem 1rem 1rem; margin: 0 0 1rem; }
 fieldset.partner legend { font-weight: 600; display: flex; gap: .6rem; align-items: center; padding: 0 .3rem; }
 .actions-row { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+.assistant-card { margin-top: .5rem; padding: .55rem .7rem; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); }
+.assistant-card p { margin: .15rem 0; }
+.assistant-card-kind { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #5b6b63); }
+.assistant-card-fields { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem .5rem; margin: .4rem 0; }
+.assistant-card-fields label { display: flex; flex-direction: column; font-size: .8rem; gap: .15rem; }
+.assistant-card-fields label:first-child { grid-column: 1 / -1; }
+.assistant-card-fields input, .assistant-card-fields select { width: 100%; }
+.assistant-tools { display: flex; gap: .5rem; padding: 0 1rem .4rem; }

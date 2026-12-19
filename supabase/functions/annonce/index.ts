@@ -2,8 +2,9 @@
 // Télécharge la page de l'annonce, en extrait les caractéristiques du bien (données structurées, balises,
 // texte) et, si une clé d'API Claude est configurée et que des informations clés manquent, complète par une
 // lecture assistée du texte de l'annonce. Aucune donnée de l'utilisateur n'est transmise : seulement la page publique.
-// Secrets facultatifs : ANTHROPIC_API_KEY, LISTING_MODEL (défaut claude-haiku-5-5), ASSISTANT_DAILY_LIMIT (quota partagé avec l'assistant).
+// Secrets facultatifs : ANTHROPIC_API_KEY, LISTING_MODEL (défaut claude-haiku-5-5), ASSISTANT_DAILY_LIMIT (plafond unique qui remplace le quota par formule, partagé avec l'assistant).
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { assistantDailyLimit } from '../_shared/assistantQuota.ts';
 import { htmlToText, LISTING_AI_PROMPT, LISTING_AI_SCHEMA, listingScore, mergeListing, parseListing, sanitizeListing } from '../_shared/listing.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
@@ -117,7 +118,10 @@ Deno.serve(async (req) => {
 
   const body = await req.json().catch(() => ({})) as { url?: string; text?: string };
   // quota quotidien partagé avec l'assistant : chaque lecture d'annonce compte pour une demande
-  const limit = Number(env('ASSISTANT_DAILY_LIMIT') || 40);
+  const jwt = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+  const asUser = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${jwt}` } } });
+  const { data: plan } = await asUser.rpc('iz_my_plan');
+  const limit = assistantDailyLimit(plan as { tier?: string; enforce?: boolean } | null, env('ASSISTANT_DAILY_LIMIT'));
   const { data: allowed, error: qErr } = await sb.rpc('iz_assistant_take', { p_user: auth.user.id, p_limit: limit });
   if (!qErr && allowed === false) return reply(429, { error: `Limite de ${limit} lectures par jour atteinte : réessayez demain, ou collez le texte de l’annonce.` });
 

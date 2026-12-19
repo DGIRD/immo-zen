@@ -19,7 +19,7 @@ const DATE_FR = '20 octobre 2026';
 /** Dernière modification des pages pour le plan du site. */
 const SITEMAP_LASTMOD = '2026-11-20';
 /** Dernière modification de l'accueil (site/index.html, écrit à la main). */
-const HOME_LASTMOD = '2026-12-07';
+const HOME_LASTMOD = '2026-12-19';
 const CATEGORIES = ['Investir', 'Financer et déclarer', 'Gérer'];
 
 /** Titre pour Google : `seo` de l'en-tête s'il existe, sinon le titre ; suffixe « | Immo-Zen » seulement s'il tient en 65 caractères. */

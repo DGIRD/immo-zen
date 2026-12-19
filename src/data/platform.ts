@@ -7,6 +7,7 @@ import { RepoError } from './repo.ts';
 import type { DvfEstimate, DvfType } from '../../supabase/functions/_shared/dvf.ts';
 import type { ListingData } from '../../supabase/functions/_shared/listing.ts';
 import type { ReceiptData, ReceiptMedia } from '../../supabase/functions/_shared/receipt.ts';
+import type { Proposal } from '../../supabase/functions/_shared/assistantAgent.ts';
 import { demoPlan, type PlanInfo, type TierCode } from '../domain/plans.ts';
 import { createDemoMarket, createSupabaseMarket, type MarketApi } from './market.ts';
 import { todayParis } from '../domain/format.ts';
@@ -64,6 +65,8 @@ export class AssistantUnavailable extends Error {}
 /** Fonction serveur non déployée ou indisponible (mode démonstration). */
 export class FunctionUnavailable extends Error {}
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
+/** Réponse de l'assistant IA : texte, et propositions d'ajout (bien, dépense) à valider par l'utilisateur. */
+export interface AssistantReply { answer: string; proposals: Proposal[] }
 
 /** Facture Stripe enregistrée par le webhook (table billing_invoices). */
 export interface BillingInvoice {
@@ -73,7 +76,7 @@ export interface BillingInvoice {
 
 export interface PlatformApi {
   /** Réponse de l'assistant conversationnel (fonction « assistant »). */
-  ask(messages: ChatMessage[], page: string): Promise<string>;
+  ask(messages: ChatMessage[], page: string): Promise<AssistantReply>;
   /** Estimation DVF calculée par la fonction serveur « dvf » (repli). */
   dvf(payload: { citycode: string; type: DvfType; surface: number; rooms: number | null; lat: number | null; lon: number | null }): Promise<DvfEstimate | null>;
   /** Lecture d'une annonce par la fonction serveur « annonce » : lien de la page, ou texte collé (lecture assistée). */
@@ -160,7 +163,8 @@ export function createSupabasePlatform(sb: SupabaseClient): PlatformApi {
         try { const j = await ctx.json(); if (j?.error) msg = j.error; } catch { /* corps illisible */ }
         throw new RepoError(msg);
       }
-      return String((data as { answer?: string }).answer ?? '');
+      const d = (data ?? {}) as { answer?: unknown; proposals?: unknown };
+      return { answer: String(d.answer ?? ''), proposals: Array.isArray(d.proposals) ? d.proposals as Proposal[] : [] };
     },
     async dvf(payload) {
       const { data, error } = await sb.functions.invoke('dvf', { body: payload });
