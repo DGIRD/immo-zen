@@ -34,7 +34,14 @@ Vérifié par `npm run test:db` avec deux comptes (lecture, modification, suppre
 
 ## Assistant
 
-- L'aide intégrée fonctionne entièrement dans le navigateur. Le mode conversationnel transmet au modèle Claude uniquement les questions de la conversation et le nom de la rubrique affichée, jamais les données de l'utilisateur ; la clé d'API reste un secret de la fonction serveur ; quota quotidien par compte (`assistant_usage`), non modifiable par l'utilisateur.
+- L'aide intégrée fonctionne entièrement dans le navigateur.
+- Assistant IA (fonction `assistant`, `_shared/assistantAgent.ts`) : la clé d'API reste un secret de la fonction serveur ; le navigateur n'appelle jamais l'API Claude.
+- Lecture seule : les données du compte sont lues par un client Supabase créé avec le jeton de l'utilisateur (clé anonyme + `Authorization`), donc soumis aux règles RLS ; colonnes limitées (`TABLE_COLUMNS`) : ni e-mail, ni téléphone, ni chemin de fichier, ni contenu de document. Seuls les extraits utiles à la question sont transmis au modèle.
+- Aucune écriture côté serveur : les outils `preparer_bien_prospection` et `preparer_depense` renvoient des propositions ; l'application les enregistre seulement après le clic de l'utilisateur, par les mêmes appels (et contrôles) qu'une saisie à la main. Un identifiant de bien proposé par le modèle n'est retenu que s'il fait partie des biens détenus du compte.
+- `lire_annonce` passe par la fonction `annonce` (protections contre l'accès au réseau interne, lien http(s) public seulement).
+- Injection de consignes : les consignes du modèle traitent les contenus renvoyés par les outils (notes, libellés, texte d'annonce) comme des données ; l'absence d'outil d'écriture limite l'effet d'une injection à une réponse erronée, que l'utilisateur voit avant toute validation.
+- Quota quotidien par compte selon la formule (`assistant_usage`, `_shared/assistantQuota.ts`), non modifiable par l'utilisateur, partagé avec la lecture d'annonces et de justificatifs ; nombre d'appels au modèle borné à 6 par question.
+- Prestataire : Anthropic (API commerciale), mentionné dans la politique de confidentialité ; les données transmises ne servent pas à l'entraînement des modèles.
 
 ## Secrets
 

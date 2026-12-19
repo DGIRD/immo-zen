@@ -2,7 +2,16 @@
 
 ## Assistant
 
-Le bouton **? Assistant** (en haut) ouvre un panneau qui explique le fonctionnement de l'application : questions proposées selon la rubrique affichée, réponse avec les étapes, boutons pour s'y rendre et sujets liés. Sans configuration, il répond à partir de l'aide intégrée ; avec une clé d'API Claude ([MISE-EN-SERVICE](MISE-EN-SERVICE.md)), il répond aux questions formulées librement et tient compte de la conversation. Il ne voit pas vos données et ne remplace pas un conseil fiscal ou juridique.
+Le bouton **? Assistant** (en haut) ouvre l'assistant d'Immo-Zen.
+
+- **Sans clé d'API** (ou en mode démonstration) : il répond à partir de l'aide intégrée (questions proposées selon la rubrique, étapes, boutons pour s'y rendre).
+- **Avec l'assistant IA** (API Claude, [MISE-EN-SERVICE](MISE-EN-SERVICE.md) §7) : il répond aux questions formulées librement, tient compte de la conversation et :
+  - répond sur **vos données** (lecture seule) : biens détenus et en prospection, baux et locataires, loyers appelés, encaissés et impayés, dépenses par catégorie et par bien, documents rangés (« Quels loyers restent impayés ? », « Combien ai-je dépensé en 2026 pour le studio ? ») ;
+  - **prépare un bien en prospection** à partir d'un lien d'annonce (lu comme dans « Ajouter depuis une annonce ») ou d'une description : une fiche s'affiche, **Ajouter à ma prospection** la crée (statut « Repéré »), **Lire l'annonce dans la fiche** ouvre la fiche complète remplie depuis l'annonce ;
+  - **prépare une dépense** décrite en quelques mots (« 189 € de serrurier le 2 décembre pour le F3 ») : bien, date, montant, catégorie et paiement restent modifiables avant **Ajouter la dépense** ;
+  - **📎 Joindre une facture** (photo ou PDF, plusieurs à la fois) ouvre la lecture des tickets et factures : la dépense est préparée, rattachée au bien reconnu par l'adresse, et le justificatif rangé dans Documents après **Créer**.
+
+L'assistant ne modifie jamais rien lui-même : chaque ajout attend votre clic. Il donne une information générale, pas un conseil fiscal ou juridique personnalisé. Nombre de demandes par jour selon la formule (Découverte 10, Essentiel 30, Patrimoine 60, Pro 100 ; 40 pour tous pendant la phase de lancement) ; chaque lecture automatique d'annonce ou de justificatif compte pour une demande.
 
 ## Se connecter
 

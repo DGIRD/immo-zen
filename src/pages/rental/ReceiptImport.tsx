@@ -65,7 +65,9 @@ export const rowProblem = (r: Pick<ReceiptRow, 'property_id' | 'expense_date' | 
  * Tickets de caisse et factures → lignes de dépense : photo prise avec l'appareil (téléphone) ou fichiers choisis (plusieurs à la fois),
  * lus automatiquement, vérifiés puis enregistrés avec le justificatif rangé dans Documents.
  */
-export function ReceiptImportDialog({ open, onClose, propertyId }: { open: boolean; onClose: () => void; propertyId?: string }) {
+export function ReceiptImportDialog({ open, onClose, propertyId, initialFiles }: { open: boolean; onClose: () => void; propertyId?: string;
+  /** Fichiers à lire dès l'ouverture (facture jointe dans l'assistant). */
+  initialFiles?: File[] }) {
   const store = useStore();
   const upload = useUpload();
   const owned = useMemo(() => store.data.properties.filter((p) => p.status === 'acquis' && (p.usage ?? 'locatif') === 'locatif'), [store.data.properties]);
@@ -84,6 +86,7 @@ export function ReceiptImportDialog({ open, onClose, propertyId }: { open: boole
   const assisted = store.repo.mode === 'demo' ? null : store.repo.platform.readReceipt.bind(store.repo.platform);
 
   useEffect(() => { if (open) setDefaultProp(fallback); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open && initialFiles?.length) add(initialFiles); }, [open, initialFiles]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const patch = (key: string, p: Partial<ReceiptRow>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
 

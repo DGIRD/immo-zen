@@ -99,6 +99,7 @@ Limites : les valeurs IRL sont intégrées jusqu'au 3e trimestre 2026 (à compl�
 |---|---|---|
 | Assistant d'aide (bouton « ? Assistant ») : questions proposées par rubrique, réponses de l'aide intégrée, liens vers les écrans | Implémenté et testé | unitaires (pertinence de 13 questions types) + e2e |
 | Mode conversationnel via l'API Claude (fonction `assistant`, quota quotidien, aucune donnée utilisateur transmise) | Implémenté et testé (quota SQL) / **à configurer** (clé d'API) ; appel réel non testé | SQL |
+| Assistant IA (19/12/2026) : lecture seule des données du compte (RLS), bien en prospection depuis un lien ou une description, dépense décrite ou facture jointe, propositions validées par l'utilisateur, quota par formule | Implémenté et testé (faux modèle, e2e facture jointe) / **à configurer** (clé d'API) ; appel réel non testé | unitaires `assistantAgent.test.ts` + e2e |
 
 ## Site vitrine (18 octobre 2026)
 
