@@ -580,7 +580,7 @@ export interface Expense extends Versioned {
 export interface OutboxMessage {
   id: string;
   user_id: string;
-  kind: 'confirmation_paiement' | 'quittance' | 'relance' | 'relance_a_valider' | 'invitation_locataire' | 'contact_site';
+  kind: 'confirmation_paiement' | 'quittance' | 'relance' | 'relance_a_valider' | 'invitation_locataire' | 'contact_site' | 'attestation_assurance';
   to_emails: string[];
   subject: string;
   status: 'a_envoyer' | 'en_cours' | 'envoye' | 'echec' | 'annule';
