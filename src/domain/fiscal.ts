@@ -6,7 +6,7 @@
  * Principe de caisse : recettes encaissées et dépenses payées pendant l'année civile.
  * Aide au remplissage : ne vaut ni attestation ni conseil fiscal. Les montants sont à vérifier avec les notices.
  */
-import type { Allocation, Expense, ExpenseCategory, Lease, MeubleKind, Payment, Property, RentCharge, TaxPropertyInputs, TaxRegime } from '../data/types.ts';
+import type { Allocation, Entity, EntityMember, Expense, ExpenseCategory, Lease, MeubleKind, Payment, Property, RentCharge, TaxPropertyInputs, TaxRegime } from '../data/types.ts';
 import { isIncome } from './rental.ts';
 import { isCoveredIncome, leaseIncomeIndex } from './incomeOverlap.ts';
 import { amortize, round2 } from './simulator.ts';
@@ -53,6 +53,8 @@ export interface FiscalData {
   payments: Payment[];
   allocations: Allocation[];
   expenses: Expense[];
+  /** Structures de détention : les biens d'une SCI à l'IR sortent de la déclaration du foyer (2072 de la société). */
+  entities?: Entity[];
 }
 
 /** Montants de l'année pour un bien (avant application d'un régime). */
@@ -590,11 +592,35 @@ export interface FiscalSummary {
   microBic: { lines: MicroBicLine[]; total: number; taxable: number; warnings: string[] } | null;
   reelBic: { perProperty: ReelBic[]; box5NA: number; box5NY: number; liasse: Liasse2033B } | null;
   other: Property[];
+  /** SCI à l'IR déclarées dans Sociétés et indivisions : déclaration 2072 et part de chaque associé. */
+  sciIr: SciIr2072[];
   warnings: string[];
 }
 
+export interface SciIr2072 {
+  entity: Entity;
+  perProperty: Foncier2044[];
+  /** Recettes (215), frais et charges (240), intérêts (250), résultat (263) de la société. */
+  r215: number; r240: number; r250: number; r263: number;
+  shares: { name: string; share: number; amount: number }[];
+}
+
+function shareResult(amount: number, members: EntityMember[]) {
+  const total = members.reduce((s, m) => s + (Number(m.share) || 0), 0);
+  if (!members.length || total <= 0) return [];
+  let left = Math.round(amount * 100);
+  return members.map((m, i) => {
+    const cents = i === members.length - 1 ? left : Math.round((amount * 100 * (Number(m.share) || 0)) / total);
+    left -= cents;
+    return { name: m.name, share: Number(m.share) || 0, amount: cents / 100 };
+  });
+}
+
 export function fiscalSummary(year: number, d: FiscalData, inputs: (propertyId: string, y: number) => TaxPropertyInputs): FiscalSummary {
-  const all = d.properties.filter((p) => p.status === 'acquis' && (p.usage ?? 'locatif') === 'locatif'); // résidences exclues
+  const sciIrIds = new Set((d.entities ?? []).filter((e) => e.kind === 'sci_ir').map((e) => e.id));
+  const rentedAll = d.properties.filter((p) => p.status === 'acquis' && (p.usage ?? 'locatif') === 'locatif'); // résidences exclues
+  // biens d'une SCI à l'IR déclarée : résultat déclaré par la société (2072), chaque associé reporte sa part
+  const all = rentedAll.filter((p) => !(p.entity_id && sciIrIds.has(p.entity_id)));
   const allAmounts = new Map(all.map((p) => [p.id, yearAmounts(p, year, d, inputs(p.id, year))]));
   // biens détenus pendant l'année, ou ayant des mouvements cette année-là (date d'acquisition parfois approximative)
   const owned = all.filter((p) => {
@@ -652,5 +678,17 @@ export function fiscalSummary(year: number, d: FiscalData, inputs: (propertyId: 
     reel = { perProperty, box5NA: total > 0 ? total : 0, box5NY: total < 0 ? round2(-total) : 0, liasse: liasse2033B(perProperty, year, d, inputs) };
   }
 
-  return { year, byRegime, amounts, microFoncier, reelFoncier, microBic, reelBic: reel, other: [...byRegime.is, ...byRegime.autre], warnings };
+  const sciIr: SciIr2072[] = (d.entities ?? []).filter((e) => sciIrIds.has(e.id)).flatMap((entity) => {
+    const props = rentedAll.filter((p) => p.entity_id === entity.id).filter((p) => {
+      const a = yearAmounts(p, year, d, inputs(p.id, year));
+      return !beforeAcquisition(p, year) || hasMovements(a);
+    });
+    if (!props.length) return [];
+    const perProperty = props.map((p) => foncier2044(p, yearAmounts(p, year, d, inputs(p.id, year)), inputs(p.id, year)));
+    const tot = (k: 'r215' | 'r240' | 'r250' | 'r263') => round2(perProperty.reduce((x, f) => x + f[k], 0));
+    const r263 = tot('r263');
+    return [{ entity, perProperty, r215: tot('r215'), r240: tot('r240'), r250: tot('r250'), r263, shares: shareResult(r263, entity.members) }];
+  });
+
+  return { year, byRegime, amounts, microFoncier, reelFoncier, microBic, reelBic: reel, other: [...byRegime.is, ...byRegime.autre], sciIr, warnings };
 }

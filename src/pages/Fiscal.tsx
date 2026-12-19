@@ -53,7 +53,7 @@ export function FiscalPage() {
   });
 
   const fiscal = useMemo(() => fiscalSummary(year, {
-    properties: data.properties, leases: data.leases, charges: data.charges, payments: data.payments, allocations: data.allocations, expenses: data.expenses,
+    properties: data.properties, leases: data.leases, charges: data.charges, payments: data.payments, allocations: data.allocations, expenses: data.expenses, entities: data.entities,
   }, get), // eslint-disable-next-line react-hooks/exhaustive-deps
   [year, data, inputs]);
   const title = (id: string) => data.properties.find((p) => p.id === id)?.title ?? '—';
@@ -67,7 +67,7 @@ export function FiscalPage() {
       onOpenProperty={() => navigate(`/bien/${pid}/modifier`)} />;
   };
   // amortissements de l'année pour chaque bien (bâti seulement pour les régimes qui l'amortissent)
-  const fiscalData = { properties: data.properties, leases: data.leases, charges: data.charges, payments: data.payments, allocations: data.allocations, expenses: data.expenses };
+  const fiscalData = { properties: data.properties, leases: data.leases, charges: data.charges, payments: data.payments, allocations: data.allocations, expenses: data.expenses, entities: data.entities };
   const amort = [...fiscal.amounts.keys()].map((pid) => {
     const p = data.properties.find((x) => x.id === pid)!;
     const withBuilding = p.tax_regime === 'reel_bic' || p.tax_regime === 'is';

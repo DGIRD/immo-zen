@@ -125,7 +125,30 @@ export function declarationGuide(f: FiscalSummary, properties: Property[], opts:
     });
   }
 
-  const sciIr = properties.filter((p) => p.status === 'acquis' && (p.usage ?? 'locatif') === 'locatif' && p.ownership_mode === 'sci_ir');
+  for (const s of f.sciIr ?? []) {
+    out.push({
+      id: `sci-ir-${s.entity.id}`, title: `${s.entity.name} (SCI à l’IR) : 2072`, space: 'professionnel',
+      deadline: `Déclaration 2072 de la société à déposer en ligne au printemps ${y + 1} (date fixée chaque année, généralement mi-mai).`,
+      steps: [
+        'Espace professionnel de la SCI → « Déclarer et payer » → « Résultat » : déclaration 2072-S (revenus fonciers de la société, répartition entre associés).',
+        'Reportez les recettes, frais et intérêts ci-dessous (cadres B et C de la 2072-S), puis la part de chaque associé (annexe 1).',
+        'Chaque associé reporte ensuite sa part sur sa propre 2044 (ligne 440, « revenus des sociétés immobilières »), puis en case 4BA, 4BB ou 4BC.',
+      ],
+      boxes: [
+        { form: '2072-S', code: 'Recettes', label: 'Loyers et recettes brutes de la société', amount: s.r215 },
+        { form: '2072-S', code: 'Frais', label: 'Frais et charges (hors intérêts)', amount: s.r240 },
+        { form: '2072-S', code: 'Intérêts', label: 'Intérêts et frais d’emprunt', amount: s.r250 },
+        { form: '2072-S', code: 'Résultat', label: 'Résultat foncier de la société', amount: s.r263 },
+      ],
+      notes: [
+        `Biens : ${s.perProperty.map((x) => properties.find((p) => p.id === x.propertyId)?.title ?? 'bien').join(', ')}.`,
+        s.shares.length ? `Part de chaque associé : ${s.shares.map((m) => `${m.name} (${m.share.toLocaleString('fr-FR')} %) ${money(m.amount)}`).join(' ; ')}.`
+          : 'Renseignez les associés et leurs quotes-parts dans Sociétés et indivisions pour obtenir la part de chacun.',
+      ],
+    });
+  }
+  const sciIrIds = new Set((f.sciIr ?? []).flatMap((s) => s.perProperty.map((x) => x.propertyId)));
+  const sciIr = properties.filter((p) => p.status === 'acquis' && (p.usage ?? 'locatif') === 'locatif' && p.ownership_mode === 'sci_ir' && !p.entity_id && !sciIrIds.has(p.id));
   if (sciIr.length) {
     out.push({
       id: 'sci-ir', title: 'SCI à l’impôt sur le revenu : 2072', space: 'professionnel',
