@@ -1,3 +1,4 @@
+import { offerScenariosSummary, readOfferScenarios } from '../domain/offerScenarios.ts';
 import { useMemo } from 'react';
 import { useStore } from '../data/store.tsx';
 import type { Contact, Insert, Property, Scenario } from '../data/types.ts';
@@ -79,6 +80,8 @@ export function prospectColumns(): Column<PropertyRow>[] {
     { id: 'dpe', label: 'DPE', value: (r) => r.p.dpe, render: (r) => (r.p.dpe ? <span className={`dpe dpe-${r.p.dpe}`}>{r.p.dpe}</span> : '—') },
     { id: 'asking', label: 'Prix de présentation FAI', value: (r) => r.p.asking_price, kind: 'money', align: 'right', render: (r) => money(r.p.asking_price), mobile: true },
     { id: 'offer', label: 'Prix proposé', value: (r) => r.p.offer_price, kind: 'money', align: 'right', render: (r) => money(r.p.offer_price) },
+    { id: 'offers', label: 'Scénarios d’offre', value: (r) => readOfferScenarios(r.p.offer_scenarios).length || null, kind: 'number', align: 'right',
+      render: (r) => offerScenariosSummary(readOfferScenarios(r.p.offer_scenarios), money) || '—' },
     { id: 'nego', label: 'Négociation', value: (r) => r.m.result?.negotiationPct ?? null, kind: 'percent', align: 'right', render: (r) => pct(r.m.result?.negotiationPct), defaultHidden: true },
     { id: 'm2', label: 'Prix / m²', value: (r) => r.m.pricePerM2, kind: 'money', align: 'right', render: (r) => money(r.m.pricePerM2) },
     { id: 'estimate', label: 'Estimation DVF', value: (r) => estimateMid(r.p), kind: 'money', align: 'right', render: (r) => estimateRange(r.p) },
