@@ -49,8 +49,10 @@ export type DataTopic = typeof DATA_TOPICS[number];
 
 const PROPERTY_TYPES = ['appartement', 'maison', 'immeuble', 'parking', 'local', 'terrain', 'autre'] as const;
 const DPE = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const;
-const nullable = (type: string | string[], extra: Record<string, unknown> = {}) =>
-  ({ type: Array.isArray(type) ? [...type, 'null'] : [type, 'null'], ...extra });
+const nullable = (type: string, extra: Record<string, unknown> = {}) => ({ type: [type, 'null'], ...extra });
+/** Liste de valeurs ou null : anyOf (l'API refuse un enum sous un type multiple en mode strict). */
+const nullableEnum = (values: readonly string[], description?: string) =>
+  ({ anyOf: [{ type: 'string', enum: [...values] }, { type: 'null' }], ...(description ? { description } : {}) });
 
 /** Définition des outils (format de l'API Messages ; ordre fixe pour le cache). */
 export const AGENT_TOOLS = [
@@ -95,14 +97,14 @@ export const AGENT_TOOLS = [
       properties: {
         titre: { type: 'string', description: 'Titre court, ex. « T3 Fontenay-sous-Bois, Alouettes ».' },
         url: nullable('string', { description: 'Lien de l\'annonce, s\'il y en a un.' }),
-        type_bien: nullable('string', { enum: [...PROPERTY_TYPES, null] }),
+        type_bien: nullableEnum(PROPERTY_TYPES),
         prix: nullable('number'),
         surface: nullable('number'),
         pieces: nullable('integer'),
         code_postal: nullable('string'),
         ville: nullable('string'),
         adresse: nullable('string'),
-        dpe: nullable('string', { enum: [...DPE, null] }),
+        dpe: nullableEnum(DPE),
         loyer_estime: nullable('number', { description: 'Loyer mensuel hors charges, seulement si l\'utilisateur le donne.' }),
         charges_copro_annuelles: nullable('number'),
         taxe_fonciere_annuelle: nullable('number'),

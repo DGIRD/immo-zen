@@ -23,6 +23,10 @@ test('outils : schémas stricts (toutes les propriétés requises, pas de propri
     assert.equal(t.strict, true);
     assert.equal(t.input_schema.additionalProperties, false);
     assert.deepEqual([...t.input_schema.required].sort(), Object.keys(t.input_schema.properties).sort(), t.name);
+    // l'API refuse en mode strict un enum placé sous un type multiple (« Enum value … does not match declared type »)
+    for (const [k, v] of Object.entries(t.input_schema.properties) as [string, { type?: unknown; enum?: unknown }][]) {
+      if (v.enum) assert.equal(typeof v.type, 'string', `${t.name}.${k}`);
+    }
   }
   // aucun outil d'écriture : seules des propositions sont renvoyées
   assert.ok(AGENT_TOOLS.every((t) => /consulter|lire|preparer/.test(t.name)));
