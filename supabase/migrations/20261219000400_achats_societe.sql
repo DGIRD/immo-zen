@@ -5,7 +5,7 @@
 --    enregistrés par le webhook dans public.purchases. Un bilan payé donne aussi droit à une création de SCI
 --    (prix « déduit »). Une création de SCI payée sert à générer les statuts d'une SCI (même nom ensuite).
 --  * Limites appliquées seulement quand « Appliquer les limites des formules » est activé (1er mars 2027).
--- Annulation : rollback/20261219000300_achats_societe.down.sql
+-- Annulation : rollback/20261219000400_achats_societe.down.sql
 
 alter table public.subscriptions add column if not exists societe_slots int not null default 0 check (societe_slots between 0 and 100);
 
