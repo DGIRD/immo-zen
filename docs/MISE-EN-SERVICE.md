@@ -169,14 +169,21 @@ Enregistrez. L'application relit l'abonnement à chaque changement : la nouvelle
 5. Taux d'usure : chargés automatiquement (voir 6). À défaut, saisissez ceux du trimestre suivant dès leur publication par la Banque de France (fin mars, juin, septembre, décembre).
 6. Mise à jour automatique : exécutez `supabase/migrations/20261030000200_donnees_marche_auto.sql`, lancez le workflow « Fonctions serveur Supabase » (déploie `marche`), puis exécutez `supabase/scheduling-marche.sql` dans le SQL Editor. La Carte des loyers, les taux d'usure et les plafonds de Paris se chargent ensuite chaque nuit ; un e-mail de rappel part le 1er du mois.
 
-## 7. Assistant conversationnel (facultatif)
+## 7. Assistant IA (facultatif)
 
-Sans réglage, l'assistant répond à partir de l'aide intégrée (gratuit). Pour des réponses aux questions libres :
-1. Supabase SQL Editor : exécutez `supabase/migrations/20261018000200_assistant.sql` (quota quotidien).
-2. platform.claude.com : créez un compte, ajoutez un moyen de paiement (facturation à l'usage ; le modèle par défaut, Claude Haiku 5.5, est le moins cher), puis **API Keys → Create Key**. Fixez une limite de dépense mensuelle dans la console.
-3. GitHub → secret `ANTHROPIC_API_KEY`. Facultatif : variables `ASSISTANT_MODEL` (ex. `claude-sonnet-5-5` pour des réponses plus fines, plus coûteuses) et `ASSISTANT_DAILY_LIMIT` (40 questions par compte et par jour par défaut).
-4. Lancez le workflow « Fonctions serveur Supabase » (il déploie aussi la fonction `assistant`).
-Seules les questions et le nom de la rubrique affichée sont transmis au modèle, jamais les données des biens ou des locataires.
+Sans clé, l'assistant répond à partir de l'aide intégrée (gratuit). Avec une clé d'API Claude, il répond aux questions libres, lit les données du compte (lecture seule) et prépare l'ajout de biens et de dépenses ; la même clé active la lecture assistée des annonces (`annonce`) et des justificatifs (`justificatif`).
+1. Migration du quota : `supabase/migrations/20261018000200_assistant.sql` (déjà appliquée en production).
+2. platform.claude.com : créez un compte au nom d'Immo-Zen, ajoutez un crédit prépayé, fixez une **limite de dépense mensuelle** (Settings → Limits), puis **API Keys → Create Key** (nom : `immo-zen-supabase`).
+3. Posez la clé, au choix :
+   - Supabase → Project Settings → Edge Functions → **Secrets** → `ANTHROPIC_API_KEY` (effet immédiat, sans redéploiement) ;
+   - ou GitHub → secret `ANTHROPIC_API_KEY`, puis workflow « Fonctions serveur Supabase » (il déploie aussi `assistant`).
+4. Réglages facultatifs (variables GitHub ou secrets Supabase) :
+   - `ASSISTANT_MODEL` : `claude-opus-5-5` par défaut ; `claude-sonnet-5-5` coûte environ deux fois moins par question.
+   - `ASSISTANT_EFFORT` : `low` par défaut (réponses rapides et économes) ; `medium` pour des réponses plus réfléchies.
+   - `ASSISTANT_DAILY_LIMIT` : plafond unique qui remplace la grille par formule (Découverte 10, Essentiel 30, Patrimoine 60, Pro 100 ; 40 pour tous tant que les formules ne sont pas appliquées). À laisser vide en temps normal.
+   - `LISTING_MODEL`, `RECEIPT_MODEL` : modèles de la lecture d'annonces et de justificatifs (`claude-haiku-5-5` par défaut).
+
+Coût indicatif (Claude Opus 5.5, effort `low`, consignes mises en cache) : de l'ordre de 2 centimes par question quand les consignes sont en cache (questions rapprochées), 4 à 5 centimes pour la première question après 5 minutes sans activité. Soit environ 20 € pour 1 000 questions. Le plafond mensuel de la console borne la dépense totale. Pour vérifier : posez une question dans l'assistant, puis Supabase → Edge Functions → `assistant` → Logs.
 
 ## Récapitulatif des réglages GitHub (Settings → Secrets and variables → Actions)
 
@@ -193,4 +200,4 @@ Seules les questions et le nom de la rubrique affichée sont transmis au modèle
 | `EMAIL_REPLY_TO` | variable | `contact@immo-zen.fr` |
 | `EMAIL_ENABLED` | variable | `false`, puis `true` après vérification |
 | `ANTHROPIC_API_KEY` | secret | clé de l'API Claude (assistant, facultatif) |
-| `ASSISTANT_MODEL`, `ASSISTANT_DAILY_LIMIT` | variables | facultatives |
+| `ASSISTANT_MODEL`, `ASSISTANT_EFFORT`, `ASSISTANT_DAILY_LIMIT` | variables | facultatives |

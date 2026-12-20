@@ -2,8 +2,9 @@
 // (Supabase Edge Function, Deno). Le fichier est lu par Claude puis oublié : il n'est ni enregistré ni journalisé ici
 // (le justificatif est rangé dans Documents par l'application, une fois la dépense validée).
 // Secrets : ANTHROPIC_API_KEY (obligatoire pour cette fonction), RECEIPT_MODEL (défaut claude-haiku-5-5),
-// ASSISTANT_DAILY_LIMIT (quota quotidien partagé avec l'assistant et la lecture d'annonces).
+// ASSISTANT_DAILY_LIMIT (plafond unique qui remplace le quota par formule, partagé avec l'assistant et la lecture d'annonces).
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { assistantDailyLimit } from '../_shared/assistantQuota.ts';
 import { RECEIPT_AI_PROMPT, RECEIPT_AI_SCHEMA, RECEIPT_MAX_BYTES, RECEIPT_MEDIA, sanitizeReceipt, type ReceiptMedia } from '../_shared/receipt.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
@@ -55,7 +56,10 @@ Deno.serve(async (req) => {
   if (data.length * 0.75 > RECEIPT_MAX_BYTES) return reply(413, { error: 'Fichier trop lourd pour la lecture automatique (4 Mo au plus) : complétez la ligne à la main.' });
 
   // quota quotidien partagé avec l'assistant : chaque justificatif lu compte pour une demande
-  const limit = Number(env('ASSISTANT_DAILY_LIMIT') || 40);
+  const jwt = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+  const asUser = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${jwt}` } } });
+  const { data: plan } = await asUser.rpc('iz_my_plan');
+  const limit = assistantDailyLimit(plan as { tier?: string; enforce?: boolean } | null, env('ASSISTANT_DAILY_LIMIT'));
   const { data: allowed, error: qErr } = await sb.rpc('iz_assistant_take', { p_user: auth.user.id, p_limit: limit });
   if (!qErr && allowed === false) return reply(429, { error: `Limite de ${limit} lectures automatiques par jour atteinte : complétez les lignes à la main, ou réessayez demain.` });
 

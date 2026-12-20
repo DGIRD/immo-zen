@@ -2241,6 +2241,20 @@ async function main() {
     await panel.getByRole('button', { name: 'Envoyer' }).click();
     await panel.getByText(/Je n’ai pas trouvé de réponse précise/).waitFor();
     await page.screenshot({ path: join(out, '28-assistant.png') });
+    // facture jointe dans l'assistant : lue par le scan des justificatifs, dépense à vérifier avant création
+    const { PDFDocument, StandardFonts } = await import('pdf-lib');
+    const pdf = await PDFDocument.create();
+    const pg = pdf.addPage([400, 300]);
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    ['Serrurerie Dupont', 'Facture du 02/12/2026', 'Changement de cylindre', 'Total TTC 189,00 €', 'Facture acquittée'].forEach((t, i) => pg.drawText(t, { x: 30, y: 260 - i * 22, size: 12, font }));
+    await panel.getByLabel('Joindre une facture ou un ticket').setInputFiles({ name: 'facture-serrurier.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) });
+    await panel.getByText('Facture jointe : facture-serrurier.pdf').waitFor();
+    const scan = page.getByRole('dialog', { name: 'Scanner des tickets et factures' });
+    await scan.locator('.receipt-item').first().getByText('lu dans le PDF').waitFor();
+    assert.equal(await scan.locator('.receipt-item').first().getByLabel(/Montant TTC/).inputValue(), '189');
+    await page.screenshot({ path: join(out, '28b-assistant-facture-jointe.png') });
+    await scan.getByRole('button', { name: 'Annuler' }).click();
+    await scan.waitFor({ state: 'hidden' });
     await panel.getByRole('button', { name: 'Fermer l’assistant' }).click();
     await panel.waitFor({ state: 'detached' });
   });
