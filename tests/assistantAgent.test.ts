@@ -17,17 +17,24 @@ test('quota par formule : grille appliquée seulement quand les formules sont en
   assert.ok(ASSISTANT_DAILY.decouverte < ASSISTANT_DAILY.essentiel && ASSISTANT_DAILY.essentiel < ASSISTANT_DAILY.patrimoine && ASSISTANT_DAILY.patrimoine < ASSISTANT_DAILY.pro);
 });
 
-test('outils : schémas stricts (toutes les propriétés requises, pas de propriété en plus)', () => {
+test('outils : schémas stricts acceptés par l’API (pas de propriété en plus, peu de types multiples)', () => {
   assert.deepEqual(AGENT_TOOLS.map((t) => t.name), ['consulter_mes_donnees', 'lire_annonce', 'preparer_bien_prospection', 'preparer_depense']);
   for (const t of AGENT_TOOLS) {
     assert.equal(t.strict, true);
     assert.equal(t.input_schema.additionalProperties, false);
-    assert.deepEqual([...t.input_schema.required].sort(), Object.keys(t.input_schema.properties).sort(), t.name);
+    for (const r of t.input_schema.required) assert.ok(r in t.input_schema.properties, `${t.name}.${r}`);
     // l'API refuse en mode strict un enum placé sous un type multiple (« Enum value … does not match declared type »)
     for (const [k, v] of Object.entries(t.input_schema.properties) as [string, { type?: unknown; enum?: unknown }][]) {
       if (v.enum) assert.equal(typeof v.type, 'string', `${t.name}.${k}`);
     }
   }
+  // l'API refuse au-delà de 16 paramètres à types multiples (tableau de types ou anyOf) sur l'ensemble des outils
+  const unions = AGENT_TOOLS.flatMap((t) => Object.values(t.input_schema.properties) as { type?: unknown; anyOf?: unknown }[])
+    .filter((v) => Array.isArray(v.type) || v.anyOf).length;
+  assert.ok(unions <= 16, `${unions} paramètres à types multiples`);
+  // … et au-delà de 24 paramètres facultatifs (absents de required)
+  const optionals = AGENT_TOOLS.reduce((n, t) => n + Object.keys(t.input_schema.properties).length - t.input_schema.required.length, 0);
+  assert.ok(optionals <= 24, `${optionals} paramètres facultatifs`);
   // aucun outil d'écriture : seules des propositions sont renvoyées
   assert.ok(AGENT_TOOLS.every((t) => /consulter|lire|preparer/.test(t.name)));
   for (const t of Object.values(TOPIC_TABLES).flat()) assert.ok(TABLE_COLUMNS[t]);
