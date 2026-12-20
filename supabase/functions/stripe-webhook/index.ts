@@ -6,7 +6,7 @@
 //  * en cas d'erreur, réponse 500 : Stripe renvoie l'événement plus tard.
 // Secrets : STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET (+ SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY fournis par Supabase).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { fiscalPackFromSession, HANDLED_EVENTS, invoiceEmail, invoiceInfo, paymentFailedEmail, stripeRequest, subscriptionFields, subscriptionIdOf, verifyStripeSignature, type StripeEvent, type StripeSubscription } from '../_shared/stripe.ts';
+import { fiscalPackFromSession, purchaseFromSession, HANDLED_EVENTS, invoiceEmail, invoiceInfo, paymentFailedEmail, stripeRequest, subscriptionFields, subscriptionIdOf, verifyStripeSignature, type StripeEvent, type StripeSubscription } from '../_shared/stripe.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
 
@@ -97,8 +97,29 @@ Deno.serve(async (req) => {
     let invoiceUser: string | null = null;
     if (ev.type === 'invoice.paid') invoiceUser = await recordInvoice(o);
     if (ev.type === 'invoice.payment_failed') invoiceUser = await paymentFailed(o);
-    // Paiement ponctuel (pack fiscal) : aucun abonnement concerné
+    // Paiement ponctuel (pack fiscal, création de SCI, bilan de structuration) : aucun abonnement concerné
     if (ev.type.startsWith('checkout.session.') && o.mode === 'payment') {
+      const purchase = purchaseFromSession(ev);
+      if (purchase) {
+        const { error } = await sb.rpc('iz_record_purchase', { p_user: purchase.userId, p_kind: purchase.kind, p_session: purchase.sessionId, p_amount: purchase.amount });
+        if (error) throw new Error(error.message);
+        if (purchase.kind === 'bilan_structuration') {
+          // prévenir l'équipe pour fixer le rendez-vous du bilan
+          const { data: cfg } = await sb.from('app_config').select('support_email').limit(1).maybeSingle();
+          const { data: u } = await sb.auth.admin.getUserById(purchase.userId);
+          if (cfg?.support_email) {
+            const { error: e2 } = await sb.from('email_outbox').upsert({
+              user_id: null, kind: 'alerte_exploitation', to_emails: [cfg.support_email],
+              subject: 'Bilan de structuration payé : rendez-vous à fixer',
+              body_text: `Un bilan de structuration vient d'être payé (${(purchase.amount / 100).toFixed(2).replace('.', ',')} €).\nCompte : ${u.user?.email ?? purchase.userId}\nContactez le client pour fixer le rendez-vous. Une création de SCI lui est comprise.`,
+              dedupe_key: `bilan:${purchase.sessionId}`,
+            }, { onConflict: 'dedupe_key', ignoreDuplicates: true });
+            if (e2) throw new Error(e2.message);
+          }
+        }
+        await done('traite', { user_id: purchase.userId });
+        return Response.json({ received: true });
+      }
       const pack = fiscalPackFromSession(ev);
       if (!pack) { await done('ignore', { error: o.payment_status === 'unpaid' ? 'paiement en attente de confirmation' : null }); return Response.json({ received: true }); }
       const { error } = await sb.rpc('iz_grant_fiscal_pack', { p_user: pack.userId });
@@ -124,6 +145,7 @@ Deno.serve(async (req) => {
     if (!userId) throw new Error('Client Stripe non rattaché à un compte');
 
     const { data: plans } = await sb.from('plans').select('code, stripe_price_id, kind');
+    const societePrice = (plans ?? []).find((p) => p.code === 'option_societe')?.stripe_price_id ?? null;
     // seules les formules déterminent l'offre d'un abonnement
     const planByPrice = Object.fromEntries((plans ?? []).filter((p) => p.stripe_price_id && (p.kind ?? 'formule') === 'formule').map((p) => [p.stripe_price_id, p.code]));
     const { data: current } = await sb.from('subscriptions').select('stripe_updated_at').eq('user_id', userId).maybeSingle();
@@ -131,7 +153,7 @@ Deno.serve(async (req) => {
       await done('ignore', { user_id: userId, error: 'événement plus ancien que l’état enregistré' });
       return Response.json({ received: true });
     }
-    const { error } = await sb.from('subscriptions').upsert({ user_id: userId, ...subscriptionFields(sub, planByPrice, ev.created) }, { onConflict: 'user_id' });
+    const { error } = await sb.from('subscriptions').upsert({ user_id: userId, ...subscriptionFields(sub, planByPrice, ev.created, societePrice) }, { onConflict: 'user_id' });
     if (error) throw new Error(error.message);
     await done('traite', { user_id: userId });
     return Response.json({ received: true });
