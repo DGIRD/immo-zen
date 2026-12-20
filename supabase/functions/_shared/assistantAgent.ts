@@ -49,10 +49,12 @@ export type DataTopic = typeof DATA_TOPICS[number];
 
 const PROPERTY_TYPES = ['appartement', 'maison', 'immeuble', 'parking', 'local', 'terrain', 'autre'] as const;
 const DPE = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const;
-const nullable = (type: string, extra: Record<string, unknown> = {}) => ({ type: [type, 'null'], ...extra });
-/** Liste de valeurs ou null : anyOf (l'API refuse un enum sous un type multiple en mode strict). */
-const nullableEnum = (values: readonly string[], description?: string) =>
-  ({ anyOf: [{ type: 'string', enum: [...values] }, { type: 'null' }], ...(description ? { description } : {}) });
+/**
+ * Champ facultatif : absent de `required`, sans type « ou null ». En mode strict, l'API limite à 16
+ * le nombre de paramètres à types multiples (anyOf, [type, 'null']) sur l'ensemble des outils.
+ */
+const optional = (type: string, extra: Record<string, unknown> = {}) => ({ type, ...extra });
+const optionalEnum = (values: readonly string[]) => ({ type: 'string', enum: [...values] });
 
 /** Définition des outils (format de l'API Messages ; ordre fixe pour le cache). */
 export const AGENT_TOOLS = [
@@ -68,10 +70,10 @@ export const AGENT_TOOLS = [
       type: 'object',
       properties: {
         sujet: { type: 'string', enum: [...DATA_TOPICS] },
-        periode: nullable('string'),
-        bien: nullable('string'),
+        periode: optional('string'),
+        bien: optional('string'),
       },
-      required: ['sujet', 'periode', 'bien'],
+      required: ['sujet'],
       additionalProperties: false,
     },
   },
@@ -90,50 +92,49 @@ export const AGENT_TOOLS = [
   {
     name: 'preparer_bien_prospection',
     description: 'Prépare l\'ajout d\'un bien dans Prospection. N\'enregistre rien : une fiche s\'affiche et l\'utilisateur la valide. '
-      + 'Montants en euros (prix frais d\'agence inclus), surface en m². null pour toute valeur inconnue.',
+      + 'Montants en euros (prix frais d\'agence inclus), surface en m². Omettre toute valeur inconnue.',
     strict: true,
     input_schema: {
       type: 'object',
       properties: {
         titre: { type: 'string', description: 'Titre court, ex. « T3 Fontenay-sous-Bois, Alouettes ».' },
-        url: nullable('string', { description: 'Lien de l\'annonce, s\'il y en a un.' }),
-        type_bien: nullableEnum(PROPERTY_TYPES),
-        prix: nullable('number'),
-        surface: nullable('number'),
-        pieces: nullable('integer'),
-        code_postal: nullable('string'),
-        ville: nullable('string'),
-        adresse: nullable('string'),
-        dpe: nullableEnum(DPE),
-        loyer_estime: nullable('number', { description: 'Loyer mensuel hors charges, seulement si l\'utilisateur le donne.' }),
-        charges_copro_annuelles: nullable('number'),
-        taxe_fonciere_annuelle: nullable('number'),
-        notes: nullable('string', { description: 'Points utiles (étage, travaux, extérieur…), en une ou deux phrases.' }),
+        url: optional('string', { description: 'Lien de l\'annonce, s\'il y en a un.' }),
+        type_bien: optionalEnum(PROPERTY_TYPES),
+        prix: optional('number'),
+        surface: optional('number'),
+        pieces: optional('integer'),
+        code_postal: optional('string'),
+        ville: optional('string'),
+        adresse: optional('string'),
+        dpe: optionalEnum(DPE),
+        loyer_estime: optional('number', { description: 'Loyer mensuel hors charges, seulement si l\'utilisateur le donne.' }),
+        charges_copro_annuelles: optional('number'),
+        taxe_fonciere_annuelle: optional('number'),
+        notes: optional('string', { description: 'Points utiles (étage, travaux, extérieur…), en une ou deux phrases.' }),
       },
-      required: ['titre', 'url', 'type_bien', 'prix', 'surface', 'pieces', 'code_postal', 'ville', 'adresse', 'dpe', 'loyer_estime',
-        'charges_copro_annuelles', 'taxe_fonciere_annuelle', 'notes'],
+      required: ['titre'],
       additionalProperties: false,
     },
   },
   {
     name: 'preparer_depense',
     description: 'Prépare l\'ajout d\'une dépense rattachée à un bien détenu. N\'enregistre rien : une fiche s\'affiche et l\'utilisateur la valide. '
-      + 'bien_id : identifiant renvoyé par consulter_mes_donnees (sujet biens), ou null si le bien n\'est pas certain. '
+      + 'bien_id : identifiant renvoyé par consulter_mes_donnees (sujet biens), à omettre si le bien n\'est pas certain. '
       + 'Catégories : credit, assurance_credit, copropriete, assurance, taxe_fonciere, entretien_amortissable, entretien, frais_bancaires, '
       + 'mobilier, frais_credit, gestion, interets, travaux, autre.',
     strict: true,
     input_schema: {
       type: 'object',
       properties: {
-        bien_id: nullable('string'),
-        date: nullable('string', { description: 'AAAA-MM-JJ' }),
-        montant: nullable('number', { description: 'Montant TTC en euros.' }),
+        bien_id: optional('string'),
+        date: optional('string', { description: 'AAAA-MM-JJ' }),
+        montant: optional('number', { description: 'Montant TTC en euros.' }),
         categorie: { type: 'string', enum: [...RECEIPT_CATEGORIES] },
-        fournisseur: nullable('string'),
-        libelle: nullable('string'),
+        fournisseur: optional('string'),
+        libelle: optional('string'),
         payee: { type: 'boolean', description: 'false si la dépense reste à payer.' },
       },
-      required: ['bien_id', 'date', 'montant', 'categorie', 'fournisseur', 'libelle', 'payee'],
+      required: ['categorie', 'payee'],
       additionalProperties: false,
     },
   },
