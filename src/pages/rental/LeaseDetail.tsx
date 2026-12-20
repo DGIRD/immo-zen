@@ -12,6 +12,7 @@ import { href, navigate } from '../../ui/router.ts';
 import { DocumentList } from './Documents.tsx';
 import { findDuplicates, sameCharge } from '../../domain/duplicates.ts';
 import { AccessPill, useTenantAccess } from './TenantAccess.tsx';
+import { InsuranceLine, useInsurance } from './Insurance.tsx';
 import { IRL_VALUES, irlLabel, revisionPlan } from '../../domain/irl.ts';
 import { syncLedgerWith } from './ledgerSync.ts';
 import { RentLedger } from './RentLedger.tsx';
@@ -313,9 +314,11 @@ function Holders({ leaseId }: { leaseId: string }) {
   const links = data.leaseTenants.filter((x) => x.lease_id === leaseId);
   const [leftOn, setLeftOn] = useState<Record<string, string>>({});
   const access = useTenantAccess();
+  const insurance = useInsurance();
   return (
     <Section title="Titulaires du bail" actions={<Button size="sm" onClick={() => navigate(`/baux/${leaseId}/modifier`)}>Ajouter ou retirer</Button>}>
       <Help>Départ d’un colocataire : indiquez sa date de départ ; il reste dans l’historique et n’apparaît plus sur les quittances suivantes. Espace locataire : chaque titulaire invité consulte en ligne ses quittances et les documents partagés.</Help>
+      <Help label="Assurance habitation">Assurance habitation : le locataire doit en justifier à l’entrée puis chaque année (loi du 6 juillet 1989, art. 7). « Demander l’attestation » lui envoie un lien de dépôt sans compte ; l’attestation se range dans les documents du bail, avec rappels automatiques tant qu’elle n’est pas déposée.</Help>
       <ul className="tasks">
         {links.map((l) => {
           const t = data.tenants.find((x) => x.id === l.tenant_id);
@@ -332,11 +335,13 @@ function Holders({ leaseId }: { leaseId: string }) {
                   <Button size="sm" disabled={!leftOn[l.tenant_id]} onClick={() => void store.updateWhere('lease_tenants', { lease_id: leaseId, tenant_id: l.tenant_id }, { left_on: leftOn[l.tenant_id] })}>Enregistrer le départ</Button>
                 </span>
               )}
+              {!l.left_on && <InsuranceLine ins={insurance} leaseId={leaseId} tenant={t} />}
             </li>
           );
         })}
       </ul>
       {access.ui}
+      {insurance.ui}
     </Section>
   );
 }

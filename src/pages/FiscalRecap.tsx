@@ -3,6 +3,7 @@ import { money2 } from '../domain/format.ts';
 import type { Foncier2044, Liasse2033B, ReelBic } from '../domain/fiscal.ts';
 import { round2 } from '../domain/simulator.ts';
 import { Help, NumberInput } from '../ui/components.tsx';
+import { LMNP_STOCK_DEADLINE, type LmnpCapEffect } from '../domain/lmnpCap.ts';
 
 /**
  * Tableaux récapitulatifs de la déclaration (forme des liasses LMNP) :
@@ -128,6 +129,35 @@ export function AssetsDetail({ liasse, properties, year }: { liasse: Liasse2033B
         );
       })}
       <Help>Terrain non amortissable. La dotation de l’année d’acquisition est calculée au prorata du temps ; « Amort. annuel » est la dotation d’une année pleine.</Help>
+    </div>
+  );
+}
+
+/** Effet du plafonnement LMNP de 2027 (budget 2027, sous réserve du texte promulgué) : projection à partir de l'année affichée. */
+export function LmnpCapPanel({ effect, properties }: { effect: LmnpCapEffect; properties: Property[] }) {
+  const e = effect;
+  const projected = e.year !== e.baseYear;
+  return (
+    <div className="tax-recap lmnp-cap">
+      <h3>{projected ? `Et en ${e.year} ? Effet du plafond LMNP` : `Effet du plafond LMNP ${e.year}`}</h3>
+      <p className="muted small">Budget 2027 (texte adopté le 16/12/2026, sous réserve de la décision du Conseil constitutionnel et de la promulgation) : l’amortissement du bien est limité à 2,5 % de sa valeur par an, puis à 10 000 € par foyer ; la part au-delà est perdue. Mobilier et travaux hors plafond. Le stock d’amortissements non déduits à fin 2026 reste déductible, hors plafond, jusqu’en {LMNP_STOCK_DEADLINE}.{projected ? ` Projection avec les montants ${e.baseYear} (mêmes loyers, charges et dotations).` : ' Le calcul de la déclaration ci-dessus n’applique pas encore le plafond.'}</p>
+      <div className="dt-scroll"><table className="dt-table compact tax-recap-table">
+        <thead><tr><th>Bien</th><th className="num">Valeur amortissable</th><th className="num">Amortissement du bien</th><th className="num">Limité à 2,5 %</th><th className="num">Mobilier et travaux</th></tr></thead>
+        <tbody>{e.rows.map((r) => (
+          <tr key={r.propertyId}><PropertyCell p={properties.find((p) => p.id === r.propertyId)} fallback={r.propertyId} />
+            <td className="num">{eur(r.base)}</td><td className="num">{eur(r.building)}</td><td className="num">{eur(r.rateCapped)}</td><td className="num">{eur(r.other)}</td></tr>
+        ))}</tbody>
+        <tfoot><tr className="total"><td>Foyer</td><td className="num">{eur(sumOf(e.rows, (r) => r.base))}</td><td className="num">{eur(e.building)}</td><td className="num">{eur(e.buildingCapped)} <span className="muted small">après plafond de 10 000 €</span></td><td className="num">{eur(e.other)}</td></tr></tfoot>
+      </table></div>
+      <dl className="tax-recap-result">
+        <div><dt>Amortissement du bien perdu chaque année</dt><dd className={e.lost > 0 ? 'neg' : ''}>{eur(e.lost)}</dd></div>
+        <div><dt>Stock reportable disponible au 1er janvier {e.year} (hors plafond)</dt><dd>{eur(e.stock)}</dd></div>
+        <div><dt>Résultat imposable estimé {e.year} sans le plafond</dt><dd>{eur(e.taxableWithout)}</dd></div>
+        <div><dt>Résultat imposable estimé {e.year} avec le plafond</dt><dd className={e.taxableWith > e.taxableWithout ? 'neg' : ''}>{eur(e.taxableWith)}</dd></div>
+      </dl>
+      <p className="small">{!e.concerned ? 'Le plafond ne réduit pas l’amortissement de vos biens.'
+        : e.taxableWith > e.taxableWithout ? `Le plafond ajoute environ ${eur(round2(e.taxableWith - e.taxableWithout))} de résultat imposable par an.`
+          : `Pas de résultat imposable en plus tant que le stock reportable couvre l’écart : ${eur(e.lost)} d’amortissement sont tout de même perdus chaque année.`}</p>
     </div>
   );
 }

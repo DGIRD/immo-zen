@@ -1,0 +1,10 @@
+drop trigger if exists iz_plan_check_entity on public.entities;
+drop function if exists public.iz_plan_check_entity();
+drop function if exists public.iz_my_societe_offer();
+drop function if exists public.iz_societe_allowance(uuid);
+drop function if exists public.iz_use_sci_credit(text);
+drop function if exists public.iz_record_purchase(uuid, text, text, int);
+drop table if exists public.purchases;
+delete from public.plans where code in ('option_societe', 'creation_sci', 'creation_sci_pro', 'bilan_structuration');
+alter table public.subscriptions drop column if exists societe_slots;
+notify pgrst, 'reload schema';

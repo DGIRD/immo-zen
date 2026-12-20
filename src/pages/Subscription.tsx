@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { usePlan, useStore } from '../data/store.tsx';
-import { ACCESS_REASONS, STATUS_LABELS, type Plan } from '../data/platform.ts';
+import { ACCESS_REASONS, STATUS_LABELS, type Plan, type SocieteOffer } from '../data/platform.ts';
 import { describeError } from '../data/repo.ts';
 import { date, money2 } from '../domain/format.ts';
 import { CGU_URL } from '../domain/legal.ts';
-import { FISCAL_PACK_PRICE, planUsage, sizeLabel, TIERS, tierDef, type TierDef } from '../domain/plans.ts';
-import { Button, Help, KeyValue, NotAvailable, Pill, Section, Tabs } from '../ui/components.tsx';
+import { FISCAL_PACK_PRICE, planUsage, sizeLabel, SOCIETY_OFFER, TIERS, tierDef, type TierDef } from '../domain/plans.ts';
+import { Button, Help, KeyValue, NotAvailable, NumberInput, Pill, Section, Tabs } from '../ui/components.tsx';
 import { useRoute } from '../ui/router.ts';
 import { AccountHeader } from './Account.tsx';
 import { isAndroidApp } from '../domain/androidApp.ts';
@@ -24,7 +24,7 @@ export function tierHighlights(t: TierDef): string[] {
     f.automations ? 'Quittances envoyées automatiquement, relances d’impayés' : 'Quittances PDF à la main',
     ...(f.consolidated ? ['Cash-flow consolidé'] : []),
     f.fiscal ? 'Déclaration fiscale incluse' : t.code === 'decouverte' ? '' : `Déclaration fiscale en option (${FISCAL_PACK_PRICE} €/an)`,
-    ...(f.sharing ? ['Plusieurs SCI et accès partagé (bientôt)'] : []),
+    ...(f.sharing ? [`Une société suivie incluse, puis ${money2(SOCIETY_OFFER.optionMonthly)}/mois par société`, `Création de SCI à ${SOCIETY_OFFER.sciCreationProHt} € HT`] : []),
     `${sizeLabel(l.storage_mb ?? 0)} de documents`,
   ].filter(Boolean);
 }
@@ -102,6 +102,7 @@ export function SubscriptionPage() {
       <p className="muted">{android ? 'Votre formule et ce qu’elle comprend.' : 'Votre formule, ce qu’elle comprend, et le passage à une autre formule.'}</p>
       {back === 'ok' && <p className="note" role="status">Paiement transmis. L’abonnement s’active dès que Stripe le confirme : quelques secondes par carte, jusqu’à quelques jours ouvrés par prélèvement SEPA. Rechargez la page si besoin.</p>}
       {back === 'pack' && <p className="note" role="status">Paiement du pack fiscal transmis : la déclaration fiscale s’ouvre dès que Stripe confirme le paiement.</p>}
+      {back === 'bilan' && <p className="note" role="status">Paiement du bilan de structuration transmis : nous vous contactons sous 48 heures ouvrées pour fixer le rendez-vous. La création de votre SCI est comprise.</p>}
       {back === 'annule' && <p className="note" role="status">Paiement annulé : aucun montant n’a été prélevé.</p>}
       {back === 'formule' && <p className="note" role="status">Changement de formule transmis à Stripe : votre nouvelle formule s’affiche dès sa confirmation (quelques secondes). Rechargez la page si besoin.</p>}
 
@@ -195,6 +196,8 @@ export function SubscriptionPage() {
         </Section>
       )}
 
+      {!android && <SocieteSection running={running} plans={plans} enforce={plan.enforce} />}
+
       {(invoices.length > 0 || !!s?.stripe_customer_id) && (
         <Section title="Mes factures">
           {invoices.length === 0 ? <p className="muted small">Aucune facture pour l’instant. Chaque paiement (abonnement, renouvellement, changement de formule, pack fiscal) produit une facture, envoyée par e-mail et disponible ici.</p> : (
@@ -246,5 +249,54 @@ function TierCompare() {
         <tbody>{rows.map(([l, f]) => <tr key={l}><td>{l}</td>{tiers.map((t) => <td key={t.code} className="num">{f(t)}</td>)}</tr>)}</tbody>
       </table></div>
     </details>
+  );
+}
+
+/** Offre société : sociétés suivies (option par structure), création de SCI et bilan de structuration. */
+function SocieteSection({ running, plans, enforce }: { running: boolean; plans: Plan[]; enforce: boolean }) {
+  const { repo, notify, refreshPlatform } = useStore();
+  const [offer, setOffer] = useState<SocieteOffer | null | undefined>(undefined);
+  const [slots, setSlots] = useState<number | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const load = async () => { try { const o = await repo.platform.societeOffer(); setOffer(o); setSlots(o?.slots ?? 0); } catch { setOffer(null); } };
+  useEffect(() => { void load(); }, [repo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const open = (code: string) => { const p = plans.find((x) => x.code === code); return !!p?.active && !!p.stripe_price_id; };
+  const demo = repo.mode === 'demo';
+  async function buy(item: 'creation_sci' | 'bilan_structuration') {
+    setBusy(item);
+    try { location.assign(await repo.platform.buyAddon(item)); } catch (e) { notify(describeError(e), 'error'); } finally { setBusy(null); }
+  }
+  async function saveSlots() {
+    setBusy('slots');
+    try {
+      await repo.platform.setSocieteSlots(Math.max(0, Math.round(slots ?? 0)));
+      notify('Option société transmise à Stripe : le nombre de sociétés s’actualise dès sa confirmation (quelques secondes).');
+      setTimeout(() => { void load(); void refreshPlatform(); }, 4000);
+    } catch (e) { notify(describeError(e), 'error'); } finally { setBusy(null); }
+  }
+  if (offer === null) return null;
+  return (
+    <Section title="Offre société">
+      <KeyValue items={[
+        ['Sociétés suivies', offer === undefined ? '…' : offer.allowance === null ? `${offer.used} (sans limite ${enforce ? 'pour votre compte' : 'pendant la phase de lancement'})` : `${offer.used} sur ${offer.allowance}`],
+        ['Option société', `${money2(SOCIETY_OFFER.optionMonthly)} TTC par mois et par société, en plus de celle incluse dans la formule Pro`],
+        ...(offer && offer.sci_credits > 0 ? [['Création de SCI payée', `${offer.sci_credits} disponible${offer.sci_credits > 1 ? 's' : ''}`] as [string, string]] : []),
+        ...(offer && offer.bilans > 0 ? [['Bilan de structuration', `${offer.bilans} payé${offer.bilans > 1 ? 's' : ''}`] as [string, string]] : []),
+      ]} />
+      <div className="grid">
+        <NumberInput label="Sociétés en option" value={slots} onChange={setSlots} min={0} step="1"
+          hint={running ? 'Facturé au prorata dès maintenant, sur votre abonnement.' : 'Complète une formule payante : abonnez-vous d’abord.'} />
+      </div>
+      <div className="actions">
+        <Button disabled={demo || !running || !open('option_societe') || !!busy || slots === (offer?.slots ?? 0)} onClick={() => void saveSlots()}>
+          {busy === 'slots' ? 'Envoi…' : !open('option_societe') ? 'Bientôt disponible' : 'Mettre à jour l’option société'}
+        </Button>
+      </div>
+      <p><strong>Création de SCI</strong> : {SOCIETY_OFFER.sciCreationHt} € HT ({SOCIETY_OFFER.sciCreationProHt} € HT avec Pro), questionnaire, statuts types et formalités. Le paiement se fait au moment de télécharger les statuts, depuis <a href="#/creer-sci">Créer une SCI</a>.</p>
+      <p><strong>Bilan de structuration</strong> : {SOCIETY_OFFER.structuringReview} € TTC. Votre situation chiffrée, les structures comparées et une synthèse écrite ; la création de votre SCI est ensuite comprise.</p>
+      <Button variant="primary" disabled={demo || !open('bilan_structuration') || !!busy} onClick={() => void buy('bilan_structuration')}>
+        {busy === 'bilan_structuration' ? 'Redirection…' : !open('bilan_structuration') ? 'Bientôt disponible' : 'Payer le bilan de structuration'}
+      </Button>
+    </Section>
   );
 }

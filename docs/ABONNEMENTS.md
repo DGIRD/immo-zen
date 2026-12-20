@@ -15,7 +15,10 @@
 | Déclaration fiscale | — | pack fiscal 49 € / 12 mois | pack fiscal | incluse |
 | Sociétés suivies | option 4,90 €/mois par société | option | option | 1 incluse, puis option |
 
-Offres liées à la société (affichées, paiement à brancher) : création de SCI 99 € HT (79 € HT en Pro, frais légaux en sus), bilan de structuration 290 € (déduit d'une création de SCI), pack fiscal à 129 € une fois la télétransmission EDI ouverte. Offre fondateurs : −30 % à vie sur l'annuel, 300 premiers abonnés (48,30 €, 90,30 €, 174,30 €).
+Offres liées à la société (paiement en ligne, migration `20261219000400_achats_societe.sql`) :
+- **Option société** (`option_societe`, 4,90 €/mois) : ligne en quantité ajoutée à l'abonnement en cours (action `societes` de la fonction `platform`, au prorata) ; le webhook recopie la quantité dans `subscriptions.societe_slots`. Sociétés suivies autorisées = 1 en Pro (manuel compris) + options ; le foyer n'est pas compté ; contrôle par déclencheur sur `entities` quand les limites s'appliquent.
+- **Création de SCI** (`creation_sci` 118,80 € TTC soit 99 € HT, `creation_sci_pro` 94,80 € TTC soit 79 € HT) et **bilan de structuration** (`bilan_structuration`, 290 €) : paiements uniques (action `achat`), enregistrés par le webhook dans `purchases` (`iz_record_purchase`, idempotent). Un bilan comprend une création de SCI. Les statuts se téléchargent si `iz_use_sci_credit(nom)` l'autorise (lancement, administrateur, SCI déjà payée, ou crédit disponible). Un bilan payé envoie une alerte à l'adresse du support.
+- Rappel : création de SCI 99 € HT (79 € HT en Pro, frais légaux en sus), bilan de structuration 290 € (déduit d'une création de SCI), pack fiscal à 129 € une fois la télétransmission EDI ouverte. Offre fondateurs : −30 % à vie sur l'annuel, 300 premiers abonnés (48,30 €, 90,30 €, 174,30 €).
 
 Grille alignée le 19/12/2026 sur la concurrence (Rentila Silver 5,90 € HT/mois pour 2 à 5 lots, Gold 11,90 € HT illimité ; logiciels LMNP 179 à 299 €/an ; création de SCI en ligne 99 à 129 € HT). Migration `20261219000100_grille_2027.sql` : nouveaux montants, limites, Découverte sans limite de durée, et identifiants de prix Stripe des formules effacés (à recréer dans Stripe puis à saisir dans Administration › Offres et tarifs).
 

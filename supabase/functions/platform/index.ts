@@ -1,6 +1,8 @@
 // Immo-Zen – fonctions de la plateforme appelées par l'application (utilisateur connecté).
 //  * checkout : page de paiement Stripe pour la formule choisie (l'abonnement n'est activé que par le webhook) ;
 //  * pack     : paiement ponctuel du pack fiscal (12 mois), pour un abonné Essentiel ou Patrimoine ;
+//  * achat    : paiement unique de la création de SCI (99 € HT, 79 € HT avec Pro) ou du bilan de structuration ;
+//  * societes : nombre de sociétés suivies en option (4,90 €/mois chacune), ligne ajoutée à l'abonnement en cours ;
 //  * portal   : espace client Stripe (factures, moyen de paiement, résiliation) ; avec « plan » : confirmation directe d'un changement de formule ;
 //  * invoice  : lien de téléchargement d'une facture du compte (rubrique « Mes factures ») ;
 //  * invite   : invitation d'un utilisateur par e-mail (administrateurs) — l'invité choisit lui-même son mot de passe.
@@ -25,7 +27,7 @@ Deno.serve(async (req) => {
   const user = auth.user;
   if (!user) return reply(401, { error: 'Session expirée : reconnectez-vous.' });
 
-  const body = await req.json().catch(() => ({})) as { action?: string; plan?: string; email?: string; id?: string };
+  const body = await req.json().catch(() => ({})) as { action?: string; plan?: string; email?: string; id?: string; item?: string; quantity?: number };
   const appUrl = env('APP_URL').replace(/\/?$/, '/');
 
   try {
@@ -131,6 +133,55 @@ Deno.serve(async (req) => {
         success_url: `${appUrl}#/abonnement?retour=pack`, cancel_url: `${appUrl}#/abonnement?retour=annule`,
       });
       return reply(200, { url: s.url });
+    }
+    const paying = sub?.source === 'stripe' && ['active', 'trialing', 'past_due'].includes(sub.status);
+    const tierOf = async () => {
+      if (sub?.source === 'manuel' && sub.status === 'active') return sub.manual_tier ?? 'pro';
+      if (!paying || !sub?.plan_code) return null;
+      const { data } = await admin.from('plans').select('tier').eq('code', sub.plan_code).maybeSingle();
+      return data?.tier ?? null;
+    };
+
+    if (body.action === 'achat') {
+      const item = body.item === 'bilan_structuration' ? 'bilan_structuration' : body.item === 'creation_sci' ? 'creation_sci' : null;
+      if (!item) return reply(400, { error: 'Achat inconnu.' });
+      const code = item === 'creation_sci' && (await tierOf()) === 'pro' ? 'creation_sci_pro' : item;
+      const { data: offer } = await admin.from('plans').select('*').eq('code', code).eq('active', true).maybeSingle();
+      if (!offer?.stripe_price_id) return reply(400, { error: 'Cette offre n’est pas encore proposée en ligne.' });
+      let customer = sub?.stripe_customer_id as string | undefined;
+      if (!customer) {
+        const c = await stripeRequest<{ id: string }>(secret, 'POST', 'customers', { email: user.email ?? '', 'metadata[user_id]': user.id, 'preferred_locales[0]': 'fr-FR' });
+        customer = c.id;
+        await admin.from('subscriptions').upsert({ user_id: user.id, stripe_customer_id: customer, source: sub?.source ?? 'stripe' }, { onConflict: 'user_id' });
+      }
+      const label = item === 'creation_sci' ? 'Création de SCI Immo-Zen : statuts types et liste des formalités' : 'Bilan de structuration Immo-Zen';
+      const back = item === 'creation_sci' ? '#/creer-sci?retour=paye' : '#/abonnement?retour=bilan';
+      const s = await stripeRequest<{ url: string }>(secret, 'POST', 'checkout/sessions', {
+        mode: 'payment', customer, client_reference_id: user.id,
+        'line_items[0][price]': offer.stripe_price_id, 'line_items[0][quantity]': 1, ...taxRateParams(env('STRIPE_TAX_RATE_ID')),
+        'metadata[addon]': item, 'metadata[user_id]': user.id, 'payment_intent_data[metadata][addon]': item,
+        'invoice_creation[enabled]': true, 'invoice_creation[invoice_data][metadata][user_id]': user.id,
+        'invoice_creation[invoice_data][description]': label,
+        allow_promotion_codes: true, locale: 'fr',
+        success_url: `${appUrl}${back}`, cancel_url: `${appUrl}${item === 'creation_sci' ? '#/creer-sci' : '#/abonnement?retour=annule'}`,
+      });
+      return reply(200, { url: s.url });
+    }
+
+    if (body.action === 'societes') {
+      const quantity = Math.round(Number(body.quantity));
+      if (!Number.isFinite(quantity) || quantity < 0 || quantity > 100) return reply(400, { error: 'Nombre de sociétés invalide (0 à 100).' });
+      const { data: option } = await admin.from('plans').select('*').eq('code', 'option_societe').eq('active', true).maybeSingle();
+      if (!option?.stripe_price_id) return reply(400, { error: 'L’option société n’est pas encore proposée en ligne.' });
+      if (!paying || !sub?.stripe_subscription_id) return reply(409, { error: 'L’option société complète une formule : abonnez-vous d’abord (une société est incluse dans Pro).' });
+      const current = await stripeRequest<{ items: { data: { id: string; price: { id: string }; quantity?: number }[] } }>(secret, 'GET', `subscriptions/${sub.stripe_subscription_id}`);
+      const line = current.items?.data?.find((i) => i.price.id === option.stripe_price_id);
+      if ((line?.quantity ?? 0) === quantity) return reply(200, { ok: true, quantity });
+      // facturation au prorata dès maintenant ; le webhook recopie la quantité dans subscriptions.societe_slots
+      if (line && quantity === 0) await stripeRequest(secret, 'DELETE', `subscription_items/${line.id}`, {});
+      else if (line) await stripeRequest(secret, 'POST', `subscription_items/${line.id}`, { quantity, proration_behavior: 'create_prorations' });
+      else await stripeRequest(secret, 'POST', 'subscription_items', { subscription: sub.stripe_subscription_id, price: option.stripe_price_id, quantity, proration_behavior: 'create_prorations' });
+      return reply(200, { ok: true, quantity });
     }
     return reply(400, { error: 'Action inconnue.' });
   } catch (e) {

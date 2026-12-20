@@ -33,6 +33,7 @@ import { RentsPage } from './pages/rental/Rents.tsx';
 import { SignLeasePage } from './pages/SignLease.tsx';
 import { SignaturesPage } from './pages/esign/SignRequests.tsx';
 import { ApplyPage } from './pages/applications/ApplyPage.tsx';
+import { InsuranceUploadPage } from './pages/InsuranceUpload.tsx';
 import { CandidaturesPage } from './pages/applications/Applications.tsx';
 import { Layout, NAV } from './ui/Layout.tsx';
 import { EmptyState, Button, PageHeader } from './ui/components.tsx';
@@ -49,6 +50,8 @@ export function App() {
   if (a === 'signer') return <SignLeasePage token={route.query.get('jeton') ?? ''} />;
   // candidature à une location : lien diffusé par le bailleur, sans compte
   if (a === 'candidater') return <ApplyPage token={route.query.get('lien') ?? ''} />;
+  // attestation d'assurance du locataire : lien personnel reçu par e-mail, sans compte
+  if (a === 'assurance') return <InsuranceUploadPage token={route.query.get('jeton') ?? ''} />;
   if (a === 'nouveau-mot-de-passe' && session) return <NewPasswordPage />;
   if (!session) {
     // invitation à l'espace locataire : le code est conservé pendant la création du compte

@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import { chromium, type Page } from 'playwright';
 import { csv, salesAround } from '../fixtures/dvf.ts';
+import { DECLA_2025 } from '../fixtures/liasseDecla.ts';
 
 const root = join(import.meta.dirname, '..', '..');
 const dist = join(root, 'dist');
@@ -344,6 +345,51 @@ async function main() {
     await page.getByText('Durée entière entre 1 et 40 ans.').first().waitFor();
     assert.ok(await page.getByRole('button', { name: 'Enregistrer', exact: true }).isDisabled());
     await page.getByLabel('Durée').fill('20');
+  });
+
+  await step('scénarios d’offre : jusqu’à 4, comparés, puis retenus dans la simulation', async () => {
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await page.getByText('Bien et simulation enregistrés.').waitFor();
+    await page.getByRole('button', { name: 'Voir la fiche' }).click();
+    await page.getByRole('tab', { name: 'Simulation', exact: true }).click();
+    await page.getByText('Aucun scénario.').waitFor();
+    for (let i = 1; i <= 3; i++) {
+      await page.getByRole('button', { name: 'Ajouter un scénario' }).click();
+      const dlg = page.getByRole('dialog', { name: 'Nouveau scénario d’offre' });
+      assert.equal(await dlg.getByLabel('Nom').inputValue(), `Offre ${i}`);
+      await dlg.getByRole('button', { name: 'Enregistrer' }).click();
+      await page.getByText(`Scénario « Offre ${i} » ajouté.`).waitFor();
+    }
+    const table = page.locator('table.offer-scenarios');
+    assert.equal(await table.locator('thead th').count(), 4, '3 scénarios + colonne des critères');
+    assert.equal(await table.locator('thead th.retained').count(), 1, 'le premier reprend la simulation');
+    await table.getByText('meilleur cash-flow').waitFor();
+    await page.getByRole('button', { name: 'Ajouter un scénario' }).click();
+    await page.getByRole('dialog', { name: 'Nouveau scénario d’offre' }).getByRole('button', { name: 'Enregistrer' }).click();
+    await page.getByText('Scénario « Offre 4 » ajouté.').waitFor();
+    assert.ok(await page.getByRole('button', { name: 'Ajouter un scénario' }).isDisabled(), '4 au plus');
+    await page.screenshot({ path: join(out, '02b-scenarios-offre.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Retenir « Offre 3 »' }).click();
+    await page.getByText('« Offre 3 » retenu').waitFor();
+    const d = await page.evaluate(() => JSON.parse(localStorage.getItem('immozen:demo:v1')!));
+    const t3 = d.properties.find((p: { title: string }) => p.title === 'T3 test balcon');
+    assert.equal(t3.offer_scenarios.length, 4);
+    const o3 = t3.offer_scenarios.find((x: { name: string }) => x.name === 'Offre 3');
+    const sc = d.scenarios.find((x: { id: string }) => x.id === t3.primary_scenario_id);
+    assert.equal(sc.inputs.price + (sc.inputs.priceMode === 'honoraires_inclus' ? 0 : sc.inputs.agencyFees), o3.price, 'simulation mise à jour');
+    assert.equal(await table.locator('thead th.retained').count(), 1);
+    await table.getByRole('button', { name: 'Offre d’achat (PDF)' }).waitFor();
+    // retour à la simulation d'origine (les étapes suivantes s'appuient sur ses chiffres)
+    await page.getByRole('button', { name: 'Retenir « Offre 1 »' }).click();
+    await page.getByText('« Offre 1 » retenu').waitFor();
+    await page.getByRole('button', { name: 'Modifier « Offre 4 »' }).click();
+    const edit = page.getByRole('dialog', { name: 'Modifier le scénario d’offre' });
+    await edit.getByRole('button', { name: 'Supprimer' }).click();
+    await page.getByText('Scénario « Offre 4 » supprimé.').waitFor();
+    assert.ok(await page.getByRole('button', { name: 'Ajouter un scénario' }).isEnabled());
+    await page.goto(url + '#/prospection');
+    await page.getByRole('columnheader', { name: /Scénarios d’offre/ }).first().waitFor();
+    await page.getByText(/^3 scénarios, /).first().waitFor();
   });
 
   await step('simulation : négociation, loyer au m² bas/haut, charges de copropriété à 80 %', async () => {
@@ -1228,6 +1274,52 @@ async function main() {
     await page.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
   });
 
+  await step('attestation d’assurance : demande au locataire, dépôt par lien sans compte, rangée dans les documents du bail', async () => {
+    await page.goto(url + '#/locataires?onglet=locataires');
+    const row = page.locator('tbody tr', { hasText: 'Léa Martin' }).first();
+    await row.getByText('Attestation à demander').waitFor();
+    await row.getByLabel('Actions').click();
+    await row.getByRole('menuitem', { name: 'Demander l’attestation d’assurance' }).click();
+    await page.locator('dialog[open]').getByRole('button', { name: 'Envoyer la demande' }).click();
+    const sent = page.locator('dialog[open]');
+    await sent.getByRole('heading', { name: 'Demande d’attestation envoyée' }).waitFor();
+    await sent.getByText(/aucun e-mail n’est envoyé/).waitFor();
+    const link = await sent.locator('code').innerText();
+    assert.match(link, /#\/assurance\?jeton=[0-9a-f]{64}$/);
+    await sent.getByRole('button', { name: 'Fermer' }).last().click();
+    await row.getByText('Attestation demandée').waitFor();
+    // le locataire ouvre son lien, sans compte
+    await page.goto(link);
+    await page.getByRole('heading', { name: 'Votre attestation d’assurance habitation' }).waitFor();
+    await page.getByText(/vous demande votre attestation d’assurance habitation/).waitFor();
+    await page.getByRole('button', { name: 'Envoyer mon attestation' }).click();
+    await page.getByText('Choisissez la photo ou le PDF de votre attestation.').waitFor();
+    await page.locator('#insurance-file').setInputFiles({ name: 'attestation-maif.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% attestation\n%%EOF') });
+    const year = new Date().getFullYear() + 1;
+    await page.getByLabel('Valable jusqu’au (facultatif)').fill(`${year}-09-30`);
+    await page.screenshot({ path: join(out, '33b-depot-attestation-assurance.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Envoyer mon attestation' }).click();
+    await page.getByRole('heading', { name: 'Attestation envoyée' }).waitFor();
+    // le bailleur la retrouve dans les documents du bail, avec le bien et le locataire
+    await page.goto(url + '#/locataires?onglet=locataires');
+    await page.reload();
+    await page.locator('tbody tr', { hasText: 'Léa Martin' }).first().getByText('Attestation à jour').waitFor();
+    const doc = await page.evaluate(() => JSON.parse(localStorage.getItem('immozen:demo:v1')!).documents.find((d: { category: string }) => d.category === 'assurance'));
+    assert.ok(doc?.lease_id && doc.property_id && doc.tenant_id, 'attestation rattachée au bail, au bien et au locataire');
+    assert.equal(doc.title, `Attestation d’assurance habitation – Léa Martin (jusqu’au 30/09/${year})`);
+    await page.goto(url + '#/baux/' + doc.lease_id);
+    await page.getByRole('tab', { name: /^Titulaires/ }).click();
+    await page.getByText(`valable jusqu’au 30/09/${year}`).waitFor();
+    await page.screenshot({ path: join(out, '33c-titulaires-attestation-assurance.png'), fullPage: true });
+    await page.getByRole('tab', { name: 'Documents' }).click();
+    await page.getByText(`Attestation d’assurance habitation – Léa Martin`).first().waitFor();
+    // lien déjà utilisé : le locataire voit que c'est reçu
+    await page.goto(link);
+    await page.getByRole('heading', { name: 'Attestation déjà reçue' }).waitFor();
+    await page.goto(url + '#/');
+    await page.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
+  });
+
   await step('loyers : tableau unique (une ligne par mois, réglé, reçu, écart, quittance), réédition de quittance, paiement modifié, suppression', async () => {
     await page.goto(url + '#/loyers');
     // tous les baux : un bandeau repliable par bail, plus de colonne « Bail »
@@ -1593,6 +1685,49 @@ async function main() {
     await recapLmnp.getByText(/Stock d’amortissements reportables au 31 décembre/).waitFor();
     const suivi = page.locator('.tax-recap', { has: page.getByRole('heading', { name: 'Suivi des amortissements excédentaires reportables par bien' }) });
     await suivi.locator('tfoot', { hasText: 'Total suivi' }).waitFor();
+    // reprise de la liasse de l'an dernier (PDF decla.fr reconstitué) : vérification, rapprochement, stock repris
+    {
+      const { PDFDocument, StandardFonts } = await import('pdf-lib');
+      const doc = await PDFDocument.create();
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      let pg = doc.addPage([600, 842]), y = 820;
+      for (const line of DECLA_2025) {
+        if (y < 30) { pg = doc.addPage([600, 842]); y = 820; }
+        for (const t of line) {
+          const text = [...t.text].filter((c) => { try { font.encodeText(c); return true; } catch { return false; } }).join('');
+          if (text.trim()) pg.drawText(text, { x: (t.x ?? 0) - font.widthOfTextAtSize(text, 6), y, size: 6, font });
+        }
+        y -= 11;
+      }
+      await page.getByRole('button', { name: 'Reprendre la liasse de l’an dernier' }).click();
+      const dlg = page.getByRole('dialog', { name: 'Reprendre la liasse de l’an dernier' });
+      await dlg.getByLabel('Liasse fiscale (PDF)').setInputFiles({ name: 'liasse-lmnp-2025.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await doc.save()) });
+      await dlg.getByText(/Liasse 2025 lue dans « liasse-lmnp-2025.pdf » \(decla\.fr\), 3 bien\(s\)/).waitFor();
+      assert.equal(await dlg.getByLabel('Stock d’amortissements reportables au 31/12 (liasse)').inputValue(), '28939');
+      assert.equal(await dlg.getByLabel('Stock au 31/12/2025 de 12 pas des Lilas 75018 Paris 18').inputValue(), '16007');
+      await dlg.getByText(/Terrain \(31\/03\/23\)/).first().waitFor({ state: 'attached' });
+      assert.equal(await dlg.getByLabel('Bien Immo-Zen pour 12 pas des Lilas 75018 Paris 18').inputValue(), '', 'adresse différente : pas de rapprochement automatique');
+      await dlg.getByLabel('Bien Immo-Zen pour 12 pas des Lilas 75018 Paris 18').selectOption({ label: 'Parking détenu' });
+      // décomposition proposée pour un bien qui n'en a pas ; décochée ici (la suite du test garde le coût global)
+      await dlg.locator('details', { hasText: '12 pas des Lilas' }).locator('summary').click();
+      await dlg.getByLabel(/Compléter « Parking détenu » dans Mes biens/).uncheck();
+      await dlg.getByLabel(/Reprendre aussi le stock d’ouverture 2025/).uncheck();
+      await dlg.getByLabel(/Enregistrer les montants de la liasse 2025/).uncheck();
+      await page.screenshot({ path: join(out, '34c-reprise-liasse.png'), fullPage: true });
+      await dlg.getByRole('button', { name: 'Valider et reprendre ces valeurs' }).click();
+      await dlg.waitFor({ state: 'detached' });
+      assert.equal(await yearSel.inputValue(), '2026');
+      await page.getByText('Stocks d’amortissements reportables au 1er janvier 2026 repris de la liasse 2025 déposée.').waitFor();
+      assert.match((await suivi.innerText()).replace(/[\u202f\u00a0]/g, ' '), /16 007,00/);
+      await page.locator('.lmnp-cap').getByRole('heading', { name: /plafond LMNP/ }).waitFor();
+      // retour à l'année en cours, stock repris retiré pour la suite
+      await tab('Mes saisies');
+      const reprise = page.getByLabel('Stock d’amortissements reportables au 1er janvier 2026');
+      await reprise.fill('');
+      await reprise.press('Tab');
+      await yearSel.selectOption(String(new Date().getFullYear()));
+      await tab('Mes chiffres');
+    }
     // comparaison avec la déclaration déposée
     await page.getByText('Comparer avec la déclaration déposée').click();
     await page.getByLabel('Recettes déclaré').fill('1');
@@ -1826,13 +1961,13 @@ async function main() {
     await page.goto(url + '#/abonnement');
     await page.getByText('Le paiement en ligne n’est pas encore ouvert').waitFor();
     for (const t of ['Essentiel', 'Patrimoine', 'Pro']) await page.getByRole('heading', { name: t, exact: true }).waitFor();
-    await page.getByText('199,00 €').waitFor();
+    await page.getByText('129,00 €').waitFor();
     await page.getByText('Phase de lancement : toutes les fonctions sont ouvertes').waitFor();
     await page.locator('.account-toggle').click();
     await page.getByRole('menuitem', { name: 'Administration' }).click();
     await page.getByRole('heading', { name: 'Administration' }).waitFor();
     await page.getByRole('tab', { name: 'Offres et tarifs' }).click();
-    assert.equal(await page.locator('.plan').count(), 7, 'trois formules × deux périodicités, et le pack fiscal');
+    assert.equal(await page.locator('.plan').count(), 11, 'trois formules × deux périodicités, le pack fiscal et les quatre offres société');
     const plan = page.locator('.plan').first();
     await plan.getByText('Formule Essentiel · mensuel').waitFor();
     await plan.getByLabel('Offre ouverte aux abonnements').check();
@@ -1901,7 +2036,7 @@ async function main() {
     await page.goto(url + '#/abonnement');
     await page.getByText('Biens détenus', { exact: true }).waitFor();
     await page.getByRole('tab', { name: 'Mensuel' }).click();
-    await page.getByText('9,90 €').first().waitFor();
+    await page.getByText('6,90 €').first().waitFor();
     assert.ok(await page.getByRole('button', { name: 'Choisir Essentiel' }).isDisabled(), 'aucun paiement en mode démonstration');
     await page.screenshot({ path: join(out, '24-abonnement.png'), fullPage: true });
     // biens détenus déjà au-delà de la limite : consultables, mais pas d'ajout
