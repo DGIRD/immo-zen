@@ -18,6 +18,7 @@
     "test:recette": "node --import tsx tests/recette/calculs.ts && node --import tsx tests/recette/ui.ts && node --import tsx tests/recette/nouveautes.ts",
     "test:extension": "node --import tsx tests/extension/run.ts",
     "extension": "node scripts/extension-zip.mjs",
+    "statuts:exemples": "node --experimental-strip-types scripts/statuts-exemples.ts",
     "check": "npm run typecheck && npm test && npm run build"
   },
   "dependencies": {

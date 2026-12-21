@@ -270,9 +270,9 @@ export function SciStatutesPage() {
     catch (e) { notify(describeError(e), 'error'); setBusy(false); }
   }
 
-  async function savePdf(doc: { title: string; subtitle: string; sections: Parameters<typeof buildDocPdf>[1]['sections']; fileName: string }, footer: string) {
+  async function savePdf(doc: { title: string; subtitle: string; sections: Parameters<typeof buildDocPdf>[1]['sections']; fileName: string }, footer: string, airy = false) {
     const lib = await import('pdf-lib');
-    const bytes = await buildDocPdf(lib as never, { title: doc.title, subtitle: doc.subtitle, sections: doc.sections, footer });
+    const bytes = await buildDocPdf(lib as never, { title: doc.title, subtitle: doc.subtitle, sections: doc.sections, footer, airy });
     downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), doc.fileName);
   }
 
@@ -283,7 +283,7 @@ export function SciStatutesPage() {
       if (!credit) return;
       if (!credit.ok) { setToPay(true); return; }
       setToPay(false);
-      await savePdf(buildStatutes(d), `${d.name.trim()} – statuts – modèle Immo-Zen ${STATUTES_MODEL_VERSION}${pending.length ? ' – clauses en cours de validation' : ''}`);
+      await savePdf(buildStatutes(d), `${d.name.trim()} – statuts – modèle Immo-Zen ${STATUTES_MODEL_VERSION}${pending.length ? ' – clauses en cours de validation' : ''}`, true);
       if (!d.done?.statuts) { const x = { ...d, done: { ...(d.done ?? {}), statuts: new Date().toISOString().slice(0, 10) }, savedAt: Date.now() }; setD(x); sync(x); }
     } finally { setBusy(false); }
   }
