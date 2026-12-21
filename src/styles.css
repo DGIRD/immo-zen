@@ -1373,3 +1373,23 @@ fieldset.partner legend { font-weight: 600; display: flex; gap: .6rem; align-ite
   /* « À faire » : lignes faciles à toucher */
   .agenda li { min-height: 44px; padding: .6rem 0; }
 }
+
+/* ---------- système de design, lot 4 (21/12/2026)
+   Jetons communs : espacements sur une échelle de 4 px, tailles de texte, une seule famille de cartes.
+   Couleurs : l'ocre et la brique restent réservées aux signaux (à surveiller, négatif), jamais à la décoration. */
+:root {
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --text-xs: 12px; --text-sm: 14px; --text-md: 15px; --text-lg: 18px; --text-xl: 24px; --text-2xl: 32px;
+  --card-border: 1px solid var(--line);
+  --card-accent: 3px solid var(--sapin);
+}
+/* menu latéral : une icône par menu, les mêmes que la barre du bas */
+.sidenav .nav-group:not(.nav-mobile-only) a { justify-content: flex-start; gap: var(--space-3); }
+.nav-icon { width: 1.15rem; height: 1.15rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+.sidenav a.active .nav-icon { opacity: 1; }
+/* états vides : un pictogramme au trait, pour ne pas ressembler à une page cassée */
+.empty-art { display: block; width: 64px; height: 64px; margin: 0 auto var(--space-3); fill: none; stroke: var(--sapin); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.empty-art circle { fill: var(--mousse); stroke: none; }
+/* bandeau de démonstration : une ligne discrète */
+.demo-banner { padding: var(--space-1) var(--space-4); font-size: var(--text-xs); }
+@media (max-width: 760px) { .demo-banner .demo-detail { display: none; } }
