@@ -53,6 +53,8 @@ export function MarketRentPanel({ input, value, onChange, fields, rentHc, rentLa
   const { repo } = useStore();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Information manquante pour le calcul automatique : simple indication, pas une erreur (rien n'a encore été demandé). */
+  const [hint, setHint] = useState<string | null>(null);
   const [live, setLive] = useState<LookupResult | null>(null);
   const [coef, setCoef] = useState<number>(value?.coef && value.coef > 1 ? value.coef : DEFAULT_FURNISHED_COEF);
   const [showWhy, setShowWhy] = useState(false);
@@ -64,8 +66,8 @@ export function MarketRentPanel({ input, value, onChange, fields, rentHc, rentLa
 
   async function run(save: boolean) {
     const missing = missingForLookup(full);
-    if (missing) { setLive(null); setError(missing); return; }
-    setBusy(true); setError(null);
+    if (missing) { setLive(null); if (save) { setError(missing); setHint(null); } else { setError(null); setHint(missing); } return; }
+    setBusy(true); setError(null); setHint(null);
     try {
       const r = await lookupMarketRent(full, today, {
         locate: cachedLocate,
@@ -179,6 +181,7 @@ export function MarketRentPanel({ input, value, onChange, fields, rentHc, rentLa
       )}
       {v && v.high > 0 && actions && <div className="row">{actions(v)}</div>}
       {error && <p className="form-error" role="alert">{error}</p>}
+      {!error && hint && <p className="muted small">{hint}</p>}
       <p className="muted small">
         Source : Carte des loyers {v?.vintage ?? ''} ({SOURCE_MENTION}){v?.segment ? `, ${SEGMENT_LABELS[v.segment].toLowerCase()}` : ''}{v?.on ? `, calculée le ${date(v.on)}` : ''}.
         {v?.cap_hc != null ? ` Plafond : arrêté préfectoral${v.cap_territory === 'Paris' ? ' (données ouvertes de la Ville de Paris)' : `, d’après ${RNLR_MENTION.replace(/^Loyer Conforme, d’après les arrêtés préfectoraux d’encadrement des loyers/, 'le jeu de Loyer Conforme')}`} ; seul l’arrêté publié fait foi.` : ''}

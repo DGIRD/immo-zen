@@ -969,7 +969,8 @@ h1 .info-tip, h2 .info-tip, h3 .info-tip { margin-left: .5rem; }
   .bottom-add-list { position: absolute; bottom: 3.4rem; left: 50%; transform: translateX(-50%); min-width: 220px; }
   .bottom-add-list a { flex-direction: row; padding: .65rem .8rem; }
   .content { padding-bottom: 6rem; }
-  .toasts { bottom: 4.8rem; }
+  /* en haut sur téléphone : ne cache ni la barre du bas ni le bas du contenu */
+  .toasts { top: 4.2rem; bottom: auto; left: .75rem; right: .75rem; max-width: none; }
   .page-header .page-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
   .page-header .btn { padding: .35rem .6rem; font-size: .85rem; }
 }
@@ -1163,9 +1164,15 @@ main.content:focus { outline: none; }
 .field > small { font-size: .82rem; line-height: 1.4; }
 .step-nav { display: flex; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin: 1.25rem 0 .5rem; }
 .step-nav .btn-primary { margin-left: auto; }
-/* tableau de bord : « Bien démarrer », puis « À faire », puis les chiffres */
+/* tableau de bord : « Bien démarrer », puis les chiffres clés, puis « À faire » (sur téléphone, « À faire » d'abord) */
 .dashboard > .start-list { order: -2; }
-.dashboard > .dash-actions { order: -1; margin-bottom: 1rem; }
+/* « Bien démarrer » compact : barre de progression, étapes faites masquées */
+.start-progress { height: 6px; border-radius: 3px; background: var(--mousse); margin: .5rem 0 .1rem; overflow: hidden; }
+.start-progress > span { display: block; height: 100%; background: var(--sapin); border-radius: 3px; transition: width .3s; }
+.start-list li.done { display: none; }
+.dashboard > .next-step, .dashboard > .figures-main, .dashboard > .dash-actions { order: -1; }
+.dashboard > .dash-actions { margin-bottom: 1rem; }
+@media (max-width: 760px) { .dashboard > .figures-main { order: 0; } }
 /* graphique encaissements / dépenses */
 .cash-chart { margin: 0; }
 .cash-legend { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; font-size: .85rem; margin-bottom: .4rem; }

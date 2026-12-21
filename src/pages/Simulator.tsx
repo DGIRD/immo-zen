@@ -491,7 +491,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
                   {inputs.useLoan && inputs.deferralType !== 'aucun' && <span className="muted small">après le différé : {money(r.cashflowMonthlySteady)} / mois</span>}
                 </div>
               )}
-              <dl className="results">
+              {!inputs.price && !inputs.askingPrice ? <p className="muted small results-empty">Renseignez le prix pour afficher le coût de l’opération, le financement et la rentabilité.</p> : <dl className="results">
                 {r.negotiationAmount !== null && <div><dt>Négociation</dt><dd>{money(r.negotiationAmount)} ({pct(r.negotiationPct)})</dd></div>}
                 {r.pricePerM2 !== null && <div><dt>Prix au m² (FAI)</dt><dd>{money(r.pricePerM2)}</dd></div>}
                 <div><dt>Coût total de l’opération</dt><dd>{money(r.totalCost)}</dd></div>
@@ -518,7 +518,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
                   <div><dt>Rendement après charges</dt><dd>{pct(r.netYield)}</dd></div>
                 </>}
                 <div><dt>Capital remboursé année 1</dt><dd>{money(r.year1PrincipalRepaid)}</dd></div>
-              </dl>
+              </dl>}
               <Help>Le capital remboursé n’est pas une charge : il diminue la trésorerie mais constitue votre patrimoine. Aucune fiscalité n’est calculée.</Help>
               {linkedProperty && <p className="small"><a href={href(`/structures?bien=${linkedProperty.id}`)}>LMNP, SCI à l’IS ou Jeanbrun ? Comparer la fiscalité de ce bien jusqu’à la revente →</a></p>}
               {r.warnings.length > 0 && <ul className="warnings">{r.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
@@ -539,7 +539,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
         </aside>
       </div>
 
-      {r && r.amortization.length > 0 && (
+      {r && r.amortization.length > 0 && (inputs.price > 0 || inputs.askingPrice > 0) && (
         <Section title="Tableau d’amortissement" actions={<>
           <Button size="sm" onClick={() => setDetail(detail === 'annuel' ? null : 'annuel')}>{detail === 'annuel' ? 'Masquer' : 'Par année'}</Button>
           <Button size="sm" onClick={() => setDetail(detail === 'mensuel' ? null : 'mensuel')}>{detail === 'mensuel' ? 'Masquer' : 'Par mois'}</Button>

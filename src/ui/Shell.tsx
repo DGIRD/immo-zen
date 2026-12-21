@@ -169,7 +169,7 @@ export function HistoryMenu() {
 /** Barre du bas (téléphone) : les menus, rubrique active d'après la page. */
 const TABS: [string, string, string, ReactNode][] = [
   ['accueil', 'Accueil', '/', <path key="h" d="M4 11 12 4l8 7M6 9.5V20h12V9.5" />],
-  ['prospection', 'Prospection', '/prospection', <path key="a" d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5 20 20" />],
+  ['prospection', 'Prospection', '/prospection', <path key="a" d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />],
   ['biens', 'Mes biens', '/biens', <path key="b" d="M4 20V9l8-5 8 5v11M9 20v-6h6v6" />],
   ['loyers', 'Loyers', '/loyers', <path key="c" d="M4 7h16v10H4zM4 10h16M8 14h3" />],
   ['impots', 'Impôts', '/declaration', <path key="d" d="M7 4h10v16l-2.5-1.5L12 20l-2.5-1.5L7 20zM9.5 9h5M9.5 12.5h5" />],

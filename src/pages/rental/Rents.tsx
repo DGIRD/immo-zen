@@ -69,9 +69,9 @@ export function RentsPage() {
   return (
     <>
       <PageHeader title="Loyers et paiements" subtitle="Une ligne par bail et par mois : ce qui est dû (loyer, charges, autres sommes, reste dû reporté) et ce qui a été réglé. Le statut découle uniquement des sommes dues et des paiements enregistrés."
-        actions={<>
-          <Button disabled={!data.leases.length} onClick={() => setImporting(true)}>Importer un relevé (Excel, CSV)</Button>
-          <Button variant="primary" disabled={!data.leases.length} onClick={() => setPay(true)}>Enregistrer un paiement</Button>
+        actions={data.leases.length > 0 && <>
+          <Button onClick={() => setImporting(true)}>Importer un relevé (Excel, CSV)</Button>
+          <Button variant="primary" onClick={() => setPay(true)}>Enregistrer un paiement</Button>
         </>} />
       <RentImportDialog open={importing} onClose={() => setImporting(false)} />
       {!data.leases.length ? (
