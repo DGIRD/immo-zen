@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildStatutes, capitalOf, checkStatutes, emptyPartner, formalitySteps, pendingClauses, rightsOf, votingPower, STATUTES_DEFAULTS, type SciStatutesInput } from '../src/domain/sciStatutes.ts';
-import { beneficialOwners, doneFromServer, nonConvictionDeclaration, powerOfAttorney, dossierErrors, dossierProgress, dossierSheet, dossierSteps, legalNotice, requiredPieces, type SciDossier } from '../src/domain/sciDossier.ts';
+import { beneficialOwners, doneFromServer, migratePieceKeys, missingBeforeSigning, nonConvictionDeclaration, powerOfAttorney, dossierErrors, dossierProgress, dossierSheet, dossierSteps, legalNotice, requiredPieces, type SciDossier } from '../src/domain/sciDossier.ts';
 
 const input = (over: Partial<SciStatutesInput> = {}): SciStatutesInput => ({
   ...STATUTES_DEFAULTS, name: 'SCI Les Tilleuls', seat: '12 rue des Lilas, 94120 Fontenay-sous-Bois', signPlace: 'Fontenay-sous-Bois', signDate: '2027-01-15',
@@ -126,6 +126,19 @@ test('dossier : étapes jusqu’au Kbis, informations du guichet unique, bénéf
   assert.ok(requiredPieces(ok).find((p) => p.key === 'fonds')?.optional);
   assert.match(JSON.stringify(powerOfAttorney(ok).sections), /Immo-Zen, SASU au capital de 500 euros/);
   assert.match(JSON.stringify(nonConvictionDeclaration(ok, 'M. Jean DUPONT').sections), /Paul Dupont/);
+  // pièces demandées au fil des étapes : tout est réuni avant la signature, sauf les statuts signés
+  const all = requiredPieces(ok);
+  assert.equal(all.find((p) => p.key === 'siege')?.step, 'siege');
+  assert.equal(all.find((p) => p.key === 'id-M. Jean DUPONT')?.step, 'associes', 'gérant associé : pièce demandée avec les associés');
+  assert.match(all.find((p) => p.key === 'id-M. Jean DUPONT')!.label, /associé et gérant/);
+  assert.equal(all.filter((p) => p.key.startsWith('id-')).length, 2, 'une pièce d’identité par personne');
+  assert.equal(all.find((p) => p.key === 'statuts')?.step, 'envoi');
+  const before = missingBeforeSigning(ok).map((p) => p.key);
+  assert.ok(!before.includes('statuts') && !before.includes('fonds') && before.includes('pouvoir'));
+  const docs = Object.fromEntries(all.map((p) => [p.key, { doc: p.key, path: p.key, title: p.key }]));
+  assert.deepEqual(missingBeforeSigning({ ...ok, pieceDocs: docs }), []);
+  // anciens dossiers : pièces d'identité déposées sous « id-g- » / « id-a- » reprises
+  assert.deepEqual(Object.keys(migratePieceKeys({ 'id-g-M. A': { doc: '1', path: 'p', title: 't' }, 'id-a-Mme B': { doc: '2', path: 'p', title: 't' }, siege: { doc: '3', path: 'p', title: 't' } })!), ['id-M. A', 'id-Mme B', 'siege']);
 });
 
 test('dossier envoyé : étapes faites par Immo-Zen reprises du serveur', () => {
