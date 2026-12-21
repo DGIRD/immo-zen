@@ -84,6 +84,7 @@ export function dossierErrors(d: SciDossier): Partial<Record<StepKey, string[]>>
   if (!d.startDate) add('siege', 'Indiquez la date de début d’activité.');
   if (!d.email?.trim() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email.trim())) add('siege', 'Indiquez l’adresse e-mail de la société (demandée par le guichet unique).');
   for (const g of managerPeople(d)) {
+    if (g.partner === null) continue; // gérant non associé : contrôlé avec les statuts
     if (!g.fatherName?.trim() || !g.motherName?.trim()) add('gerance', `${g.name} : noms et prénoms du père et de la mère (déclaration de non-condamnation et de filiation).`);
   }
   d.partners.forEach((p) => {
