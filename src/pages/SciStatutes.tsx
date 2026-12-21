@@ -19,6 +19,12 @@ import { SOCIETY_OFFER } from '../domain/plans.ts';
 import { Button, Checkbox, Help, NumberInput, PageHeader, Select, TextArea, TextInput } from '../ui/components.tsx';
 import { href, navigate, useRoute } from '../ui/router.ts';
 import { openDocument, useUpload } from './rental/Documents.tsx';
+import { AddressInput } from '../ui/AddressInput.tsx';
+import { searchCompanies, type CompanyHit } from '../domain/companyLookup.ts';
+
+/** Début d'activité proposé : délai habituel entre le questionnaire et l'immatriculation (signature, annonce, greffe). */
+const START_DELAY_DAYS = 21;
+const proposedStart = () => new Date(Date.now() + START_DELAY_DAYS * 86_400_000).toISOString().slice(0, 10);
 
 const KEY = 'immozen:statuts-sci';
 const PREF = 'dossier_sci';
@@ -65,11 +71,44 @@ function IdentityFields({ p, onChange, filiation, address = true }: {
       <TextInput label="Date de naissance" type="date" value={p.birthDate} onChange={(v) => onChange({ birthDate: v })} />
       <TextInput label="Lieu de naissance" value={p.birthPlace} onChange={(v) => onChange({ birthPlace: v })} maxLength={120} hint="Commune et département, ou pays." placeholder="Ex. Vincennes (94)" />
       <TextInput label="Nationalité" value={p.nationality} onChange={(v) => onChange({ nationality: v })} maxLength={60} />
-      {address && <TextInput label="Adresse" wide value={p.address} onChange={(v) => onChange({ address: v })} maxLength={240} />}
+      {address && <AddressInput label="Adresse" wide value={p.address} onChange={(v) => onChange({ address: v })} maxLength={240} />}
       {filiation && <>
         <TextInput label="Nom et prénom du père" value={p.fatherName ?? ''} onChange={(v) => onChange({ fatherName: v })} maxLength={120} />
         <TextInput label="Nom de naissance et prénom de la mère" value={p.motherName ?? ''} onChange={(v) => onChange({ motherName: v })} maxLength={120} />
       </>}
+    </div>
+  );
+}
+
+/** Recherche d'une société immatriculée (nom ou SIREN) pour préremplir l'associé personne morale. */
+function CompanySearch({ onPick }: { onPick: (h: CompanyHit) => void }) {
+  const [q, setQ] = useState('');
+  const [hits, setHits] = useState<CompanyHit[] | null>(null);
+  const [status, setStatus] = useState<'' | 'loading' | 'error'>('');
+  useEffect(() => {
+    if (q.trim().length < 3) { setHits(null); return; }
+    const ctl = new AbortController();
+    const t = setTimeout(() => {
+      setStatus('loading');
+      searchCompanies(q, ctl.signal).then((r) => { setHits(r); setStatus(''); }).catch((e: Error) => { if (e.name !== 'AbortError') { setHits(null); setStatus('error'); } });
+    }, 350);
+    return () => { clearTimeout(t); ctl.abort(); };
+  }, [q]);
+  return (
+    <div className="company-search">
+      <TextInput label="Rechercher la société (nom ou SIREN)" full value={q} onChange={setQ} autoComplete="off" placeholder="Ex. DG Holding ou 901 234 567"
+        hint={status === 'error' ? 'Recherche indisponible : remplissez les champs à la main.' : status === 'loading' ? 'Recherche…' : 'Choisissez la société pour remplir SIREN, forme, siège et représentant ; complétez le capital et le greffe (voir le Kbis).'} />
+      {hits && (hits.length ? (
+        <ul className="company-hits">
+          {hits.map((h) => (
+            <li key={h.siren}>
+              <button type="button" onClick={() => { onPick(h); setQ(''); setHits(null); }}>
+                <strong>{h.name}</strong>{h.form && ` · ${h.form}`} · SIREN {h.siren.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')}{!h.active && ' · fermée'}<br /><small className="muted">{h.seat}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="small muted">Aucune société trouvée.</p>)}
     </div>
   );
 }
@@ -85,10 +124,11 @@ function PartnerFields({ p, k, onChange, onRemove }: { p: Partner; k: number; on
         options={[['personne', 'Une personne'], ['societe', 'Une société (holding, SARL, SCI…)']]} />
       {company ? (
         <div className="grid">
+          <CompanySearch onPick={(h) => setC({ name: h.name, siren: h.siren, form: h.form || c.form, seat: h.seat || c.seat, representative: h.representative || c.representative, representativeRole: h.representativeRole || c.representativeRole })} />
           <TextInput label="Dénomination de la société associée" value={c.name} onChange={(v) => setC({ name: v })} maxLength={120} />
           <TextInput label="Forme juridique" value={c.form} onChange={(v) => setC({ form: v })} maxLength={60} placeholder="Ex. SARL, SAS, SCI" />
           <NumberInput label="Capital de la société associée" suffix="€" value={c.capital} onChange={(v) => setC({ capital: v ?? 0 })} />
-          <TextInput label="Siège de la société associée" wide value={c.seat} onChange={(v) => setC({ seat: v })} maxLength={240} />
+          <AddressInput label="Siège de la société associée" wide value={c.seat} onChange={(v) => setC({ seat: v })} maxLength={240} />
           <TextInput label="SIREN" value={c.siren} onChange={(v) => setC({ siren: v })} maxLength={11} />
           <TextInput label="Ville du greffe (RCS)" value={c.rcsCity} onChange={(v) => setC({ rcsCity: v })} maxLength={80} />
           <TextInput label="Représentée par" value={c.representative} onChange={(v) => setC({ representative: v })} maxLength={120} placeholder="Ex. M. Jean MARTIN" />
@@ -138,18 +178,20 @@ function LotFields({ d, l, k, onChange, onRemove }: { d: SciDossier; l: Dismembe
   const sug = baremeSplit(d, l);
   return (
     <fieldset className="partner">
-      <legend>Parts démembrées n° {k + 1}<Button size="sm" variant="ghost" onClick={onRemove}>Retirer</Button></legend>
+      <legend>Groupe de parts démembrées n° {k + 1}<Button size="sm" variant="ghost" onClick={onRemove}>Retirer</Button></legend>
       <div className="grid">
-        <Select label="Usufruitier" value={String(l.usufructuaries[0] ?? '')} allowEmpty="—" onChange={(v) => onChange({ usufructuaries: v == null ? [] : [Number(v), ...l.usufructuaries.slice(1).filter((u) => u !== Number(v))] })} options={people.filter(([j]) => !isCompany(d.partners[Number(j)]!))} />
+        <Select label="Usufruitier" hint="Celui qui percevra les revenus (souvent un parent)." value={String(l.usufructuaries[0] ?? '')} allowEmpty="—" onChange={(v) => onChange({ usufructuaries: v == null ? [] : [Number(v), ...l.usufructuaries.slice(1).filter((u) => u !== Number(v))] })} options={people.filter(([j]) => !isCompany(d.partners[Number(j)]!))} />
         <Select label="Second usufruitier (facultatif)" value={String(l.usufructuaries[1] ?? '')} allowEmpty="Aucun" onChange={(v) => onChange({ usufructuaries: [...l.usufructuaries.slice(0, 1), ...(v == null ? [] : [Number(v)])] })} options={people.filter(([j]) => !isCompany(d.partners[Number(j)]!) && Number(j) !== l.usufructuaries[0])} hint="Ex. les deux parents, usufruit en indivision." />
-        <Select label="Nu-propriétaire" value={String(l.bareOwner)} onChange={(v) => onChange({ bareOwner: Number(v ?? 0) })} options={people} />
-        <NumberInput label="Apport commun" suffix="€" value={l.cash} onChange={(v) => onChange({ cash: v ?? 0 })} hint={d.nominal > 0 && l.cash > 0 ? `${Math.round(lotParts(d, l) * 100) / 100} parts` : undefined} />
+        <Select label="Nu-propriétaire" hint="Celui qui recevra la pleine propriété au décès de l’usufruitier (souvent un enfant). Ajoutez-le d’abord comme associé, avec un apport de 0 € s’il n’apporte rien d’autre." value={String(l.bareOwner)} onChange={(v) => onChange({ bareOwner: Number(v ?? 0) })} options={people} />
+        <NumberInput label="Montant total apporté pour ces parts" suffix="€" value={l.cash} onChange={(v) => onChange({ cash: v ?? 0 })} hint={d.nominal > 0 && l.cash > 0 ? `Soit ${Math.round(lotParts(d, l) * 100) / 100} parts. Somme versée par l’usufruitier et le nu-propriétaire ensemble.` : 'Somme versée par l’usufruitier et le nu-propriétaire ensemble.'} />
         <Select label="Valorisation de l’usufruit" value={l.valuation ?? ''} allowEmpty="—" onChange={(v) => onChange({ valuation: (v ?? undefined) as DismemberedLot['valuation'] })}
-          options={[['bareme', 'Barème fiscal (art. 669 du CGI, selon l’âge)'], ['economique', 'Valeur économique convenue']]} />
-        <NumberInput label="Payé par l’usufruitier (valeur de l’usufruit)" suffix="€" value={l.usufructValue ?? 0} onChange={(v) => onChange({ usufructValue: v ?? 0, bareValue: l.cash - (v ?? 0) })} />
+          options={[['bareme', 'Barème fiscal (art. 669 du CGI, selon l’âge)'], ['economique', 'Valeur économique convenue']]}
+          hint="Le barème fiscal est le plus simple et le plus sûr. La valeur économique suppose un calcul justifié (notaire)." />
+        <NumberInput label="Payé par l’usufruitier (valeur de l’usufruit)" hint="Le nu-propriétaire paie le reste." suffix="€" value={l.usufructValue ?? 0} onChange={(v) => onChange({ usufructValue: v ?? 0, bareValue: l.cash - (v ?? 0) })} />
         <NumberInput label="Payé par le nu-propriétaire (valeur de la nue-propriété)" suffix="€" value={l.bareValue ?? 0} onChange={(v) => onChange({ bareValue: v ?? 0 })} />
         <Select label="Fonds du nu-propriétaire" value={l.bareFunds ?? ''} allowEmpty="—" onChange={(v) => onChange({ bareFunds: (v ?? undefined) as DismemberedLot['bareFunds'] })}
-          options={[['propres', 'Ses fonds propres'], ['donation', 'Donation de l’usufruitier (à déclarer)']]} />
+          options={[['propres', 'Ses fonds propres'], ['donation', 'Donation de l’usufruitier (à déclarer)']]}
+          hint="Si l’usufruitier donne l’argent au nu-propriétaire, déclarez ce don avant l’apport (formulaire 2735 ou acte notarié)." />
         {l.usufructuaries.length > 1 && (
           <Select label="Mandataire commun des usufruitiers" value={l.mandatary === undefined ? '' : String(l.mandatary)} allowEmpty="—" onChange={(v) => onChange({ mandatary: v == null ? undefined : Number(v) })}
             options={people.filter(([j]) => l.usufructuaries.includes(Number(j)))} hint="Il vote pour les usufruitiers en indivision." />
@@ -181,6 +223,53 @@ function VotingTable({ d }: { d: SciDossier }) {
       <p className="small muted">Décisions ordinaires : plus de la moitié des voix (dont nomination et révocation du gérant). Décisions extraordinaires : {MAJORITY.find(([k]) => k === d.majority)?.[1].toLowerCase()}.</p>
       {warn.length > 0 && <div className="note"><ul>{warn.map((w) => <li key={w}>{w}</li>)}</ul></div>}
     </>
+  );
+}
+
+/** Démembrement : question d'abord, explications, puis les parts démembrées. */
+function DismemberSection({ d, set }: { d: SciDossier; set: (patch: Partial<SciDossier>) => void }) {
+  const lots = d.lots ?? [];
+  const on = d.dismember ?? lots.length > 0;
+  const addLot = () => set({ dismember: true, lots: [...lots, { usufructuaries: [], bareOwner: 0, cash: 0, valuation: 'bareme', bareFunds: 'propres' }] });
+  return (
+    <section className="sci-dismember">
+      <h3>Démembrement de parts</h3>
+      <p>Souhaitez-vous démembrer des parts, c’est-à-dire séparer l’usufruit et la nue-propriété ?</p>
+      <div className="choice-cards">
+        <label className={`choice-card${!on ? ' on' : ''}`}>
+          <input type="radio" name="dismember" checked={!on} onChange={() => set({ dismember: false, lots: [], dismemberVote: undefined })} />
+          <strong>Non</strong>
+          <span>Chaque associé détient ses parts en pleine propriété. C’est le cas le plus courant.</span>
+        </label>
+        <label className={`choice-card${on ? ' on' : ''}`}>
+          <input type="radio" name="dismember" checked={on} onChange={() => (lots.length ? set({ dismember: true }) : addLot())} />
+          <strong>Oui</strong>
+          <span>Souvent des parents (usufruit) et leurs enfants (nue-propriété), pour préparer la transmission.</span>
+        </label>
+      </div>
+      {on && (
+        <>
+          <div className="note sci-explain">
+            <p><strong>Comment ça marche ?</strong></p>
+            <ul>
+              <li><strong>L’usufruitier</strong> perçoit les revenus de ses parts : sa part des bénéfices (loyers moins charges). Il vote l’affectation des bénéfices.</li>
+              <li><strong>Le nu-propriétaire</strong> ne perçoit pas les revenus, mais il est propriétaire des parts. Au décès de l’usufruitier, il récupère la pleine propriété <strong>sans droits de succession</strong> sur ces parts. Il vote les décisions importantes (modification des statuts, vente d’un bien…).</li>
+              <li><strong>Qui paie quoi ?</strong> L’apport se partage selon la valeur de chacun des droits. Le barème fiscal (art. 669 du CGI) fixe la part de l’usufruit selon l’âge de l’usufruitier : 50 % de 51 à 60 ans, 40 % de 61 à 70 ans, 30 % de 71 à 80 ans.</li>
+              <li><strong>Exemple :</strong> pour 100 000 € apportés par une mère de 65 ans (usufruit) et son fils (nue-propriété), elle verse 40 000 € et lui 60 000 €. S’il n’a pas cette somme, elle peut la lui donner : cette donation doit être déclarée aux impôts avant l’apport.</li>
+              <li><strong>Deux parents usufruitiers :</strong> ils désignent l’un d’eux comme mandataire commun, qui vote pour les deux.</li>
+            </ul>
+            <p className="small muted">Le démembrement a des effets fiscaux et successoraux durables : faites valider le montage par votre notaire avant de signer.</p>
+          </div>
+          {lots.map((l, k) => <LotFields key={k} d={d} l={l} k={k} onChange={(patch) => set({ lots: lots.map((x, j) => (j === k ? { ...x, ...patch } : x)) })} onRemove={() => set({ lots: lots.filter((_, j) => j !== k), dismember: lots.length > 1 })} />)}
+          <div className="actions-row"><Button size="sm" onClick={addLot}>Ajouter un autre groupe de parts démembrées</Button></div>
+          {lots.length > 0 && d.mode === 'modele' && (
+            <Select label="Qui vote pour les parts démembrées ?" value={d.dismemberVote ?? 'legal'} onChange={(v) => set({ dismemberVote: v ?? 'legal' })}
+              options={[['legal', 'Règle légale : le nu-propriétaire, sauf l’affectation des bénéfices (usufruitier)'], ['usufruitier', 'L’usufruitier pour les décisions courantes, le nu-propriétaire pour les décisions importantes']]}
+              hint="Dans les deux cas, usufruitier et nu-propriétaire sont convoqués et peuvent s’exprimer. La seconde option donne plus de poids aux parents dans la gestion courante." />
+          )}
+        </>
+      )}
+    </section>
   );
 }
 
@@ -243,7 +332,7 @@ function Tracking({ row }: { row: SciDossierRow }) {
 }
 
 export function SciStatutesPage() {
-  const { create, notify, data, repo, platform, saveSettings } = useStore();
+  const { create, notify, data, repo, platform, saveSettings, session } = useStore();
   const plan = usePlan();
   const upload = useUpload();
   const back = useRoute().query.get('retour');
@@ -286,7 +375,27 @@ export function SciStatutesPage() {
   }, [data.settings]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* stockage plein */ } }, [d]);
   useEffect(() => { try { localStorage.setItem(`${KEY}:etape`, step); } catch { /* stockage plein */ } }, [step]);
-  const sync = (x: SciDossier) => { if (repo.mode !== 'demo' && data.settings) void saveSettings({ ui_prefs: { ...prefs, [PREF]: x } }); };
+  // début d'activité et e-mail de contact proposés à l'arrivée sur l'étape (modifiables)
+  useEffect(() => {
+    if (step !== 'siege') return;
+    const patch: Partial<SciDossier> = {};
+    if (!d.startDate) patch.startDate = proposedStart();
+    if (!d.email && session?.email) patch.email = session.email;
+    if (Object.keys(patch).length) set(patch);
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [savedTo, setSavedTo] = useState<'' | 'appareil' | 'compte'>('');
+  const lastSynced = useRef(d.savedAt ?? 0);
+  const sync = (x: SciDossier) => {
+    lastSynced.current = x.savedAt ?? Date.now();
+    if (repo.mode !== 'demo' && data.settings) void saveSettings({ ui_prefs: { ...prefs, [PREF]: x } }).then((ok) => setSavedTo(ok ? 'compte' : 'appareil'), () => setSavedTo('appareil'));
+  };
+  // enregistrement automatique sur le compte 2 s après la dernière modification (l'appareil l'est à chaque frappe)
+  useEffect(() => {
+    if (!d.savedAt || d.savedAt === lastSynced.current) return;
+    setSavedTo('appareil');
+    const t = setTimeout(() => sync(d), 2000);
+    return () => clearTimeout(t);
+  }, [d]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (patch: Partial<SciDossier>) => setD((x) => ({ ...x, ...patch, savedAt: Date.now() }));
   const setPartner = (i: number, patch: Partial<Partner>) => set({ partners: d.partners.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
@@ -429,11 +538,13 @@ export function SciStatutesPage() {
     case 'siege': body = (
       <>
         <div className="grid">
-          <TextInput label="Adresse du siège social" wide value={d.seat} onChange={(v) => set({ seat: v })} maxLength={240} placeholder="12 rue des Lilas, 94120 Fontenay-sous-Bois" />
+          <AddressInput label="Adresse du siège social" wide value={d.seat} onChange={(v) => set({ seat: v })} placeholder="12 rue des Lilas, 94120 Fontenay-sous-Bois" />
           <Select label="Le siège est installé" value={d.seatType ?? ''} allowEmpty="Choisir…" onChange={(v) => set({ seatType: (v || undefined) as SeatType | undefined })} options={Object.entries(SEAT_LABELS) as [SeatType, string][]} />
           {d.seatType === 'domiciliation' && <TextInput label="Société de domiciliation" value={d.domiciliataire ?? ''} onChange={(v) => set({ domiciliataire: v })} maxLength={120} />}
-          <TextInput label="Début d’activité" type="date" value={d.startDate ?? ''} onChange={(v) => set({ startDate: v || undefined })} hint="Souvent la date d’immatriculation ou du premier achat." />
-          <TextInput label="E-mail de la société" type="email" value={d.email ?? ''} onChange={(v) => set({ email: v })} maxLength={160} />
+          <TextInput label="Début d’activité" type="date" value={d.startDate ?? ''} onChange={(v) => set({ startDate: v || undefined })}
+            hint={`Proposé : dans ${START_DELAY_DAYS} jours, délai habituel pour signer, publier l’annonce et obtenir le Kbis. Mettez plutôt la date du premier achat si elle est connue.`} />
+          <TextInput label="E-mail de contact de la société" type="email" value={d.email ?? ''} onChange={(v) => set({ email: v })} maxLength={160} placeholder={session?.email}
+            hint="Pas besoin d’une adresse dédiée : celle du gérant convient. Le greffe et Immo-Zen s’en servent pour suivre le dossier." />
           <TextInput label="Téléphone (facultatif)" value={d.phone ?? ''} onChange={(v) => set({ phone: v })} maxLength={30} />
         </div>
         <Checkbox label="Opter pour la TVA (location de locaux professionnels nus)" checked={!!d.vatOption} onChange={(v) => set({ vatOption: v })} />
@@ -444,14 +555,7 @@ export function SciStatutesPage() {
       <>
         {d.partners.map((p, i) => <PartnerFields key={i} p={p} k={i} onChange={(patch) => setPartner(i, patch)} onRemove={d.partners.length > 2 ? () => removePartner(i) : undefined} />)}
         <div className="actions-row"><Button size="sm" onClick={() => set({ partners: [...d.partners, emptyPartner()] })}>Ajouter un associé</Button></div>
-        <h3>Démembrement de parts (facultatif)</h3>
-        <p className="small">Usufruit pour l’un (souvent les parents, qui perçoivent les revenus), nue-propriété pour l’autre (souvent les enfants, qui recevront la pleine propriété au décès de l’usufruitier sans droits de succession sur ces parts).</p>
-        {(d.lots ?? []).map((l, k) => <LotFields key={k} d={d} l={l} k={k} onChange={(patch) => set({ lots: (d.lots ?? []).map((x, j) => (j === k ? { ...x, ...patch } : x)) })} onRemove={() => set({ lots: (d.lots ?? []).filter((_, j) => j !== k) })} />)}
-        <div className="actions-row"><Button size="sm" onClick={() => set({ lots: [...(d.lots ?? []), { usufructuaries: [], bareOwner: 0, cash: 0, valuation: 'bareme', bareFunds: 'propres' }] })}>Ajouter des parts démembrées</Button></div>
-        {(d.lots ?? []).length > 0 && d.mode === 'modele' && (
-          <Select label="Droit de vote des parts démembrées" value={d.dismemberVote ?? 'legal'} onChange={(v) => set({ dismemberVote: v ?? 'legal' })}
-            options={[['legal', 'Nu-propriétaire, sauf affectation des bénéfices (règle légale)'], ['usufruitier', 'Usufruitier pour les décisions ordinaires, nu-propriétaire pour les extraordinaires']]} />
-        )}
+        <DismemberSection d={d} set={set} />
         <div className="grid">
           <NumberInput label="Valeur d’une part" suffix="€" value={d.nominal} onChange={(v) => set({ nominal: v ?? 10 })} hint="Chaque apport doit en être un multiple." />
         </div>
@@ -520,7 +624,7 @@ export function SciStatutesPage() {
                     <TextInput label="Date de naissance" type="date" value={c.birthDate} onChange={(v) => setCtl({ birthDate: v })} />
                     <TextInput label="Lieu de naissance" value={c.birthPlace} onChange={(v) => setCtl({ birthPlace: v })} maxLength={120} />
                     <TextInput label="Nationalité" value={c.nationality} onChange={(v) => setCtl({ nationality: v })} maxLength={60} />
-                    <TextInput label="Adresse" wide value={c.address} onChange={(v) => setCtl({ address: v })} maxLength={240} />
+                    <AddressInput label="Adresse" wide value={c.address} onChange={(v) => setCtl({ address: v })} maxLength={240} />
                     <Button size="sm" variant="ghost" onClick={() => setPartner(k, { controllers: (p.controllers ?? []).filter((_, i) => i !== j) })}>Retirer</Button>
                   </div>
                 );
@@ -660,7 +764,8 @@ export function SciStatutesPage() {
       <div className="sci-wizard">
         <Timeline d={d} current={cur.key} errors={errors} onGo={go} />
         <section className="section sci-step" aria-labelledby="sci-step-title">
-          <p className="muted small">{cur.phase === 'saisie' ? 'Saisie' : 'Formalités'} · étape {idx + 1} sur {steps.length}</p>
+          <p className="muted small">{cur.phase === 'saisie' ? 'Saisie' : 'Formalités'} · étape {idx + 1} sur {steps.length}
+            {d.savedAt ? <span className="sci-autosave" role="status"> · {savedTo === 'compte' || repo.mode === 'demo' ? 'Enregistré automatiquement' : 'Enregistré sur cet appareil'} à {new Date(d.savedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span> : null}</p>
           <h2 id="sci-step-title">{cur.label}</h2>
           {cur.key !== 'statuts' && cur.phase === 'saisie' && <Errors list={errors[cur.key]} />}
           {sentBack && cur.key === 'envoi' && <p className="note" role="status">Paiement transmis : le dossier part chez Immo-Zen dès que Stripe confirme le paiement (quelques secondes par carte). Vous recevrez un e-mail à chaque étape.</p>}

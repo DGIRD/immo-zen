@@ -1,4 +1,5 @@
 import { receiptsCovering } from '../../domain/gridEdits.ts';
+import { AddressInput } from '../../ui/AddressInput.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../data/store.tsx';
 import type { Lease, Payment, PaymentMethod, Receipt, RentCharge } from '../../data/types.ts';
@@ -394,9 +395,9 @@ export function useReceiptActions(onDone?: (r: Receipt) => void) {
           <div className="grid">
             <TextInput label="Nom du bailleur" value={form.landlord_name} onChange={(v) => setForm({ ...form, landlord_name: v })} maxLength={200} />
             <TextInput label="Date d’émission" type="date" value={form.issued_on} onChange={(v) => setForm({ ...form, issued_on: v })} />
-            <TextInput label="Adresse du bailleur" wide value={form.landlord_address} onChange={(v) => setForm({ ...form, landlord_address: v })} maxLength={500} />
+            <AddressInput label="Adresse du bailleur" wide value={form.landlord_address} onChange={(v) => setForm({ ...form, landlord_address: v })} maxLength={500} />
             <TextInput label="Locataire(s)" wide value={form.tenant_names} onChange={(v) => setForm({ ...form, tenant_names: v })} maxLength={500} />
-            <TextInput label="Adresse du logement" wide value={form.property_address} onChange={(v) => setForm({ ...form, property_address: v })} maxLength={500} />
+            <AddressInput label="Adresse du logement" wide value={form.property_address} onChange={(v) => setForm({ ...form, property_address: v })} maxLength={500} />
           </div>
         </>}
       </Modal>

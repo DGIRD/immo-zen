@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { AddressInput } from '../ui/AddressInput.tsx';
 import { useStore } from '../data/store.tsx';
 import { bankDossierDoc, debtRatio, GUARANTEE_LABELS, HCSF_MAX, RENT_MODE_LABELS, RENT_WEIGHT, rentModeOf, rentWeightOf, type Borrower, type CompanyInfo, type DossierProperty, type Guarantee, type RentMode } from '../domain/bankDossier.ts';
 import { breakEvenOccupancy, debtServiceCoverage, IS_DEFAULTS, sciIsProjection, type IsOptions } from '../domain/sciIs.ts';
@@ -84,7 +85,7 @@ export function BankDossierButton({ property, inputs, result, notify, propertyId
                 <TextInput label="Dénomination" value={co.name} onChange={(v) => setC('name', v)} />
                 <NumberInput label="Capital social" suffix="€" value={co.capital ?? null} onChange={(v) => setC('capital', v)} />
                 <TextInput label="SIREN" value={co.siren ?? ''} onChange={(v) => setC('siren', v)} hint="Vide si en cours de constitution" />
-                <TextInput label="Siège social" wide value={co.address ?? ''} onChange={(v) => setC('address', v)} />
+                <AddressInput label="Siège social" wide value={co.address ?? ''} onChange={(v) => setC('address', v)} />
                 <TextInput label="Gérance" value={co.manager ?? ''} onChange={(v) => setC('manager', v)} />
                 <TextInput label="Associés" wide value={co.partners ?? ''} onChange={(v) => setC('partners', v)} hint="Ex. : Holding 99 %, Alex Exemple 1 %" />
                 <TextArea label="Situation des associés personnes morales" value={co.partnersDetail ?? ''} onChange={(v) => setC('partnersDetail', v)} rows={2} hint="Holding : trésorerie, comptes courants, derniers résultats" />

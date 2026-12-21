@@ -1,4 +1,5 @@
 import { IRL_KEYS, IRL_VALUES, irlLabel, latestPublishedAt } from '../../domain/irl.ts';
+import { AddressInput } from '../../ui/AddressInput.tsx';
 import { useMemo, useState } from 'react';
 import { usePlan, useStore } from '../../data/store.tsx';
 import { PlanLock } from '../../ui/PlanLock.tsx';
@@ -408,7 +409,7 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
       {show(3) && <><Section title="Quittances" collapsible defaultOpen={!existing || !d.landlord_name} summary={d.landlord_name ? `Bailleur : ${d.landlord_name}` : 'Bailleur à renseigner'}>
         <div className="grid">
           <TextInput label="Nom du bailleur" value={d.landlord_name} onChange={(v) => set('landlord_name', v)} maxLength={200} hint="Tel qu’il doit figurer sur les quittances." />
-          <TextInput label="Adresse du bailleur" wide value={d.landlord_address} onChange={(v) => set('landlord_address', v)} maxLength={500} />
+          <AddressInput label="Adresse du bailleur" wide value={d.landlord_address} onChange={(v) => set('landlord_address', v)} maxLength={500} />
         </div>
       </Section>
 

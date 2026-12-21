@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { AddressInput } from '../../ui/AddressInput.tsx';
 import { useStore } from '../../data/store.tsx';
 import { describeError } from '../../data/repo.ts';
 import type { PublicLink } from '../../data/candidatures.ts';
@@ -64,8 +65,8 @@ function PersonFields({ k, p, set, errors, garant }: { k: string; p: PersonInput
       <TextInput label="Nom" required value={p.last_name} onChange={(v) => set({ last_name: v })} error={err('last_name')} maxLength={120} autoComplete={garant ? 'off' : 'family-name'} />
       <TextInput label="E-mail" type="email" required value={p.email} onChange={(v) => set({ email: v })} error={err('email')} maxLength={200} autoComplete={garant ? 'off' : 'email'} />
       <TextInput label="Téléphone" type="tel" required value={p.phone} onChange={(v) => set({ phone: v })} error={err('phone')} maxLength={40} autoComplete={garant ? 'off' : 'tel'} />
-      <TextInput label="Adresse actuelle" required={garant} wide value={p.address} onChange={(v) => set({ address: v })} error={err('address')} maxLength={300}
-        hint={garant ? 'Reprise dans l’acte de cautionnement.' : undefined} autoComplete={garant ? 'off' : 'street-address'} />
+      <AddressInput label="Adresse actuelle" required={garant} wide value={p.address} onChange={(v) => set({ address: v })} error={err('address')} maxLength={300}
+        hint={garant ? 'Reprise dans l’acte de cautionnement.' : undefined} />
       <Select label="Situation professionnelle *" value={p.situation || null} onChange={(v) => set({ situation: v ?? '' })} options={SITUATIONS} allowEmpty="Choisir…" error={err('situation')} />
       <TextInput label="Employeur ou établissement" value={p.employer} onChange={(v) => set({ employer: v })} error={err('employer')} maxLength={200} />
       <NumberInput label="Revenus nets *" value={p.income_amount} onChange={(v) => set({ income_amount: v })} suffix="€" error={err('income_amount')} min={0} />

@@ -5,6 +5,7 @@
  * professionnelle « gestion immobilière » n'est pas délivrée.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AddressInput } from '../ui/AddressInput.tsx';
 import { useStore } from '../data/store.tsx';
 import { describeError } from '../data/repo.ts';
 import type { ManagementData } from '../data/management.ts';
@@ -176,7 +177,7 @@ function MandateForm({ ctx, mandate, onClose, onSaved }: { ctx: Ctx; mandate: Ma
         {f.mandant_kind === 'morale' && <TextInput label="SIREN" value={f.mandant_company_id} onChange={(v) => set('mandant_company_id', v.replace(/\s/g, '') || null)} error={errors.mandant_company_id} />}
         <TextInput label="E-mail" type="email" value={f.mandant_email} onChange={(v) => set('mandant_email', v.trim() || null)} error={errors.mandant_email} />
         <TextInput label="Téléphone" value={f.mandant_phone} onChange={(v) => set('mandant_phone', v || null)} />
-        <TextInput label="Adresse du mandant" wide value={f.mandant_address} onChange={(v) => set('mandant_address', v || null)} />
+        <AddressInput label="Adresse du mandant" wide value={f.mandant_address} onChange={(v) => set('mandant_address', v || null)} />
         <Checkbox label="RIB du mandant reçu" checked={f.mandant_rib_received} onChange={(v) => set('mandant_rib_received', v)} />
       </div>
       <h3>Offre et honoraires (TTC)</h3>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { AddressInput } from '../ui/AddressInput.tsx';
 import { buildDocPdf } from '../domain/docPdf.ts';
 import { downloadBlob } from '../domain/exporting.ts';
 import { money, pct, todayParis } from '../domain/format.ts';
@@ -99,7 +100,7 @@ function OfferModal({ property, inputs: i, result: r, notify, recipient, onClose
       <h3>Parties</h3>
       <div className="grid">
         <TextInput label="Acquéreur(s)" wide value={buyers} onChange={setBuyers} hint="Ex. : Marie et David Dupont" />
-        <TextInput label="Adresse de l’acquéreur" wide value={address} onChange={setAddress} />
+        <AddressInput label="Adresse de l’acquéreur" wide value={address} onChange={setAddress} />
         <TextInput label="Destinataire" wide value={to} onChange={setTo} hint="Vendeur ou agence ; vide : « Madame, Monsieur le vendeur »" />
         <TextInput label="Fait à" value={place} onChange={setPlace} />
       </div>

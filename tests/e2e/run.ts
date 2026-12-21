@@ -673,7 +673,7 @@ async function main() {
     await page.getByLabel('Adresse du siège social').fill('12 rue des Lilas, 94120 Fontenay-sous-Bois');
     await page.getByLabel('Le siège est installé').selectOption('domicile');
     await page.getByLabel('Début d’activité').fill('2027-02-01');
-    await page.getByLabel('E-mail de la société').fill('sci@exemple.fr');
+    await page.getByLabel('E-mail de contact de la société').fill('sci@exemple.fr');
     await next();
     const people = [['Jean', 'Martin', 'Paris', '950'], ['Anne', 'Martin', 'Lyon', '50']];
     for (const [k, [first, last, born, cash]] of people.entries()) {
@@ -686,7 +686,14 @@ async function main() {
       await box.getByLabel('Apport en numéraire').fill(cash!);
     }
     await page.getByLabel('Type d’associé').first().waitFor();
-    await page.getByRole('button', { name: 'Ajouter des parts démembrées' }).waitFor();
+    // démembrement : question d'abord, champs et explications seulement si « Oui »
+    await page.getByText('Souhaitez-vous démembrer des parts').waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Ajouter un autre groupe de parts démembrées' }).count(), 0, 'pas de champs de démembrement avant « Oui »');
+    await page.locator('label.choice-card').filter({ hasText: 'Oui' }).click();
+    await page.getByText('Comment ça marche ?').waitFor();
+    await page.getByRole('button', { name: 'Ajouter un autre groupe de parts démembrées' }).waitFor();
+    await page.locator('label.choice-card').filter({ hasText: /^Non/ }).click();
+    await page.getByRole('button', { name: 'Ajouter un autre groupe de parts démembrées' }).waitFor({ state: 'detached' });
     await next();
     await page.getByLabel('M. Jean MARTIN').check();
     await page.getByLabel('Nom et prénom du père').fill('Paul Martin');

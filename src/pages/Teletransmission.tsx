@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AddressInput } from '../ui/AddressInput.tsx';
 import { useStore } from '../data/store.tsx';
 import { AutosaveStatus, useAutosave } from '../ui/autosave.tsx';
 import {
@@ -173,7 +174,7 @@ export function TeletransmissionPage() {
           <TextInput label="Référence d’obligation fiscale" required value={form.rof} onChange={(v) => set({ rof: v.toUpperCase() })} error={tried ? errors.rof : undefined} hint="En général BIC1." />
           <TextInput label="Nom et prénom" required value={form.name} onChange={(v) => set({ name: v })} maxLength={35} error={tried ? errors.name : undefined} />
           <TextInput label="Code NAF" value={form.naf} onChange={(v) => set({ naf: v.toUpperCase() || null })} error={tried ? errors.naf : undefined} hint="6820A : location de logements." />
-          <TextInput label="Adresse de l’activité" required value={form.address.street} onChange={(v) => setAddr('address', { street: v })} maxLength={35} error={tried ? errors.street : undefined} hint="Celle déclarée au SIE ; souvent celle du logement loué." />
+          <AddressInput label="Adresse de l’activité" required value={form.address.street} onChange={(v) => setAddr('address', { street: v })} onPick={(s) => setAddr('address', { street: s.address.slice(0, 35), zip: s.zip, city: s.city.slice(0, 35) })} maxLength={35} error={tried ? errors.street : undefined} hint="Celle déclarée au SIE ; souvent celle du logement loué." />
           <TextInput label="Complément" value={form.address.complement} onChange={(v) => setAddr('address', { complement: v })} maxLength={35} />
           <TextInput label="Code postal" required value={form.address.zip} onChange={(v) => setAddr('address', { zip: v.replace(/\D/g, '').slice(0, 5) })} error={tried ? errors.zip : undefined} />
           <TextInput label="Ville" required value={form.address.city} onChange={(v) => setAddr('address', { city: v })} maxLength={35} error={tried ? errors.city : undefined} />
@@ -181,7 +182,7 @@ export function TeletransmissionPage() {
         <Checkbox label="Mon domicile est à une autre adresse" checked={homeDiffers} onChange={(v) => { setHomeDiffers(v); setPreview(null); }} />
         {homeDiffers && (
           <div className="grid">
-            <TextInput label="Adresse du domicile" required value={form.home?.street} onChange={(v) => setAddr('home', { street: v })} maxLength={35} error={tried ? errors.homeStreet : undefined} />
+            <AddressInput label="Adresse du domicile" required value={form.home?.street} onChange={(v) => setAddr('home', { street: v })} onPick={(s) => setAddr('home', { street: s.address.slice(0, 35), zip: s.zip, city: s.city.slice(0, 35) })} maxLength={35} error={tried ? errors.homeStreet : undefined} />
             <TextInput label="Code postal du domicile" required value={form.home?.zip} onChange={(v) => setAddr('home', { zip: v.replace(/\D/g, '').slice(0, 5) })} error={tried ? errors.homeZip : undefined} />
             <TextInput label="Ville du domicile" required value={form.home?.city} onChange={(v) => setAddr('home', { city: v })} maxLength={35} error={tried ? errors.homeCity : undefined} />
           </div>

@@ -1338,3 +1338,14 @@ fieldset.partner legend { font-weight: 600; display: flex; gap: .6rem; align-ite
 .sci-pieces li p { margin: .15rem 0 0; }
 .sci-tracking .timeline { margin-top: .5rem; }
 .sci-admin-detail { margin-top: 1rem; }
+
+
+/* Recherche d'une société associée (nom ou SIREN) */
+.company-search { grid-column: 1 / -1; }
+.company-hits { list-style: none; margin: .25rem 0 .75rem; padding: 0; border: 1px solid var(--line-strong); border-radius: 8px; max-height: 18rem; overflow-y: auto; }
+.company-hits li + li { border-top: 1px solid var(--line, #e6e3dc); }
+.company-hits button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: .5rem .75rem; cursor: pointer; }
+.company-hits button:hover, .company-hits button:focus-visible { background: var(--vert-tint); }
+.sci-dismember { margin-top: 1.5rem; }
+.sci-explain ul { margin: .25rem 0 .5rem; padding-left: 1.1rem; }
+.sci-explain li { margin: .3rem 0; }
