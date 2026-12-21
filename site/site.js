@@ -8,6 +8,13 @@
     })).catch(() => undefined);
   }
 
+  // Rubriques déplacées de l'accueil (21/12/2026) : les anciens liens (#gerer, #declarer…) mènent à leur nouvelle page
+  {
+    const moved = { decider: 'fonctionnalites.html#decider', gerer: 'fonctionnalites.html#gerer', assistant: 'fonctionnalites.html#assistant', declarer: 'fonctionnalites.html#declarer', economies: 'fonctionnalites.html#economies', 'outils-gratuits': 'outils/', guides: 'guides/' };
+    const id = location.hash.slice(1);
+    if (moved[id] && !document.getElementById(id) && /\/(index\.html)?$/.test(location.pathname)) location.replace(moved[id]);
+  }
+
   document.documentElement.classList.add('js');
 
   const year = document.getElementById('year');
@@ -137,6 +144,7 @@
     const rendement = cout > 0 ? (loyer * 12) / cout * 100 : 0;
     out.textContent = `${cf >= 0 ? '+' : '−'}${eur.format(Math.abs(Math.round(cf)))}`;
     out.classList.toggle('neg', cf < 0);
+    out.classList.toggle('pos', cf >= 0);
     if (verdict) verdict.textContent = cf >= 0
       ? 'Le loyer couvre le crédit et les charges : le bien s’autofinance, avant impôts.'
       : `Effort d’épargne d’environ ${eur.format(Math.abs(Math.round(cf)))} par mois : à négocier, à financer autrement, ou à assumer en connaissance de cause.`;
@@ -144,8 +152,8 @@
     if (cta) {
       cta.hidden = false;
       ctaText.textContent = cf < 0
-        ? 'Découvrez comment améliorer ce résultat : Immo-Zen compare le prix aux ventes réelles du quartier pour négocier, et teste l’effet de l’apport, de la durée, des travaux ou du meublé sur votre cash-flow.'
-        : 'Bonne nouvelle ! Après l’achat, Immo-Zen vous fait gagner du temps sur la gestion : échéances créées automatiquement, quittances prêtes dès que le loyer est réglé, montants de la déclaration préparés.';
+        ? 'Immo-Zen compare le prix aux ventes du quartier pour négocier, et teste l’apport, la durée, les travaux ou le meublé.'
+        : 'Après l’achat, Immo-Zen prépare les échéances, les quittances et votre déclaration.';
       ctaBtn.textContent = cf < 0 ? 'Améliorer ce résultat : commencer gratuitement' : 'Commencer gratuitement';
     }
   }

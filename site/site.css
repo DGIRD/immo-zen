@@ -424,3 +424,35 @@ main > section.apercu { padding: clamp(2rem, 5vw, 3.5rem) 0 clamp(2.5rem, 6vw, 4
 .coach-offer { background: var(--blanc); border: 1px solid var(--trait); border-left: 4px solid var(--sapin); border-radius: 4px; padding: 1rem 1.2rem .3rem; margin: 1rem 0; }
 .coach-offer h3 { margin-top: 0; }
 .societe .tiers + .small { margin-top: 1.2rem; }
+
+/* ---------- accueil raccourci (21/12/2026) */
+.calc-figure.pos { color: #2b6e47; }
+/* le parcours en quatre étapes, renvoyant vers la page Fonctionnalités */
+.step-grid { list-style: none; padding: 0; margin: 2rem 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.2rem; }
+.step-grid li { display: flex; flex-direction: column; background: var(--blanc); border: 1px solid var(--trait); border-top: 3px solid var(--sapin); border-radius: 4px; padding: 1.2rem; }
+.step-grid h3 { font-size: 1.15rem; margin-bottom: .4rem; }
+.step-grid li p:not(.eyebrow) { font-size: .95rem; color: var(--ardoise); }
+.step-grid li a { margin-top: auto; font-weight: 600; }
+.step-more { margin-top: 1.4rem; color: var(--ardoise); }
+/* tarifs : offre fondateurs en bandeau, conditions repliées */
+.founders { background: var(--blanc); border: 1px solid var(--trait); border-left: 4px solid var(--laiton); padding: .8rem 1rem; max-width: 52rem; }
+details.price-notes { border-top: 1px solid var(--trait); padding-top: 1rem; }
+details.price-notes > summary { cursor: pointer; font-weight: 600; color: var(--sapin); margin-bottom: .8rem; }
+/* page Fonctionnalités */
+.page-intro { padding: 3.5rem 0 1rem; }
+.page-intro .lead { max-width: 46rem; }
+.page-toc { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; margin-top: 1.2rem; font-weight: 600; }
+/* pied de page en colonnes */
+.foot { border-top: 1px solid var(--trait); padding: 2.5rem 0 1.5rem; }
+.foot-cols { display: grid; grid-template-columns: 1.4fr repeat(3, 1fr); gap: 2rem; }
+.foot-cols nav { flex-direction: column; gap: .45rem; }
+.foot-cols .brand { font-size: 1.15rem; }
+.foot-title { margin: 0 0 .3rem; font-weight: 600; color: var(--encre); }
+.foot-legal { margin-top: 2rem; font-size: .85rem; }
+@media (max-width: 900px) {
+  .step-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .foot-cols { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 560px) {
+  .step-grid, .foot-cols { grid-template-columns: 1fr; }
+}
