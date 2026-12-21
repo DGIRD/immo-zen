@@ -44,7 +44,7 @@ export async function shrinkImage(file: File): Promise<File | null> {
   } catch { return null; }
 }
 
-async function base64(file: Blob): Promise<string> {
+export async function base64(file: Blob): Promise<string> {
   const buf = new Uint8Array(await file.arrayBuffer());
   let s = '';
   for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));

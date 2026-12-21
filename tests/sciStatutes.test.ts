@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildStatutes, capitalOf, checkStatutes, emptyPartner, formalitySteps, pendingClauses, rightsOf, votingPower, STATUTES_DEFAULTS, type SciStatutesInput } from '../src/domain/sciStatutes.ts';
-import { beneficialOwners, doneFromServer, nonConvictionDeclaration, powerOfAttorney, dossierErrors, dossierProgress, dossierSheet, dossierSteps, legalNotice, requiredPieces, type SciDossier } from '../src/domain/sciDossier.ts';
+import { beneficialOwners, doneFromServer, migratePieceKeys, missingBeforeSigning, nonConvictionDeclaration, powerOfAttorney, dossierErrors, dossierProgress, dossierSheet, dossierSteps, legalNotice, requiredPieces, type SciDossier } from '../src/domain/sciDossier.ts';
 
 const input = (over: Partial<SciStatutesInput> = {}): SciStatutesInput => ({
   ...STATUTES_DEFAULTS, name: 'SCI Les Tilleuls', seat: '12 rue des Lilas, 94120 Fontenay-sous-Bois', signPlace: 'Fontenay-sous-Bois', signDate: '2027-01-15',
@@ -67,7 +67,7 @@ test('associé personne morale : comparution, signature par le représentant, cl
   assert.match(text, /La société DG Holding, SARL au capital de 1 000 euros/);
   assert.match(text, /sous le numéro 123 456 789/);
   assert.match(text, /DG Holding, représentée par M. Jean DUPONT/);
-  assert.deepEqual(pendingClauses(i), ['associé personne morale']);
+  assert.deepEqual(pendingClauses(i), []); // clauses validées par l'avocat le 21/12/2026
   assert.ok(checkStatutes(input({ partners: [base.partners[0]!, { ...holding, company: { ...holding.company, siren: '12' } }] })).errors.some((e) => /SIREN/.test(e)));
 });
 
@@ -99,7 +99,7 @@ test('parts démembrées : capital, numérotation, droit de vote au choix, droit
   assert.ok(bad({ bareValue: 100 }).some((e) => /doit être égale à l’apport/.test(e)));
   assert.ok(bad({ mandatary: undefined }).some((e) => /mandataire commun/.test(e)));
   assert.ok(bad({ bareFunds: undefined }).some((e) => /origine des fonds/.test(e)));
-  assert.ok(pendingClauses(i).includes('parts démembrées'));
+  assert.deepEqual(pendingClauses(i), []);
   assert.ok(checkStatutes(input({ partners: [...base.partners, child], lots: [{ usufructuaries: [2], bareOwner: 2, cash: 20, usufructValue: 10, bareValue: 10, valuation: 'economique', bareFunds: 'propres' }] })).errors.some((e) => /personnes différentes/.test(e)));
 });
 
@@ -126,6 +126,19 @@ test('dossier : étapes jusqu’au Kbis, informations du guichet unique, bénéf
   assert.ok(requiredPieces(ok).find((p) => p.key === 'fonds')?.optional);
   assert.match(JSON.stringify(powerOfAttorney(ok).sections), /Immo-Zen, SASU au capital de 500 euros/);
   assert.match(JSON.stringify(nonConvictionDeclaration(ok, 'M. Jean DUPONT').sections), /Paul Dupont/);
+  // pièces demandées au fil des étapes : tout est réuni avant la signature, sauf les statuts signés
+  const all = requiredPieces(ok);
+  assert.equal(all.find((p) => p.key === 'siege')?.step, 'siege');
+  assert.equal(all.find((p) => p.key === 'id-M. Jean DUPONT')?.step, 'associes', 'gérant associé : pièce demandée avec les associés');
+  assert.match(all.find((p) => p.key === 'id-M. Jean DUPONT')!.label, /associé et gérant/);
+  assert.equal(all.filter((p) => p.key.startsWith('id-')).length, 2, 'une pièce d’identité par personne');
+  assert.equal(all.find((p) => p.key === 'statuts')?.step, 'envoi');
+  const before = missingBeforeSigning(ok).map((p) => p.key);
+  assert.ok(!before.includes('statuts') && !before.includes('fonds') && before.includes('pouvoir'));
+  const docs = Object.fromEntries(all.map((p) => [p.key, { doc: p.key, path: p.key, title: p.key }]));
+  assert.deepEqual(missingBeforeSigning({ ...ok, pieceDocs: docs }), []);
+  // anciens dossiers : pièces d'identité déposées sous « id-g- » / « id-a- » reprises
+  assert.deepEqual(Object.keys(migratePieceKeys({ 'id-g-M. A': { doc: '1', path: 'p', title: 't' }, 'id-a-Mme B': { doc: '2', path: 'p', title: 't' }, siege: { doc: '3', path: 'p', title: 't' } })!), ['id-M. A', 'id-Mme B', 'siege']);
 });
 
 test('dossier envoyé : étapes faites par Immo-Zen reprises du serveur', () => {
@@ -179,9 +192,23 @@ test('capital versé plus tard, sur appel de la gérance : ni dépôt ni attesta
   assert.doesNotMatch(t, /attestation du dépositaire/);
   assert.doesNotMatch(t, /entièrement libérées/);
   assert.doesNotMatch(t, /Annexe/);
-  assert.ok(pendingClauses(i).includes('capital versé sur appel'));
+  assert.deepEqual(pendingClauses(i), []);
   assert.equal(formalitySteps(i)[0]!.label, 'Compte bancaire');
   const d = { ...i, mode: 'modele' as const } as SciDossier;
   assert.ok(!requiredPieces(d).some((p) => p.key === 'fonds'));
   assert.ok(requiredPieces({ ...d, cashPaid: 'creation' }).some((p) => p.key === 'fonds'));
+});
+
+test('confidentialité de l’adresse : statuts signés complets, version occultée pour le dépôt, mention dans la fiche', () => {
+  const i = input({ partners: [{ ...input().partners[0]!, hideAddress: true }, input().partners[1]!] });
+  const full = JSON.stringify(buildStatutes(i).sections);
+  assert.match(full, /M. Jean DUPONT, né le 1er mai 1980 à Paris, de nationalité française, demeurant 1 rue A, Paris/);
+  const occ = buildStatutes(i, { occulted: true });
+  const t = JSON.stringify(occ.sections);
+  assert.match(t, /M. Jean DUPONT, né le 1er mai 1980 à Paris, de nationalité française, demeurant \[adresse personnelle occultée/);
+  assert.match(t, /Mme Anne DUPONT, née le 2 mars 1982 à Lyon, de nationalité française, demeurant 1 rue A, Paris/);
+  assert.match(occ.fileName, /version-occultee\.pdf$/);
+  const sheet = JSON.stringify(dossierSheet({ ...i, mode: 'modele' } as SciDossier).sections);
+  assert.match(sheet, /Confidentialité des adresses personnelles/);
+  assert.match(sheet, /2024-537/);
 });
