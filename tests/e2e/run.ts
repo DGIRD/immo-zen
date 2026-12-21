@@ -102,7 +102,7 @@ async function main() {
 
   await step('site vitrine : raison d’être, calculateur, contact, lien vers l’espace client', async () => {
     await page.goto(siteUrl);
-    await page.getByRole('heading', { level: 1, name: /achetez au bon prix/i }).waitFor();
+    await page.getByRole('heading', { level: 1, name: /sans tableur/i }).waitFor();
     const fig = page.locator('#cf');
     const before = await fig.innerText();
     await page.getByLabel('Loyer hors charges').fill('1200');
@@ -120,8 +120,9 @@ async function main() {
     await page.getByRole('tab', { name: /Je pilote un patrimoine/ }).click();
     await page.getByRole('heading', { name: /Investisseur expert/ }).waitFor();
     assert.equal(await page.getByRole('heading', { name: /Investisseur débutant/ }).isVisible(), false, 'changement de profil');
-    await page.getByRole('heading', { name: 'Votre déclaration, case par case' }).waitFor();
-    await page.getByText('Un espace pour vos locataires').waitFor();
+    // accueil raccourci : les rubriques détaillées sont sur la page Fonctionnalités
+    for (const l of ['Acheter au bon prix →', 'Gérer ses locations →', 'Préparer sa déclaration →', 'Découvrir l\'assistant →']) await page.locator('#fonctionnalites').getByRole('link', { name: l }).waitFor();
+    assert.equal(await page.locator('#declarer, #gerer, #decider').count(), 0, 'rubriques détaillées hors de l’accueil');
     await page.screenshot({ path: join(out, '29-site.png'), fullPage: true });
     await page.getByRole('button', { name: 'Envoyer ma demande' }).click();
     await page.getByText('Indiquez votre nom.').waitFor();
@@ -137,6 +138,13 @@ async function main() {
     await guideForm.getByLabel('Adresse e-mail').fill('marie@example.test');
     await guideForm.getByRole('button', { name: 'Recevoir le guide' }).click();
     await guideForm.getByRole('link', { name: 'Ouvrir le document maintenant' }).waitFor();
+    await page.locator('#fonctionnalites').getByRole('link', { name: 'Préparer sa déclaration →' }).click();
+    await page.getByRole('heading', { name: 'Votre déclaration, case par case' }).waitFor();
+    await page.getByText('Un espace pour vos locataires').waitFor();
+    // ancien lien vers une rubrique de l'accueil : redirigé vers la page Fonctionnalités
+    await page.goto(siteUrl + '#gerer');
+    await page.waitForURL(/fonctionnalites\.html#gerer$/);
+    await page.goto(siteUrl);
     await page.getByRole('link', { name: 'Mentions légales' }).click();
     await page.getByRole('heading', { name: 'Confidentialité et données personnelles' }).waitFor();
     await page.getByRole('link', { name: 'Espace client' }).first().click();

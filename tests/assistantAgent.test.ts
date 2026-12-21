@@ -250,7 +250,9 @@ test('site : quotas de l’assistant affichés conformes à la grille, FAQ repri
   const shown = [...tarifs.matchAll(/Assistant IA : (\d+) questions par jour/g)].map((m) => Number(m[1]));
   assert.deepEqual(shown, [ASSISTANT_DAILY.decouverte, ASSISTANT_DAILY.essentiel, ASSISTANT_DAILY.patrimoine, ASSISTANT_DAILY.pro]);
   assert.match(tarifs, new RegExp(`phase de lancement : ${ASSISTANT_LAUNCH_DAILY} demandes par jour`));
-  assert.match(html, /id="assistant"/);
+  // la rubrique « Assistant IA » est sur la page Fonctionnalités, annoncée depuis l'accueil
+  assert.match(readFileSync(new URL('../site/fonctionnalites.html', import.meta.url), 'utf8'), /id="assistant"/);
+  assert.match(html, /href="fonctionnalites\.html#assistant"/);
   const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]!) as { '@graph': { '@type': string; mainEntity?: { name: string }[] }[] };
   const faq = ld['@graph'].find((g) => g['@type'] === 'FAQPage')!.mainEntity!.map((q) => q.name);
   const details = [...html.matchAll(/<details><summary>(.*?)<\/summary>/g)].map((m) => m[1]!.replace(/&nbsp;/g, '\u00a0'));
