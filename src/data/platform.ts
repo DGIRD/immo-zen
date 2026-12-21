@@ -15,6 +15,7 @@ import { createDemoTdfc, createSupabaseTdfc, type TdfcApi } from './tdfc.ts';
 import { createDemoEsign, createSupabaseEsign, type EsignApi } from './esign.ts';
 import { createDemoCandidatures, createSupabaseCandidatures, type CandidaturesApi } from './candidatures.ts';
 import { createDemoAssurance, createSupabaseAssurance, type AssuranceApi } from './assurance.ts';
+import { createDemoSciDossiers, createSupabaseSciDossiers, type SciDossiersApi } from './sciDossiers.ts';
 import { createDemoManagement, createSupabaseManagement, type ManagementApi } from './management.ts';
 
 export type SubscriptionStatus = 'none' | 'trialing' | 'active' | 'past_due' | 'unpaid' | 'canceled' | 'incomplete' | 'incomplete_expired' | 'paused';
@@ -128,6 +129,8 @@ export interface PlatformApi {
   candidatures: CandidaturesApi;
   /** Attestations d'assurance des locataires (demande par e-mail, dépôt par lien sans compte). */
   assurance: AssuranceApi;
+  /** Création de SCI clé en main : dossier envoyé à Immo-Zen et suivi jusqu'au Kbis. */
+  sciDossiers: SciDossiersApi;
   /** Gestion déléguée (administrateur seul, en attendant la carte professionnelle). */
   management: ManagementApi;
   admin: {
@@ -279,6 +282,7 @@ export function createSupabasePlatform(sb: SupabaseClient): PlatformApi {
     esign: createSupabaseEsign(sb),
     candidatures: createSupabaseCandidatures(sb),
     assurance: createSupabaseAssurance(sb),
+    sciDossiers: createSupabaseSciDossiers(sb, invoke),
     management: createSupabaseManagement(sb),
     admin: {
       async users() { return check(await sb.rpc('iz_admin_users')) as AdminUser[]; },
@@ -364,6 +368,7 @@ export function createDemoPlatform(storage: Storage, userId: () => string | null
     esign: createDemoEsign(storage, userId, email),
     candidatures: createDemoCandidatures(storage, userId, email),
     assurance: createDemoAssurance(storage, userId),
+    sciDossiers: createDemoSciDossiers(storage, userId),
     management: createDemoManagement(storage, userId),
     admin: {
       async users() {

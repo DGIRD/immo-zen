@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FOUNDER_CODE, usableFounderPromotion, fiscalPackFromSession, purchaseFromSession, societeSlots, invoiceEmail, invoiceInfo, paymentFailedEmail, signStripePayload, subscriptionFields, subscriptionIdOf, verifyStripeSignature } from '../supabase/functions/_shared/stripe.ts';
+import { FOUNDER_CODE, usableFounderPromotion, fiscalPackFromSession, purchaseFromSession, sciDossierFromSession, societeSlots, invoiceEmail, invoiceInfo, paymentFailedEmail, signStripePayload, subscriptionFields, subscriptionIdOf, verifyStripeSignature } from '../supabase/functions/_shared/stripe.ts';
 
 const SECRET = 'whsec_test';
 const body = JSON.stringify({ id: 'evt_1', type: 'customer.subscription.updated', created: 1760000000, data: { object: { id: 'sub_1' } } });
@@ -150,4 +150,13 @@ test('achats de l’offre société : enregistrés une fois payés', () => {
   assert.equal(purchaseFromSession(ev('checkout.session.completed', { ...paid, payment_status: 'unpaid' })), null, 'SEPA pas encore confirmé');
   assert.equal(purchaseFromSession(ev('checkout.session.completed', { ...paid, metadata: { addon: 'pack_fiscal' } })), null, 'pack fiscal : traité à part');
   assert.equal(purchaseFromSession(ev('checkout.session.async_payment_succeeded', { ...paid, metadata: { addon: 'bilan_structuration' } }))?.kind, 'bilan_structuration');
+});
+
+test('création de SCI clé en main : dossier payé reconnu', () => {
+  const ev = (type: string, object: Record<string, unknown>) => ({ id: 'e', type, created: 1, data: { object } });
+  const paid = { id: 'cs_9', mode: 'payment', payment_status: 'paid', client_reference_id: 'u1', metadata: { addon: 'dossier_sci', dossier_id: 'd1', with_creation: '1', user_id: 'u1' }, amount_total: 46680 };
+  assert.deepEqual(sciDossierFromSession(ev('checkout.session.completed', paid)), { userId: 'u1', dossierId: 'd1', withCreation: true, sessionId: 'cs_9', amount: 46680 });
+  assert.equal(sciDossierFromSession(ev('checkout.session.completed', { ...paid, metadata: { ...paid.metadata, with_creation: '0' } }))?.withCreation, false);
+  assert.equal(sciDossierFromSession(ev('checkout.session.completed', { ...paid, payment_status: 'unpaid' })), null);
+  assert.equal(purchaseFromSession(ev('checkout.session.completed', paid)), null, 'pas pris pour un autre achat');
 });

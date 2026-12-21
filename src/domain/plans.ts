@@ -44,6 +44,9 @@ export const SOCIETY_OFFER = {
   /** Création de SCI (statuts types et formalités), HT, frais légaux en sus. */
   sciCreationHt: 99,
   sciCreationProHt: 79,
+  /** Forfait de frais légaux de la création clé en main (annonce légale, greffe, bénéficiaires effectifs), HT et TTC. */
+  sciLegalFeesHt: 290,
+  sciLegalFeesTtc: 348,
   /** Bilan de structuration, TTC, déduit d'une création de SCI faite ensuite. */
   structuringReview: 290,
   /** Pack fiscal une fois la télétransmission EDI ouverte. */

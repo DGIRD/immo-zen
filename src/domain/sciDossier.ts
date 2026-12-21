@@ -6,6 +6,7 @@
  * représentant légal), décret n° 78-704 art. 22 (avis de constitution).
  */
 import type { DocSection } from './leaseContract.ts';
+import type { SciDossierRow, SciPiece } from '../data/sciDossiers.ts';
 import {
   capitalOf, checkStatutes, contribution, fullName, isCompany, lotsOf, personName, rightsOf, totalParts,
   type Civility, type SciStatutesInput,
@@ -34,8 +35,10 @@ export interface SciDossier extends SciStatutesInput {
   phone?: string;
   /** Étapes de formalités faites : clé → date (AAAA-MM-JJ). */
   done?: Record<string, string>;
-  /** Pièces réunies (clé → vrai). */
-  pieces?: Record<string, boolean>;
+  /** Pièces déposées (clé → document). */
+  pieceDocs?: Record<string, SciPiece>;
+  /** Dossier envoyé à Immo-Zen (création clé en main). */
+  serverId?: string;
   siren?: string;
   /** Horodatage de la dernière modification (synchronisation entre appareils). */
   savedAt?: number;
@@ -43,8 +46,9 @@ export interface SciDossier extends SciStatutesInput {
 
 export type StepKey =
   | 'depart' | 'societe' | 'siege' | 'associes' | 'gerance' | 'regles' | 'beneficiaires' | 'statuts'
-  | 'apports' | 'notaire' | 'signature' | 'annonce' | 'guichet' | 'kbis';
-export interface DossierStep { key: StepKey; label: string; phase: 'saisie' | 'formalites' }
+  | 'apports' | 'notaire' | 'signature' | 'envoi' | 'annonce' | 'guichet' | 'kbis';
+/** Qui fait l'étape : le client, ou Immo-Zen (création clé en main). */
+export interface DossierStep { key: StepKey; label: string; phase: 'saisie' | 'formalites'; by?: 'immozen' }
 
 /** Étapes de la frise, selon les réponses (règles des statuts seulement avec le modèle, notaire si apport d'immeuble). */
 export function dossierSteps(d: SciDossier): DossierStep[] {
@@ -61,9 +65,10 @@ export function dossierSteps(d: SciDossier): DossierStep[] {
     { key: 'apports', label: 'Dépôt des apports', phase: 'formalites' },
     inKind && { key: 'notaire', label: 'Apport du bien chez le notaire', phase: 'formalites' },
     { key: 'signature', label: 'Signature des statuts', phase: 'formalites' },
-    { key: 'annonce', label: 'Annonce légale', phase: 'formalites' },
-    { key: 'guichet', label: 'Dépôt au guichet unique', phase: 'formalites' },
-    { key: 'kbis', label: 'Kbis reçu', phase: 'formalites' },
+    { key: 'envoi', label: 'Envoi du dossier à Immo-Zen', phase: 'formalites' },
+    { key: 'annonce', label: 'Annonce légale', phase: 'formalites', by: 'immozen' },
+    { key: 'guichet', label: 'Dépôt au guichet unique', phase: 'formalites', by: 'immozen' },
+    { key: 'kbis', label: 'Kbis reçu', phase: 'formalites', by: 'immozen' },
   ];
   return steps.filter((s): s is DossierStep => !!s);
 }
@@ -140,7 +145,7 @@ export function beneficialOwners(d: SciDossier): BeneficialOwner[] {
   return managerPeople(d).map((g) => ({ name: g.name, full: 0, usufruct: 0, bare: 0, indirect: 0, reason: 'représentant légal (aucun associé ne dépasse 25 %)' }));
 }
 
-export interface Piece { key: string; label: string; detail?: string }
+export interface Piece { key: string; label: string; detail?: string; /** Facultative pour le dépôt. */ optional?: boolean }
 
 /** Pièces à réunir pour le dépôt au guichet unique (guide Infogreffe, sociétés civiles). */
 export function requiredPieces(d: SciDossier): Piece[] {
@@ -149,10 +154,10 @@ export function requiredPieces(d: SciDossier): Piece[] {
     ? { key: 'statuts', label: 'Statuts signés par tous les associés', detail: 'Apport d’un immeuble : statuts établis ou déposés par acte notarié (copie authentique).' }
     : { key: 'statuts', label: 'Statuts paraphés, datés et signés par tous les associés' });
   out.push({ key: 'siege', label: 'Justificatif d’occupation du siège', detail: d.seatType === 'domiciliation' ? 'Contrat de domiciliation.' : d.seatType === 'local' ? 'Titre de propriété ou bail du local.' : 'Facture d’énergie, d’eau ou de téléphone de moins de 3 mois au nom du gérant.' });
-  out.push({ key: 'annonce', label: 'Attestation de parution de l’annonce légale' });
+  out.push({ key: 'pouvoir', label: 'Pouvoir signé par le ou les gérants', detail: 'Autorise Immo-Zen à publier l’annonce et à déposer le dossier en votre nom : téléchargez-le, signez-le et déposez-le.' });
   for (const g of managerPeople(d)) {
     out.push({ key: `id-g-${g.name}`, label: `Pièce d’identité de ${g.name} (gérant)`, detail: 'Carte d’identité ou passeport en cours de validité ; titre de séjour recto verso le cas échéant.' });
-    out.push({ key: `dnc-${g.name}`, label: `Déclaration de non-condamnation et de filiation de ${g.name}`, detail: 'Signée et datée ; remplie en ligne lors du dépôt.' });
+    out.push({ key: `dnc-${g.name}`, label: `Déclaration de non-condamnation et de filiation de ${g.name}`, detail: 'Téléchargez le modèle prérempli, signez-le et déposez-le.' });
   }
   const managers = new Set(managerPeople(d).map((g) => g.name));
   d.partners.forEach((p) => {
@@ -160,7 +165,7 @@ export function requiredPieces(d: SciDossier): Piece[] {
     if (isCompany(p)) out.push({ key: `kbis-${n}`, label: `Extrait Kbis de moins de 3 mois de ${n} (associée)` });
     else if (!managers.has(n)) out.push({ key: `id-a-${n}`, label: `Pièce d’identité de ${n} (associé)` });
   });
-  if (d.partners.some((p) => p.cash > 0) || lotsOf(d).length) out.push({ key: 'fonds', label: 'Attestation de dépôt des apports en numéraire', detail: 'Non exigée par le greffe pour une SCI, mais citée par les statuts types et demandée par la banque.' });
+  if (d.partners.some((p) => p.cash > 0) || lotsOf(d).length) out.push({ key: 'fonds', label: 'Attestation de dépôt des apports en numéraire', detail: 'Facultative : non exigée par le greffe pour une SCI.', optional: true });
   return out;
 }
 
@@ -242,4 +247,68 @@ export function dossierProgress(d: SciDossier): { done: number; total: number; n
   const isDone = (s: DossierStep) => (s.phase === 'saisie' ? !errs[s.key]?.length && (s.key !== 'statuts' || !!d.done?.statuts) : !!d.done?.[s.key]);
   const done = steps.filter(isDone).length;
   return { done, total: steps.length, next: steps.find((s) => !isDone(s)) ?? null };
+}
+
+/** Étapes faites par Immo-Zen, d'après le statut du dossier envoyé (date de l'événement). */
+export function doneFromServer(row: Pick<SciDossierRow, 'status' | 'events' | 'submitted_at'>): Partial<Record<StepKey, string>> {
+  const at = (st: string[]) => row.events.find((e) => st.includes(e.status))?.at.slice(0, 10);
+  const out: Partial<Record<StepKey, string>> = {};
+  if (row.status !== 'brouillon') out.envoi = (row.submitted_at ?? at(['envoye']) ?? new Date().toISOString()).slice(0, 10);
+  const reached = (st: string[]) => st.includes(row.status) || row.events.some((e) => st.includes(e.status));
+  if (reached(['annonce', 'depose', 'regularisation', 'immatricule'])) out.annonce = at(['annonce', 'depose', 'regularisation', 'immatricule']);
+  if (reached(['depose', 'regularisation', 'immatricule'])) out.guichet = at(['depose', 'regularisation', 'immatricule']);
+  if (row.status === 'immatricule') out.kbis = at(['immatricule']);
+  return out;
+}
+
+/** Pouvoir donné à Immo-Zen pour les formalités de constitution, signé par le ou les gérants. */
+export function powerOfAttorney(d: SciDossier): { title: string; subtitle: string; sections: DocSection[]; fileName: string } {
+  const managers = managerPeople(d).map((g) => g.name);
+  const companyManagers = d.managers.filter((m) => d.partners.some((p) => isCompany(p) && fullName(p) === m));
+  const signers = [...managers, ...companyManagers];
+  return {
+    title: 'Pouvoir pour les formalités de constitution',
+    subtitle: `${d.name.trim() || 'SCI'}, société civile immobilière en formation au capital de ${fr(capitalOf(d))} euros, ${d.seat.trim()}`,
+    sections: [
+      { title: 'Mandant', blocks: [{ t: 'p', text: `${signers.join(', ') || '[gérant]'}, agissant en qualité de gérant${signers.length > 1 ? 's' : ''} de la société civile immobilière ${d.name.trim()} en formation, dont le siège est ${d.seat.trim()}.` }] },
+      { title: 'Mandataire', blocks: [{ t: 'p', text: 'La société Immo-Zen, SASU au capital de 500 euros, dont le siège est 110 rue de Fontenay, 94300 Vincennes, immatriculée au RCS de Créteil sous le numéro 132 762 634, représentée par son président.' }] },
+      { title: 'Objet du pouvoir', blocks: [
+        { t: 'p', text: 'Le mandant donne pouvoir au mandataire, en son nom et pour le compte de la société en formation, d’accomplir les formalités de constitution suivantes :' },
+        { t: 'list', items: [
+          'faire publier l’avis de constitution dans un support habilité à recevoir les annonces légales ;',
+          'déposer le dossier de demande d’immatriculation au registre du commerce et des sociétés par le guichet unique des formalités des entreprises, avec les statuts et pièces justificatives remis par le mandant ;',
+          'déclarer les bénéficiaires effectifs de la société, sur la base des informations remises par le mandant ;',
+          d.taxRegime === 'is' ? 'déclarer l’option de la société pour l’impôt sur les sociétés ;' : 'déclarer le régime fiscal de la société ;',
+          'répondre aux demandes de régularisation du greffe et, plus généralement, signer tous documents et faire le nécessaire pour ces formalités.',
+        ] },
+        { t: 'p', text: 'Le mandant certifie l’exactitude des informations et l’authenticité des pièces remises. Le présent pouvoir ne comprend aucune mission de conseil juridique ou fiscal ni de rédaction d’actes.' },
+      ] },
+      { title: 'Signature', blocks: [
+        { t: 'p', text: `Fait à ${d.signPlace.trim() || '[lieu]'}, le ${'[date]'}. Mention manuscrite : « Bon pour pouvoir ».` },
+        { t: 'sign', parties: signers.length ? signers : ['Le gérant'] },
+      ] },
+    ],
+    fileName: `pouvoir-formalites-${(d.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'sci')}.pdf`,
+  };
+}
+
+/** Déclaration de non-condamnation et de filiation d'un gérant (art. A123-51 du Code de commerce), préremplie. */
+export function nonConvictionDeclaration(d: SciDossier, managerName: string): { title: string; subtitle: string; sections: DocSection[]; fileName: string } {
+  const g = managerPeople(d).find((x) => x.name === managerName);
+  const p = g?.partner != null ? d.partners[g.partner] : d.thirdManager;
+  const id = p as { firstName: string; lastName: string; birthName?: string; birthDate: string; birthPlace: string; nationality: string; address: string } | null | undefined;
+  return {
+    title: 'Déclaration sur l’honneur de non-condamnation et de filiation',
+    subtitle: `Gérant de la SCI ${d.name.trim()} en formation`,
+    sections: [
+      { title: 'Le déclarant', blocks: [{ t: 'kv', rows: [
+        ['Nom de naissance', id?.birthName?.trim() || id?.lastName?.trim() || ''], ['Nom d’usage', id?.lastName?.trim() ?? ''], ['Prénoms', id?.firstName?.trim() ?? ''],
+        ['Né(e) le, à', `${id?.birthDate ?? ''} à ${id?.birthPlace ?? ''}`], ['Nationalité', id?.nationality ?? ''], ['Domicile', id?.address ?? ''],
+        ['Père (nom et prénoms)', g?.fatherName ?? ''], ['Mère (nom de naissance et prénoms)', g?.motherName ?? ''],
+      ] }] },
+      { title: 'Déclaration', blocks: [{ t: 'p', text: `Je déclare sur l’honneur, conformément à l’article A123-51 du Code de commerce, n’avoir fait l’objet d’aucune condamnation pénale ni de sanction civile ou administrative de nature à m’interdire de gérer, d’administrer ou de diriger une personne morale, et je déclare ma filiation telle qu’indiquée ci-dessus, en vue de mes fonctions de gérant de la société ${d.name.trim()}.` }] },
+      { title: 'Signature', blocks: [{ t: 'p', text: 'Fait à ………………, le ………………' }, { t: 'sign', parties: [managerName] }] },
+    ],
+    fileName: `declaration-non-condamnation-${managerName.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase()}.pdf`,
+  };
 }

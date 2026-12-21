@@ -702,12 +702,33 @@ async function main() {
     await next();
     await page.getByRole('button', { name: 'Apports déposés' }).click();
     await page.getByText(/Fait le/).waitFor();
-    await frise.getByRole('button', { name: /Annonce légale/ }).click();
-    assert.match(await page.getByLabel('Avis de constitution').inputValue(), /Dénomination : SCI Les Tilleuls/);
-    await frise.getByRole('button', { name: /Dépôt au guichet unique/ }).click();
-    await page.getByText(/Déclaration de non-condamnation et de filiation de M. Jean MARTIN/).waitFor();
-    await page.screenshot({ path: join(out, '05c-creer-sci-guichet.png'), fullPage: true });
+    // création clé en main : pièces signées, envoi (sans paiement en démonstration), suivi par l'administrateur
+    await frise.getByRole('button', { name: /Envoi du dossier à Immo-Zen/ }).click();
+    const [pouvoir] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Pouvoir à signer (PDF)' }).click()]);
+    assert.equal(pouvoir.suggestedFilename(), 'pouvoir-formalites-sci-les-tilleuls.pdf');
+    assert.ok(await page.getByRole('button', { name: 'Payer et envoyer le dossier' }).isDisabled(), 'pièces manquantes : envoi bloqué');
+    const pdf = { name: 'piece.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') };
+    while (await page.getByRole('button', { name: 'Déposer', exact: true }).count() > 1) {
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Déposer', exact: true }).first().click()]);
+      const before = await page.getByText('Déposée', { exact: true }).count();
+      await chooser.setFiles(pdf);
+      await page.waitForFunction((n) => document.querySelectorAll('.sci-pieces li.ok').length > n, before);
+    }
+    await page.screenshot({ path: join(out, '05c-creer-sci-envoi.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Payer et envoyer le dossier' }).click();
+    await page.getByText('Reçu, en relecture').first().waitFor();
+    await page.goto(url + '#/admin');
+    await page.getByRole('tab', { name: 'Dossiers SCI' }).click();
+    await page.getByText('SCI Les Tilleuls').first().waitFor();
+    await page.getByRole('button', { name: 'Ouvrir' }).first().click();
+    await page.getByLabel('Nouveau statut').selectOption('immatricule');
+    await page.getByLabel('SIREN').fill('123456789');
+    await page.getByRole('button', { name: 'Enregistrer l’étape' }).click();
+    await page.getByText('Étape enregistrée, client prévenu.').first().waitFor();
+    await page.goto(url + '#/creer-sci');
     await frise.getByRole('button', { name: /Kbis reçu/ }).click();
+    await page.getByText('123 456 789').waitFor();
+    await page.screenshot({ path: join(out, '05c-creer-sci-kbis.png'), fullPage: true });
     await page.getByRole('button', { name: 'Ajouter la SCI à mes sociétés' }).click();
     await page.getByText('SCI ajoutée à vos sociétés').waitFor();
     await page.goto(url + '#/societes');

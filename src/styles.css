@@ -1332,3 +1332,9 @@ fieldset.partner legend { font-weight: 600; display: flex; gap: .6rem; align-ite
   .sci-timeline ol { display: flex; flex-wrap: wrap; gap: 0 .8rem; border-left: 0; padding: 0; }
   .sci-timeline li button { margin-left: 0; }
 }
+.sci-pieces { list-style: none; padding: 0; margin: .5rem 0 1rem; display: grid; gap: .4rem; }
+.sci-pieces li { display: flex; justify-content: space-between; gap: .75rem; align-items: center; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: var(--radius); }
+.sci-pieces li.ok { border-color: var(--vert-tint); background: color-mix(in srgb, var(--vert-tint) 40%, transparent); }
+.sci-pieces li p { margin: .15rem 0 0; }
+.sci-tracking .timeline { margin-top: .5rem; }
+.sci-admin-detail { margin-top: 1rem; }
