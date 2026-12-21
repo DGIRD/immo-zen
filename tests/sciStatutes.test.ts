@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildStatutes, capitalOf, checkStatutes, emptyPartner, formalitySteps, pendingClauses, rightsOf, votingPower, STATUTES_DEFAULTS, type SciStatutesInput } from '../src/domain/sciStatutes.ts';
-import { beneficialOwners, dossierErrors, dossierProgress, dossierSheet, dossierSteps, legalNotice, requiredPieces, type SciDossier } from '../src/domain/sciDossier.ts';
+import { beneficialOwners, doneFromServer, nonConvictionDeclaration, powerOfAttorney, dossierErrors, dossierProgress, dossierSheet, dossierSteps, legalNotice, requiredPieces, type SciDossier } from '../src/domain/sciDossier.ts';
 
 const input = (over: Partial<SciStatutesInput> = {}): SciStatutesInput => ({
   ...STATUTES_DEFAULTS, name: 'SCI Les Tilleuls', seat: '12 rue des Lilas, 94120 Fontenay-sous-Bois', signPlace: 'Fontenay-sous-Bois', signDate: '2027-01-15',
@@ -106,7 +106,7 @@ test('parts démembrées : capital, numérotation, droit de vote au choix, droit
 test('dossier : étapes jusqu’au Kbis, informations du guichet unique, bénéficiaires effectifs, pièces, annonce', () => {
   const d: SciDossier = { ...input(), mode: 'modele' };
   const keys = dossierSteps(d).map((s) => s.key);
-  assert.deepEqual(keys, ['depart', 'societe', 'siege', 'associes', 'gerance', 'regles', 'beneficiaires', 'statuts', 'apports', 'signature', 'annonce', 'guichet', 'kbis']);
+  assert.deepEqual(keys, ['depart', 'societe', 'siege', 'associes', 'gerance', 'regles', 'beneficiaires', 'statuts', 'apports', 'signature', 'envoi', 'annonce', 'guichet', 'kbis']);
   assert.ok(!dossierSteps({ ...d, mode: 'propres' }).some((s) => s.key === 'regles'));
   const errs = dossierErrors(d);
   assert.ok(errs.siege?.some((e) => /e-mail/.test(e)));
@@ -122,6 +122,18 @@ test('dossier : étapes jusqu’au Kbis, informations du guichet unique, bénéf
   assert.match(legalNotice(ok), /Immatriculation au RCS de Fontenay-sous-Bois/);
   assert.equal(dossierProgress(ok).next?.key, 'statuts');
   assert.equal(dossierSheet(ok).fileName, 'dossier-immatriculation-sci-les-tilleuls.pdf');
+  assert.ok(requiredPieces(ok).some((p) => p.key === 'pouvoir'));
+  assert.ok(requiredPieces(ok).find((p) => p.key === 'fonds')?.optional);
+  assert.match(JSON.stringify(powerOfAttorney(ok).sections), /Immo-Zen, SASU au capital de 500 euros/);
+  assert.match(JSON.stringify(nonConvictionDeclaration(ok, 'M. Jean DUPONT').sections), /Paul Dupont/);
+});
+
+test('dossier envoyé : étapes faites par Immo-Zen reprises du serveur', () => {
+  const ev = (status: string, at: string) => ({ status: status as never, at, note: null });
+  assert.deepEqual(doneFromServer({ status: 'brouillon', events: [], submitted_at: null }), {});
+  assert.deepEqual(doneFromServer({ status: 'depose', submitted_at: '2027-01-02T10:00:00Z', events: [ev('envoye', '2027-01-02T10:00:00Z'), ev('annonce', '2027-01-03T10:00:00Z'), ev('depose', '2027-01-05T10:00:00Z')] }),
+    { envoi: '2027-01-02', annonce: '2027-01-03', guichet: '2027-01-05' });
+  assert.equal(doneFromServer({ status: 'immatricule', submitted_at: '2027-01-02', events: [ev('immatricule', '2027-01-20T10:00:00Z')] }).kbis, '2027-01-20');
 });
 
 test('bénéficiaires effectifs : indirects via une société associée, usufruitier et nu-propriétaire', () => {

@@ -8,10 +8,11 @@ import { Button, Checkbox, EmptyState, Help, Modal, NotAvailable, NumberInput, P
 import { planPrice } from './Subscription.tsx';
 import { TIERS, tierDef, type TierCode } from '../domain/plans.ts';
 import { MarketAdmin } from './MarketAdmin.tsx';
+import { SciDossiersAdmin } from './SciDossiersAdmin.tsx';
 
 const TIER_OPTIONS = TIERS.map((t) => [t.code, t.label] as const);
 
-type Tab = 'comptes' | 'offres' | 'acces' | 'marche' | 'incidents' | 'journal' | 'prospects' | 'inscrits';
+type Tab = 'comptes' | 'offres' | 'acces' | 'dossiers' | 'marche' | 'incidents' | 'journal' | 'prospects' | 'inscrits';
 const LEAD_STATUS: [Lead['status'], string][] = [['nouveau', 'Nouveau'], ['contacte', 'Contacté'], ['demo', 'Démonstration'], ['converti', 'Converti'], ['perdu', 'Perdu']];
 
 export function AdminPage() {
@@ -29,10 +30,11 @@ export function AdminPage() {
   return (
     <>
       <PageHeader title="Administration" subtitle="Comptes, offres, contrôle d’accès, incidents et journal. Aucune donnée immobilière des abonnés n’est visible ici." />
-      <Tabs tabs={[['comptes', 'Comptes'], ['offres', 'Offres et tarifs'], ['acces', 'Application des formules'], ['marche', 'Données de marché'], ['incidents', 'Incidents'], ['journal', 'Journal'], ['prospects', 'Prospects commerciaux'], ['inscrits', 'Inscrits du site']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['comptes', 'Comptes'], ['offres', 'Offres et tarifs'], ['acces', 'Application des formules'], ['dossiers', 'Dossiers SCI'], ['marche', 'Données de marché'], ['incidents', 'Incidents'], ['journal', 'Journal'], ['prospects', 'Prospects commerciaux'], ['inscrits', 'Inscrits du site']]} value={tab} onChange={setTab} />
       {tab === 'comptes' && <Users run={run} api={api} />}
       {tab === 'offres' && <Plans plans={platform.plans} run={run} onSaved={refreshPlatform} api={api} />}
       {tab === 'acces' && <AccessConfig run={run} onSaved={refreshPlatform} api={api} />}
+      {tab === 'dossiers' && <SciDossiersAdmin run={run} />}
       {tab === 'marche' && <MarketAdmin run={run} />}
       {tab === 'incidents' && <Incidents run={run} api={api} />}
       {tab === 'journal' && <Journal run={run} api={api} />}

@@ -6,7 +6,7 @@
 //  * en cas d'erreur, réponse 500 : Stripe renvoie l'événement plus tard.
 // Secrets : STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET (+ SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY fournis par Supabase).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { fiscalPackFromSession, purchaseFromSession, HANDLED_EVENTS, invoiceEmail, invoiceInfo, paymentFailedEmail, stripeRequest, subscriptionFields, subscriptionIdOf, verifyStripeSignature, type StripeEvent, type StripeSubscription } from '../_shared/stripe.ts';
+import { fiscalPackFromSession, purchaseFromSession, sciDossierFromSession, HANDLED_EVENTS, invoiceEmail, invoiceInfo, paymentFailedEmail, stripeRequest, subscriptionFields, subscriptionIdOf, verifyStripeSignature, type StripeEvent, type StripeSubscription } from '../_shared/stripe.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
 
@@ -99,6 +99,13 @@ Deno.serve(async (req) => {
     if (ev.type === 'invoice.payment_failed') invoiceUser = await paymentFailed(o);
     // Paiement ponctuel (pack fiscal, création de SCI, bilan de structuration) : aucun abonnement concerné
     if (ev.type.startsWith('checkout.session.') && o.mode === 'payment') {
+      const dossier = sciDossierFromSession(ev);
+      if (dossier) {
+        const { error } = await sb.rpc('iz_sci_dossier_paid', { p_user: dossier.userId, p_dossier: dossier.dossierId, p_session: dossier.sessionId, p_amount: dossier.amount, p_with_creation: dossier.withCreation });
+        if (error) throw new Error(error.message);
+        await done('traite', { user_id: dossier.userId });
+        return Response.json({ received: true });
+      }
       const purchase = purchaseFromSession(ev);
       if (purchase) {
         const { error } = await sb.rpc('iz_record_purchase', { p_user: purchase.userId, p_kind: purchase.kind, p_session: purchase.sessionId, p_amount: purchase.amount });

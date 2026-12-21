@@ -11,9 +11,10 @@ import {
   type Approval, type CompanyPartner, type Controller, type DismemberedLot, type Majority, type MaritalStatus, type Partner, type ThirdManager,
 } from '../domain/sciStatutes.ts';
 import {
-  beneficialOwners, dossierErrors, dossierProgress, dossierSheet, dossierSteps, legalNotice, managerPeople, requiredPieces, SEAT_LABELS,
+  beneficialOwners, doneFromServer, dossierErrors, dossierProgress, dossierSheet, dossierSteps, managerPeople, nonConvictionDeclaration, powerOfAttorney, requiredPieces, SEAT_LABELS,
   type SciDossier, type SeatType, type StepKey,
 } from '../domain/sciDossier.ts';
+import { SCI_STATUS_LABELS, type SciDossierRow, type SciPiece } from '../data/sciDossiers.ts';
 import { SOCIETY_OFFER } from '../domain/plans.ts';
 import { Button, Checkbox, Help, NumberInput, PageHeader, Select, TextArea, TextInput } from '../ui/components.tsx';
 import { href, navigate, useRoute } from '../ui/router.ts';
@@ -206,7 +207,7 @@ function Timeline({ d, current, errors, onGo }: { d: SciDossier; current: StepKe
                 <li key={s.key} className={`tl-${st}${s.key === current ? ' tl-current' : ''}`}>
                   <button type="button" onClick={() => onGo(s.key)} aria-current={s.key === current ? 'step' : undefined}>
                     <span className="tl-dot" aria-hidden="true">{st === 'done' ? '✓' : st === 'missing' ? '!' : ''}</span>
-                    <span>{s.label}{s.phase === 'formalites' && d.done?.[s.key] && <small className="muted"> · {new Date(d.done[s.key]!).toLocaleDateString('fr-FR')}</small>}</span>
+                    <span>{s.label}{s.by === 'immozen' && <small className="muted"> · Immo-Zen</small>}{s.phase === 'formalites' && d.done?.[s.key] && <small className="muted"> · {new Date(d.done[s.key]!).toLocaleDateString('fr-FR')}</small>}</span>
                   </button>
                 </li>
               );
@@ -230,18 +231,48 @@ function DoneToggle({ d, k, set, label = 'Étape faite' }: { d: SciDossier; k: S
   );
 }
 
+function Tracking({ row }: { row: SciDossierRow }) {
+  return (
+    <div className="sci-tracking">
+      <p>Statut : <span className={`pill ${row.status === 'regularisation' ? 'pill-warn' : 'pill-ok'}`}>{SCI_STATUS_LABELS[row.status]}</span></p>
+      <ol className="timeline">
+        {row.events.map((e, k) => <li key={k}><time>{new Date(e.at).toLocaleDateString('fr-FR')}</time><div><strong>{SCI_STATUS_LABELS[e.status]}</strong>{e.note && <p className="small">{e.note}</p>}</div></li>)}
+      </ol>
+    </div>
+  );
+}
+
 export function SciStatutesPage() {
   const { create, notify, data, repo, platform, saveSettings } = useStore();
   const plan = usePlan();
   const upload = useUpload();
-  const paidBack = useRoute().query.get('retour') === 'paye';
+  const back = useRoute().query.get('retour');
+  const paidBack = back === 'paye';
+  const sentBack = back === 'envoye';
   const [d, setD] = useState<SciDossier>(() => loadLocal() ?? fresh());
-  const [step, setStep] = useState<StepKey>(() => (paidBack ? 'statuts' : ((localStorage.getItem(`${KEY}:etape`) as StepKey | null) ?? 'depart')));
+  const [step, setStep] = useState<StepKey>(() => (paidBack ? 'statuts' : sentBack ? 'envoi' : ((localStorage.getItem(`${KEY}:etape`) as StepKey | null) ?? 'depart')));
   const [busy, setBusy] = useState(false);
   const [toPay, setToPay] = useState(false);
   const proPrice = plan?.tier === 'pro';
   const isAdmin = !!platform?.access.is_admin;
   const fileRef = useRef<HTMLInputElement>(null);
+  const pieceRef = useRef<HTMLInputElement>(null);
+  const [pieceKey, setPieceKey] = useState<string | null>(null);
+  const [row, setRow] = useState<SciDossierRow | null>(null);
+  const api = repo.platform.sciDossiers;
+  // dossier envoyé : étapes faites par Immo-Zen reprises du serveur
+  useEffect(() => {
+    if (!d.serverId) return;
+    let live = true;
+    void api.get(d.serverId).then((r) => {
+      if (!live || !r) return;
+      setRow(r);
+      const done = doneFromServer(r);
+      setD((x) => ({ ...x, done: { ...(x.done ?? {}), ...done }, siren: r.siren ?? x.siren }));
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, [d.serverId, api, back]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sent = !!row && row.status !== 'brouillon';
 
   // reprise du dossier enregistré sur le compte s'il est plus récent (autre appareil)
   const prefs = (data.settings?.ui_prefs ?? {}) as Record<string, unknown>;
@@ -308,10 +339,40 @@ export function SciStatutesPage() {
     try {
       const row = await upload(file, { title: `Statuts de ${d.name.trim() || 'la SCI'}`, category: 'autre', notes: 'Statuts fournis pour le dossier de création de SCI.' });
       if (!row) return;
-      const x = { ...d, ownStatutes: { docId: row.id, title: row.title }, done: { ...(d.done ?? {}), statuts: new Date().toISOString().slice(0, 10) }, savedAt: Date.now() };
+      const x = { ...d, ownStatutes: { docId: row.id, title: row.title }, pieceDocs: { ...(d.pieceDocs ?? {}), statuts: { doc: row.id, path: row.storage_path, title: row.title } }, done: { ...(d.done ?? {}), statuts: new Date().toISOString().slice(0, 10) }, savedAt: Date.now() };
       setD(x); sync(x);
       notify('Statuts enregistrés dans vos documents.');
     } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
+  }
+
+  async function uploadPiece(file: File) {
+    const key = pieceKey;
+    if (!key) return;
+    const label = requiredPieces(d).find((x) => x.key === key)?.label ?? 'Pièce';
+    setBusy(true);
+    try {
+      const doc = await upload(file, { title: `${d.name.trim() || 'SCI'} – ${label}`.slice(0, 200), category: key.startsWith('id-') ? 'identite' : 'autre', notes: 'Pièce du dossier de création de SCI.' });
+      if (!doc) return;
+      const x = { ...d, pieceDocs: { ...(d.pieceDocs ?? {}), [key]: { doc: doc.id, path: doc.storage_path, title: doc.title } }, savedAt: Date.now() };
+      setD(x); sync(x);
+    } finally { setBusy(false); setPieceKey(null); if (pieceRef.current) pieceRef.current.value = ''; }
+  }
+
+  function openPiece(p: SciPiece) {
+    const doc = data.documents?.find((x) => x.id === p.doc);
+    if (doc) void openDocument(repo, doc).catch((e) => notify(describeError(e), 'error'));
+    else void repo.fileUrl(p.path, 60).then((u) => window.open(u, '_blank')).catch((e) => notify(describeError(e), 'error'));
+  }
+
+  async function send() {
+    setBusy(true);
+    try {
+      const saved = await api.save(d.serverId ?? null, d.name, d as unknown as Record<string, unknown>, d.pieceDocs ?? {});
+      const x = { ...d, serverId: saved.id, savedAt: Date.now() };
+      setD(x); sync(x); setRow(saved);
+      if (saved.status !== 'brouillon') return;
+      location.assign(await api.send(saved.id));
+    } catch (e) { notify(describeError(e), 'error'); } finally { setBusy(false); }
   }
 
   async function addEntity() {
@@ -533,39 +594,58 @@ export function SciStatutesPage() {
         <DoneToggle d={d} k="signature" set={set} label="Statuts signés" />
       </>
     ); break;
-    case 'annonce': body = (
-      <>
-        <p>Publiez l’avis de constitution dans un journal d’annonces légales du département du siège (tarif forfaitaire fixé par arrêté). Texte prêt à copier :</p>
-        <TextArea label="Avis de constitution" value={legalNotice(d)} onChange={() => undefined} rows={11} />
-        <Button size="sm" onClick={() => void navigator.clipboard?.writeText(legalNotice(d)).then(() => notify('Texte copié.'))}>Copier le texte</Button>
-        <DoneToggle d={d} k="annonce" set={set} label="Annonce publiée" />
-      </>
-    ); break;
-    case 'guichet': {
+    case 'envoi': {
       const pieces = requiredPieces(d);
-      const have = d.pieces ?? {};
-      const missing = pieces.filter((x) => !have[x.key]).length;
-      body = (
+      const have = d.pieceDocs ?? {};
+      const missing = pieces.filter((x) => !x.optional && !have[x.key]);
+      const statutesReady = !!d.done?.statuts;
+      const blocked = allErrors.length > 0 || missing.length > 0 || !statutesReady || (pending.length > 0 && !isAdmin && d.mode === 'modele');
+      body = sent ? <Tracking row={row!} /> : (
         <>
-          <p>Déposez le dossier sur <a href="https://formalites.entreprises.gouv.fr" target="_blank" rel="noreferrer">formalites.entreprises.gouv.fr</a> (création d’une personne morale, société civile). Reportez les informations de la fiche du dossier ; la déclaration des bénéficiaires effectifs{d.taxRegime === 'is' ? ' et l’option pour l’impôt sur les sociétés' : ''} se font dans le même dépôt.</p>
-          <h3>Pièces à joindre {missing ? <span className="muted small">({pieces.length - missing}/{pieces.length})</span> : <span className="pill pill-ok">complet</span>}</h3>
-          <div className="stack">
-            {pieces.map((x) => <div key={x.key}><Checkbox label={x.label} checked={!!have[x.key]} onChange={(v) => set({ pieces: { ...have, [x.key]: v } })} />{x.detail && <p className="small muted sci-piece-detail">{x.detail}</p>}</div>)}
-          </div>
+          <p>Immo-Zen s’occupe du reste : relecture, publication de l’annonce légale, dépôt au guichet unique en votre nom, réponses au greffe et suivi jusqu’au Kbis. Déposez les pièces signées ci-dessous.</p>
           <div className="actions-row">
-            <Button onClick={() => void savePdf(dossierSheet(d), `${d.name.trim()} – dossier d’immatriculation – Immo-Zen`)}>Fiche du dossier (PDF)</Button>
+            <Button size="sm" onClick={() => void savePdf(powerOfAttorney(d), `${d.name.trim()} – pouvoir – Immo-Zen`)}>Pouvoir à signer (PDF)</Button>
+            {managerPeople(d).map((g) => <Button key={g.name} size="sm" onClick={() => void savePdf(nonConvictionDeclaration(d, g.name), `${d.name.trim()} – déclaration du gérant`)}>Déclaration de non-condamnation de {g.name} (PDF)</Button>)}
           </div>
-          <p className="small muted">Frais de greffe : 60,38 €. Comptez en général une à deux semaines d’instruction.</p>
-          <DoneToggle d={d} k="guichet" set={set} label="Dossier déposé" />
+          <input ref={pieceRef} type="file" accept="application/pdf,image/jpeg,image/png,image/heic,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadPiece(f); }} />
+          <h3>Pièces {missing.length ? <span className="muted small">({pieces.filter((x) => have[x.key]).length}/{pieces.length})</span> : <span className="pill pill-ok">complet</span>}</h3>
+          <ul className="sci-pieces">
+            {pieces.map((x) => (
+              <li key={x.key} className={have[x.key] ? 'ok' : ''}>
+                <div><strong>{x.label}</strong>{x.optional && <span className="muted small"> (facultatif)</span>}{x.detail && <p className="small muted">{x.detail}</p>}</div>
+                <div className="row">
+                  {have[x.key] && <><span className="pill pill-ok">Déposée</span><Button size="sm" variant="ghost" onClick={() => openPiece(have[x.key]!)}>Ouvrir</Button></>}
+                  <Button size="sm" disabled={busy} onClick={() => { setPieceKey(x.key); pieceRef.current?.click(); }}>{have[x.key] ? 'Remplacer' : 'Déposer'}</Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {!statutesReady && <p className="note note-warn">Générez d’abord vos statuts (étape « Statuts »), puis déposez-les signés.</p>}
+          <Errors list={allErrors} />
+          <div className="note">
+            <p><strong>Création clé en main : {proPrice ? SOCIETY_OFFER.sciCreationProHt : SOCIETY_OFFER.sciCreationHt} € HT</strong> (si elle n’est pas déjà réglée) <strong>+ frais légaux {SOCIETY_OFFER.sciLegalFeesHt} € HT ({SOCIETY_OFFER.sciLegalFeesTtc} € TTC)</strong> : annonce légale, greffe et dépôt des bénéficiaires effectifs.</p>
+            {isAndroidApp() ? <p className="muted small">Le paiement se fait depuis le site immo-zen.fr.</p>
+              : <Button variant="primary" disabled={busy || blocked} onClick={() => void send()}>{busy ? 'Envoi…' : 'Payer et envoyer le dossier'}</Button>}
+            {blocked && <p className="small muted">{missing.length ? `Pièces manquantes : ${missing.length}.` : ''} {pending.length > 0 && !isAdmin && d.mode === 'modele' ? 'Clauses en cours de validation : envoi possible dès leur validation.' : ''}</p>}
+          </div>
         </>
       );
       break;
     }
+    case 'annonce':
+    case 'guichet': body = (
+      <>
+        <p>{cur.key === 'annonce'
+          ? 'Immo-Zen fait publier l’avis de constitution dans un journal d’annonces légales du département du siège.'
+          : 'Immo-Zen dépose le dossier au guichet unique (formalites.entreprises.gouv.fr) en votre nom, avec la déclaration des bénéficiaires effectifs, et répond aux demandes du greffe. Comptez une à deux semaines d’instruction.'}</p>
+        {row && sent ? <Tracking row={row} /> : <p className="muted">Cette étape démarre dès l’envoi du dossier.</p>}
+      </>
+    ); break;
     case 'kbis': body = (
       <>
-        <p>Le greffe vous envoie le Kbis et le numéro SIREN. La banque débloque alors les apports ; la société reprend les actes faits pendant sa formation.</p>
-        <div className="grid"><TextInput label="SIREN" value={d.siren ?? ''} onChange={(v) => set({ siren: v })} maxLength={11} /></div>
-        <DoneToggle d={d} k="kbis" set={set} label="Kbis reçu" />
+        <p>Dès l’immatriculation, vous recevez le Kbis et le numéro SIREN par e-mail. La banque débloque alors les apports ; la société reprend les actes faits pendant sa formation.</p>
+        {row && sent && <Tracking row={row} />}
+        {d.siren && <p>SIREN : <strong>{d.siren.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')}</strong></p>}
         {d.done?.kbis && <p className="note">🎉 Votre SCI est immatriculée. Ajoutez-la à vos sociétés pour y rattacher vos biens et préparer ses déclarations.</p>}
         <div className="actions-row">
           <Button variant={d.done?.kbis ? 'primary' : 'secondary'} disabled={!d.name.trim() || already} onClick={() => void addEntity()}>{already ? 'SCI déjà dans vos sociétés' : 'Ajouter la SCI à mes sociétés'}</Button>
@@ -583,6 +663,8 @@ export function SciStatutesPage() {
           <p className="muted small">{cur.phase === 'saisie' ? 'Saisie' : 'Formalités'} · étape {idx + 1} sur {steps.length}</p>
           <h2 id="sci-step-title">{cur.label}</h2>
           {cur.key !== 'statuts' && cur.phase === 'saisie' && <Errors list={errors[cur.key]} />}
+          {sentBack && cur.key === 'envoi' && <p className="note" role="status">Paiement transmis : le dossier part chez Immo-Zen dès que Stripe confirme le paiement (quelques secondes par carte). Vous recevrez un e-mail à chaque étape.</p>}
+          {sent && cur.phase === 'saisie' && <p className="note">Dossier envoyé à Immo-Zen : pour corriger une information, écrivez à contact@immo-zen.fr.</p>}
           {body}
           {nav}
           {cur.key === 'depart' && (
