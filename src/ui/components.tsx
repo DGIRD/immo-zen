@@ -1,4 +1,4 @@
-import { Children, Fragment, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react';
+import { Children, createContext, Fragment, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { PropertyStatus } from '../data/types.ts';
 import { STATUS_LABELS, statusTone } from '../domain/labels.ts';
@@ -53,9 +53,14 @@ export function Help({ children, label, inline }: { children: ReactNode; label?:
   return inline ? <InfoTip label={label}>{children}</InfoTip> : <p className="help-line"><InfoTip label={label} text={label ?? 'En savoir plus'}>{children}</InfoTip></p>;
 }
 
+/** Sous-onglets du menu, fournis par la mise en page : affichés sous le titre de la page (fil d'Ariane, titre, sous-onglets, contenu). */
+export const SectionTabsSlot = createContext<ReactNode>(null);
+
 export function PageHeader({ title, subtitle, actions, info }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; info?: ReactNode }) {
   const tip = info ?? (isLong(subtitle) ? subtitle : null);
+  const tabs = useContext(SectionTabsSlot);
   return (
+    <>
     <div className="page-header">
       <div>
         <div className="title-row"><h1>{title}</h1>{tip && <InfoTip label={typeof title === 'string' ? title : 'Cette page'}>{tip}</InfoTip>}</div>
@@ -63,6 +68,8 @@ export function PageHeader({ title, subtitle, actions, info }: { title: ReactNod
       </div>
       {actions && <PageActions actions={actions} />}
     </div>
+    {tabs}
+    </>
   );
 }
 

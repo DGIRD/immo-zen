@@ -1,8 +1,8 @@
 import { NewsletterPrompt } from './NewsletterPrompt.tsx';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useStore } from '../data/store.tsx';
-import { Button, Help, Modal } from './components.tsx';
-import { href } from './router.ts';
+import { Button, Help, Modal, SectionTabsSlot } from './components.tsx';
+import { href, useRoute } from './router.ts';
 import { AssistantButton } from './Assistant.tsx';
 import { AccountMenu, AddMenu, BottomTabs, HistoryMenu, SearchButton } from './Shell.tsx';
 import { NAV, SECTIONS, sectionOf } from './nav.ts';
@@ -26,6 +26,12 @@ export function Layout({ active, children }: { active: string; children: ReactNo
   const { repo, toasts, dismissToast, conflict, sync, data, platform, portal } = useStore();
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [active]);
+  // tiroir du menu (téléphone) : il commence sous l'en-tête, bandeaux compris
+  const [navTop, setNavTop] = useState<number | null>(null);
+  useEffect(() => { if (open) setNavTop(Math.max(0, document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0)); }, [open]);
+  // sous-onglets sur les pages de premier niveau seulement (pas sur la fiche d'un bien ni sur un formulaire)
+  const route = useRoute();
+  const topLevel = NAV.some((n) => n.path === `/${route.path.join('/')}`);
 
   return (
     <div className="shell">
@@ -70,7 +76,7 @@ export function Layout({ active, children }: { active: string; children: ReactNo
       </header>
 
       <div className="body">
-        <nav id="main-nav" className={`sidenav${open ? ' open' : ''}`} aria-label="Navigation principale">
+        <nav id="main-nav" className={`sidenav${open ? ' open' : ''}`} aria-label="Navigation principale" style={open && navTop !== null ? { top: navTop, height: `calc(100dvh - ${navTop}px)` } : undefined}>
           <div className="nav-group">
             <ul>
               {/* profil « propriétaire » ou « déclaration » : la prospection passe en fin de menu */}
@@ -87,9 +93,17 @@ export function Layout({ active, children }: { active: string; children: ReactNo
               {!!portal?.accounts.length && <li><a href={href('/espace-locataire')}><span>Mon espace locataire</span></a></li>}
             </ul>
           </div>
+          {/* téléphone : la barre du bas porte déjà les menus ; le tiroir donne accès aux autres pages */}
+          <div className="nav-group nav-mobile-only">
+            <ul>
+              {NAV.filter((n) => n.section && (n.section === 'gestion' || !SECTIONS.some((x) => x.path === n.path)) && (!n.adminOnly || platform?.access.is_admin)).map((n) => (
+                <li key={n.key}><a href={href(n.path)} className={active === n.key ? 'active' : ''}><span>{n.label}</span></a></li>
+              ))}
+            </ul>
+          </div>
           <p className="tagline">Prospectez, investissez et gérez vos locations sereinement.</p>
         </nav>
-        <main className="content" id="contenu" tabIndex={-1}><NewsletterPrompt /><SectionTabs active={active} />{children}</main>
+        <main className="content" id="contenu" tabIndex={-1}><NewsletterPrompt /><SectionTabsSlot.Provider value={topLevel ? <SectionTabs active={active} /> : null}>{children}</SectionTabsSlot.Provider></main>
       </div>
       <BottomTabs active={active} />
 
