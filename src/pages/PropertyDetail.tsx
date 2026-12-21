@@ -12,7 +12,7 @@ import { normalizeInputs, simulate, simulatedCashflow } from '../domain/simulato
 import { PurchaseOfferButton } from './PurchaseOffer.tsx';
 import { OfferScenariosPanel } from './OfferScenarios.tsx';
 import { Button, EmptyState, Help, KeyValue, PageHeader, Section, StatusBadge, Tabs, TextInput, useConfirm } from '../ui/components.tsx';
-import { href, navigate } from '../ui/router.ts';
+import { href, navigate, useRoute } from '../ui/router.ts';
 import { usePropertyActions } from './useActions.tsx';
 import { DocumentList } from './rental/Documents.tsx';
 import { LeaseBadge } from './rental/common.tsx';
@@ -25,7 +25,9 @@ export function PropertyDetailPage({ id }: { id: string }) {
   const { data, simulatorDefaults, update, remove, create, notify } = store;
   const { ask, dialog } = useConfirm();
   const actions = usePropertyActions(ask);
-  const [tab, setTab] = useState<Tab>('synthese');
+  // onglet demandé par l'adresse (ex. #/bien/<id>?onglet=simulation, depuis le tableau Prospection)
+  const asked = useRoute().query.get('onglet');
+  const [tab, setTab] = useState<Tab>(asked === 'simulation' ? 'simulations' : 'synthese');
   const p = data.properties.find((x) => x.id === id);
   const m = useMemo(() => (p ? metrics(p, data.scenarios, simulatorDefaults) : null), [p, data.scenarios, simulatorDefaults]);
   if (!p || !m) {

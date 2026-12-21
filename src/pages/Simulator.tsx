@@ -291,6 +291,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
           : isProspect(linkedProperty) ? 'Fiche du bien et sa simulation : une seule simulation par bien, modifiable à tout moment.' : 'Hypothèses d’achat du bien. Sa fiche se modifie dans Mes biens.'}
         actions={<>
           {linkedProperty && <Button onClick={() => navigate(`/bien/${linkedProperty.id}`)}>Voir la fiche</Button>}
+          {linkedProperty && isProspect(linkedProperty) && <Button onClick={() => navigate(`/bien/${linkedProperty.id}?onglet=simulation`)}>Scénarios d’offre</Button>}
           {/* documents à produire (dossiers banque, offre d'achat) : regroupés, utiles une fois le prix saisi */}
           <ActionGroup label="Documents" disabled={!inputs.price && !inputs.askingPrice} hint={!inputs.price && !inputs.askingPrice ? 'Saisissez d’abord le prix du bien' : 'Dossiers banque et offre d’achat en PDF'}>
             <BankDossierButton kind="particulier" property={{ ...bien, title: bien.title || linkedProperty?.title || 'Projet', property_type: bien.property_type, furnished: bien.furnished ?? linkedProperty?.furnished ?? null }}
