@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AddressInput } from '../ui/AddressInput.tsx';
 import { useStore } from '../data/store.tsx';
 import { AutosaveStatus, useAutosave } from '../ui/autosave.tsx';
 import { money, todayParis } from '../domain/format.ts';
@@ -213,7 +214,7 @@ export function PersonalInfoPage() {
           <NumberInput label="Capital social" suffix="€" value={info.company?.capital ?? null} onChange={(v) => set('company', { ...info.company, capital: v })} />
           <TextInput label="SIREN" value={info.company?.siren ?? ''} onChange={(v) => set('company', { ...info.company, siren: v })} hint="Vide si en cours de constitution" />
           <TextInput label="Date de création" type="date" value={info.company?.created_on ?? ''} onChange={(v) => set('company', { ...info.company, created_on: v || null })} />
-          <TextInput label="Siège social" wide value={info.company?.address ?? ''} onChange={(v) => set('company', { ...info.company, address: v })} />
+          <AddressInput label="Siège social" wide value={info.company?.address ?? ''} onChange={(v) => set('company', { ...info.company, address: v })} />
           <TextInput label="Gérance" value={info.company?.manager ?? ''} onChange={(v) => set('company', { ...info.company, manager: v })} />
           <TextInput label="Associés" wide value={info.company?.partners ?? ''} onChange={(v) => set('company', { ...info.company, partners: v })} hint="Ex. : Holding 99 %, Alex Exemple 1 %" />
           <TextArea label="Situation des associés personnes morales" value={info.company?.partners_detail ?? ''} onChange={(v) => set('company', { ...info.company, partners_detail: v })} rows={2}

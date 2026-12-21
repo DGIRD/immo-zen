@@ -31,6 +31,8 @@ export interface SciDossier extends SciStatutesInput {
   startDate?: string;
   /** Option pour la TVA (location de locaux professionnels nus) ; sinon non assujettie. */
   vatOption?: boolean;
+  /** Réponse à « Souhaitez-vous démembrer des parts ? » (déduite des parts démembrées si absente). */
+  dismember?: boolean;
   email?: string;
   phone?: string;
   /** Étapes de formalités faites : clé → date (AAAA-MM-JJ). */
@@ -87,7 +89,7 @@ export function dossierErrors(d: SciDossier): Partial<Record<StepKey, string[]>>
   if (!d.seatType) add('siege', 'Indiquez où est installé le siège (justificatif à joindre au dossier).');
   if (d.seatType === 'domiciliation' && !d.domiciliataire?.trim()) add('siege', 'Indiquez la société de domiciliation.');
   if (!d.startDate) add('siege', 'Indiquez la date de début d’activité.');
-  if (!d.email?.trim() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email.trim())) add('siege', 'Indiquez l’adresse e-mail de la société (demandée par le guichet unique).');
+  if (!d.email?.trim() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email.trim())) add('siege', 'Indiquez une adresse e-mail de contact (celle du gérant convient) : le guichet unique en demande une pour suivre le dossier.');
   for (const g of managerPeople(d)) {
     if (g.partner === null) continue; // gérant non associé : contrôlé avec les statuts
     if (!g.fatherName?.trim() || !g.motherName?.trim()) add('gerance', `${g.name} : noms et prénoms du père et de la mère (déclaration de non-condamnation et de filiation).`);
@@ -154,7 +156,7 @@ export function requiredPieces(d: SciDossier): Piece[] {
   out.push(d.partners.some((p) => p.inKind)
     ? { key: 'statuts', label: 'Statuts signés par tous les associés', detail: 'Apport d’un immeuble : statuts établis ou déposés par acte notarié (copie authentique).' }
     : { key: 'statuts', label: 'Statuts paraphés, datés et signés par tous les associés' });
-  out.push({ key: 'siege', label: 'Justificatif d’occupation du siège', detail: d.seatType === 'domiciliation' ? 'Contrat de domiciliation.' : d.seatType === 'local' ? 'Titre de propriété ou bail du local.' : 'Facture d’énergie, d’eau ou de téléphone de moins de 3 mois au nom du gérant.' });
+  out.push({ key: 'siege', label: 'Justificatif d’occupation du siège', detail: d.seatType === 'domiciliation' ? 'Contrat de domiciliation signé (il mentionne le numéro d’agrément préfectoral du domiciliataire), ou attestation de domiciliation.' : d.seatType === 'local' ? 'Titre de propriété ou bail du local.' : 'Facture d’énergie, d’eau ou de téléphone de moins de 3 mois au nom du gérant.' });
   out.push({ key: 'pouvoir', label: 'Pouvoir signé par le ou les gérants', detail: 'Autorise Immo-Zen à publier l’annonce et à déposer le dossier en votre nom : téléchargez-le, signez-le et déposez-le.' });
   for (const g of managerPeople(d)) {
     out.push({ key: `id-g-${g.name}`, label: `Pièce d’identité de ${g.name} (gérant)`, detail: 'Carte d’identité ou passeport en cours de validité ; titre de séjour recto verso le cas échéant.' });

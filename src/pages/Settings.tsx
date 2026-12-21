@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { AddressInput } from '../ui/AddressInput.tsx';
 import { resetDemo } from '../data/demoRepo.ts';
 import { useStore } from '../data/store.tsx';
 import { AutosaveStatus, useAutosave } from '../ui/autosave.tsx';
@@ -275,7 +276,7 @@ function RentalSettingsSection() {
       <p className="muted small">Identité du bailleur proposée pour chaque nouveau bail (elle figure sur les quittances).</p>
       <div className="grid">
         <TextInput label="Nom du bailleur" value={name} onChange={setName} maxLength={200} />
-        <TextInput label="Adresse du bailleur" wide value={address} onChange={setAddress} maxLength={500} />
+        <AddressInput label="Adresse du bailleur" wide value={address} onChange={setAddress} maxLength={500} />
       </div>
       <h3>Loyers et paiements</h3>
       <p className="muted small">Réglages généraux, valables pour tous les baux.</p>

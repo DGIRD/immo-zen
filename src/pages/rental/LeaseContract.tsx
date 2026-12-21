@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { AddressInput } from '../../ui/AddressInput.tsx';
 import { useStore } from '../../data/store.tsx';
 import { AutosaveStatus, useAutosave } from '../../ui/autosave.tsx';
 import type { ContractKind, LeaseContract } from '../../data/types.ts';
@@ -115,7 +116,7 @@ export function LeaseContractPage({ id }: { id: string }) {
             <p className="muted small">Locataire(s) : {tenants.map((t) => [t.first_name, t.last_name].filter(Boolean).join(' ')).join(', ') || '—'} (<a href={href(`/baux/${lease.id}/modifier`)}>titulaires du bail</a>). Le nom et l’adresse du bailleur figurent aussi sur les quittances.</p>
             <div className="grid">
               <TextInput label="Nom du bailleur" value={lease.landlord_name} onChange={(v) => setLeaseEdit({ landlord_name: v || null, landlord_address: lease.landlord_address })} maxLength={200} />
-              <TextInput label="Adresse du bailleur" wide value={lease.landlord_address} onChange={(v) => setLeaseEdit({ landlord_name: lease.landlord_name, landlord_address: v || null })} maxLength={500} />
+              <AddressInput label="Adresse du bailleur" wide value={lease.landlord_address} onChange={(v) => setLeaseEdit({ landlord_name: lease.landlord_name, landlord_address: v || null })} maxLength={500} />
               <Select label="Le bailleur est" value={c.landlord_kind ?? 'physique'} onChange={(v) => setDraft({ ...c, landlord_kind: v ?? 'physique', duration_months: c.kind === 'vide' ? defaultDuration('vide', v ?? 'physique', false) : c.duration_months })}
                 options={[['physique', 'Une personne physique'], ['sci_familiale', 'Une SCI familiale'], ['morale', 'Une personne morale (société)']] as const} />
               <TextInput label="E-mail du bailleur (facultatif)" type="email" value={c.landlord_email} onChange={(v) => set('landlord_email', v || null)} />
