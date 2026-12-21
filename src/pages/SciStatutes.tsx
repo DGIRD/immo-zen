@@ -558,6 +558,11 @@ export function SciStatutesPage() {
         <DismemberSection d={d} set={set} />
         <div className="grid">
           <NumberInput label="Valeur d’une part" suffix="€" value={d.nominal} onChange={(v) => set({ nominal: v ?? 10 })} hint="Chaque apport doit en être un multiple." />
+          {d.mode === 'modele' && (
+            <Select label="Versement du capital en numéraire" value={d.cashPaid ?? 'creation'} onChange={(v) => set({ cashPaid: v ?? 'creation' })}
+              options={[['creation', 'Versé à la création (dépôt sur le compte de la SCI)'], ['appel', 'Versé plus tard, sur appel du gérant']]}
+              hint="Pour une SCI, le greffe n’exige ni dépôt du capital ni attestation. Les associés peuvent verser leurs apports plus tard, quand la société en a besoin." />
+          )}
         </div>
         <p><strong>Capital : {money2(capital)}</strong>{d.nominal > 0 && capital > 0 && <> · {d.partners.map((p, k) => { const r = rightsOf(d, k); const n = r.full + r.bare; return `${isCompany(p) ? fullName(p) : p.firstName || '?'} ${Math.round(n * 100) / 100} parts${r.bare ? ' (dont nue-propriété)' : ''}${r.usufruct ? ` · usufruit de ${Math.round(r.usufruct * 100) / 100}` : ''}`; }).join(' · ')}</>}</p>
         <Help>Le capital peut rester modeste : l’achat est financé par l’emprunt et par les comptes courants d’associés, remboursables sans impôt.</Help>
@@ -602,7 +607,7 @@ export function SciStatutesPage() {
         <Select label="Majorité des décisions importantes" value={d.majority} onChange={(v) => set({ majority: v ?? 'deux_tiers' })} options={MAJORITY} />
         <NumberInput label="Préavis de remboursement des comptes courants" suffix="mois" value={d.currentAccountNotice} onChange={(v) => set({ currentAccountNotice: Math.round(v ?? 3) })} />
         <TextArea label="Actes déjà accomplis pour la société (un par ligne, facultatif)" rows={3} value={d.preActs ?? ''} onChange={(v) => set({ preActs: v })}
-          hint="Ex. compromis de vente signé avec faculté de substitution. Le dépôt des fonds est ajouté automatiquement." />
+          hint={d.cashPaid === 'appel' ? 'Ex. compromis de vente signé avec faculté de substitution.' : 'Ex. compromis de vente signé avec faculté de substitution. Le dépôt des fonds est ajouté automatiquement.'} />
       </div>
       <VotingTable d={d} />
       </>
@@ -680,8 +685,10 @@ export function SciStatutesPage() {
     ); break;
     case 'apports': body = (
       <>
-        <p>Ouvrez un compte au nom de la société en formation et déposez-y les apports en numéraire ({money2(capital - d.partners.reduce((s, p) => s + (p.inKind?.value ?? 0), 0))}). Demandez l’attestation de dépôt des fonds : les statuts types y font référence et la banque débloque les fonds sur présentation du Kbis.</p>
-        <DoneToggle d={d} k="apports" set={set} label="Apports déposés" />
+        {d.cashPaid === 'appel'
+          ? <p>Le capital sera versé plus tard, sur appel du gérant : aucun dépôt ni attestation n’est nécessaire pour immatriculer la SCI. Ouvrez simplement le compte bancaire de la société (souvent après réception du Kbis).</p>
+          : <p>Ouvrez un compte au nom de la société en formation et déposez-y les apports en numéraire ({money2(capital - d.partners.reduce((s, p) => s + (p.inKind?.value ?? 0), 0))}). Demandez l’attestation de dépôt des fonds : les statuts types y font référence (le greffe ne l’exige pas pour une SCI) et la banque débloque les fonds sur présentation du Kbis.</p>}
+        <DoneToggle d={d} k="apports" set={set} label={d.cashPaid === 'appel' ? 'Compte ouvert' : 'Apports déposés'} />
       </>
     ); break;
     case 'notaire': body = (

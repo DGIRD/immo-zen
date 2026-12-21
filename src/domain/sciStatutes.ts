@@ -141,6 +141,8 @@ export interface SciStatutesInput {
   borrowLimit: number;
   /** Assiette du plafond : par opération ou sur l'encours total des emprunts. */
   borrowBasis?: 'operation' | 'encours';
+  /** Versement des apports en numéraire : à la création (dépôt sur un compte) ou plus tard, sur appel de la gérance. */
+  cashPaid?: 'creation' | 'appel';
   /** Actes déjà accomplis pour la société en formation (un par ligne), en plus du dépôt des fonds. */
   preActs?: string;
   approval: Approval;
@@ -235,6 +237,7 @@ export function pendingClauses(i: SciStatutesInput): string[] {
   const out: string[] = [];
   if (i.partners.some(isCompany)) out.push('associé personne morale');
   if (lotsOf(i).length) out.push('parts démembrées');
+  if (i.cashPaid === 'appel') out.push('capital versé sur appel');
   return out;
 }
 
@@ -434,9 +437,10 @@ export function buildStatutes(i: SciStatutesInput): { title: string; subtitle: s
       ? `contracter un emprunt ou consentir une sûreté dès lors que l’encours total des emprunts de la société dépasserait, après l’opération, ${eur(i.borrowLimit)}`
       : `contracter un emprunt ou consentir une sûreté pour un montant supérieur à ${eur(i.borrowLimit)} par opération`)
     : 'contracter un emprunt ou consentir une hypothèque ou toute autre sûreté sur les biens sociaux';
+  const onCall = i.cashPaid === 'appel';
   const preActs = (i.preActs ?? '').split('\n').map((s) => s.replace(/^[-•*]\s*/, '').trim()).filter(Boolean);
   const annexe = [
-    ...(cashTotal > 0 ? [`Ouverture d’un compte au nom de la société en formation et dépôt des apports en numéraire (${eur(cashTotal)}).`] : []),
+    ...(cashTotal > 0 && !onCall ? [`Ouverture d’un compte au nom de la société en formation et dépôt des apports en numéraire (${eur(cashTotal)}).`] : []),
     ...preActs,
   ];
   const closing = firstClosing(i);
@@ -479,7 +483,9 @@ export function buildStatutes(i: SciStatutesInput): { title: string; subtitle: s
           : `${nm.bare} déclare que les fonds ainsi apportés lui sont propres.`;
         return p(`${nm.usu} ${several ? 'apportent ensemble' : 'apporte'}, pour l’usufruit, la somme de ${eur(Number(l.usufructValue) || 0)}, représentant la valeur de l’usufruit, ${method}, et ${nm.bare} apporte, pour la nue-propriété, la somme de ${eur(Number(l.bareValue) || 0)}, représentant la valeur de la nue-propriété ; soit ensemble ${eur(l.cash)}. En rémunération de cet apport, il leur est attribué ${fr(Math.round(lotParts(i, l)))} parts sociales, en usufruit à ${nm.usu}${several ? ', indivisément et à parts égales entre eux' : ''}, et en nue-propriété à ${nm.bare}. ${funds}`);
       }),
-      ...(cashTotal > 0 ? [p('Ces sommes ont été déposées, avant la signature des présentes, sur un compte ouvert au nom de la société en formation, ainsi qu’il résulte d’une attestation du dépositaire. Elles seront mises à la disposition de la gérance dès l’immatriculation de la société.')] : []),
+      ...(cashTotal > 0 ? [p(onCall
+        ? 'Ces sommes ne sont pas versées à la signature des présentes. Elles seront versées à la société, en une ou plusieurs fois, au fur et à mesure de ses besoins, sur appel de la gérance adressé à chaque associé par lettre recommandée avec demande d’avis de réception, ou par courrier électronique avec accusé de réception à l’associé qui l’a accepté, au moins quinze jours avant la date fixée pour le versement. Chaque appel porte sur tous les associés, à proportion de leurs apports en numéraire restant à verser.'
+        : 'Ces sommes ont été déposées, avant la signature des présentes, sur un compte ouvert au nom de la société en formation, ainsi qu’il résulte d’une attestation du dépositaire. Elles seront mises à la disposition de la gérance dès l’immatriculation de la société.')] : []),
       ...inKind.map((x) => { const k = x.inKind!; return p(`${fullName(x)} apporte à la société le bien suivant : ${k.description.trim()}. Origine de propriété : ${k.origin?.trim() || '[à compléter par le notaire]'}. Charges et conditions : ${k.encumbrances?.trim() || '[à compléter]'}. Cet apport est évalué à ${eur(k.value)}, sur la base suivante : ${k.valuation?.trim() || '[à compléter]'}. Il sera réalisé par acte authentique reçu par notaire et publié au service de la publicité foncière ; la société en aura la propriété et la jouissance, et les parts qui le rémunèrent seront libérées, à compter de la signature de cet acte.`); }),
       ...(sp.length ? [p(`Les apports faits au moyen de biens communs l’ont été dans les conditions de l’article 1832-2 du Code civil, le conjoint intervenant aux présentes ainsi qu’il est dit ci-dessus.`)] : []),
       p(`Total des apports : ${eur(capital)}.`),
@@ -487,9 +493,12 @@ export function buildStatutes(i: SciStatutesInput): { title: string; subtitle: s
     art('Capital social', [
       p(`Le capital social est fixé à la somme de ${eur(capital)}. Il est divisé en ${fr(total)} parts sociales de ${eur(i.nominal)} chacune, numérotées de 1 à ${fr(total)} et attribuées aux associés en proportion de leurs apports :`),
       { t: 'kv', rows: partsRows },
-      p(projet
-        ? 'Les parts rémunérant des apports en numéraire sont entièrement libérées. Les parts rémunérant l’apport en nature seront libérées à la signature de l’acte authentique d’apport.'
-        : 'Les parts sociales sont entièrement libérées.'),
+      p([
+        cashTotal > 0 ? (onCall
+          ? 'Les parts rémunérant des apports en numéraire sont souscrites en totalité et seront libérées sur appel de la gérance, dans les conditions prévues à l’article « Apports ». L’associé qui ne verse pas à l’échéance les sommes appelées en doit de plein droit l’intérêt au taux légal, sans préjudice de dommages et intérêts (art. 1843-3 du Code civil).'
+          : (projet ? 'Les parts rémunérant des apports en numéraire sont entièrement libérées.' : 'Les parts sociales sont entièrement libérées.')) : '',
+        projet ? 'Les parts rémunérant l’apport en nature seront libérées à la signature de l’acte authentique d’apport.' : '',
+      ].filter(Boolean).join(' ')),
       p('Le capital peut être augmenté ou réduit par décision collective extraordinaire des associés.'),
     ]),
     art('Droits et obligations attachés aux parts', [
@@ -574,7 +583,9 @@ export interface FormalityStep { label: string; detail: string }
 /** Étapes après la signature des statuts (création en ligne). */
 export function formalitySteps(i: SciStatutesInput): FormalityStep[] {
   const steps: FormalityStep[] = [
-    { label: 'Dépôt des apports', detail: 'Ouvrir un compte au nom de la société en formation et y déposer les apports en numéraire ; demander l’attestation de dépôt des fonds.' },
+    i.cashPaid === 'appel'
+      ? { label: 'Compte bancaire', detail: 'Ouvrir le compte de la SCI (le capital sera versé plus tard, sur appel du gérant) : aucun dépôt ni attestation n’est exigé pour l’immatriculation.' }
+      : { label: 'Dépôt des apports', detail: 'Ouvrir un compte au nom de la société en formation et y déposer les apports en numéraire ; demander l’attestation de dépôt des fonds (facultative pour le greffe).' },
     { label: 'Signature des statuts', detail: 'Chaque associé paraphe chaque page et signe avec la mention « Bon pour acceptation des présents statuts ».' },
     { label: 'Annonce légale', detail: 'Publier l’avis de constitution dans un journal d’annonces légales du département du siège (tarif forfaitaire fixé par arrêté).' },
     { label: 'Dossier au guichet unique', detail: 'Sur formalites.entreprises.gouv.fr : statuts signés, attestation de parution, justificatif du siège, pièce d’identité et déclaration de non-condamnation du ou des gérants, déclaration des bénéficiaires effectifs.' },

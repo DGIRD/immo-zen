@@ -64,7 +64,7 @@ export function dossierSteps(d: SciDossier): DossierStep[] {
     d.mode === 'modele' && { key: 'regles', label: 'Règles de fonctionnement', phase: 'saisie' },
     { key: 'beneficiaires', label: 'Bénéficiaires effectifs', phase: 'saisie' },
     { key: 'statuts', label: d.mode === 'modele' ? 'Statuts' : 'Vos statuts', phase: 'saisie' },
-    { key: 'apports', label: 'Dépôt des apports', phase: 'formalites' },
+    { key: 'apports', label: d.cashPaid === 'appel' ? 'Compte bancaire de la SCI' : 'Dépôt des apports', phase: 'formalites' },
     inKind && { key: 'notaire', label: 'Apport du bien chez le notaire', phase: 'formalites' },
     { key: 'signature', label: 'Signature des statuts', phase: 'formalites' },
     { key: 'envoi', label: 'Envoi du dossier à Immo-Zen', phase: 'formalites' },
@@ -168,7 +168,7 @@ export function requiredPieces(d: SciDossier): Piece[] {
     if (isCompany(p)) out.push({ key: `kbis-${n}`, label: `Extrait Kbis de moins de 3 mois de ${n} (associée)` });
     else if (!managers.has(n)) out.push({ key: `id-a-${n}`, label: `Pièce d’identité de ${n} (associé)` });
   });
-  if (d.partners.some((p) => p.cash > 0) || lotsOf(d).length) out.push({ key: 'fonds', label: 'Attestation de dépôt des apports en numéraire', detail: 'Facultative : non exigée par le greffe pour une SCI.', optional: true });
+  if (d.cashPaid !== 'appel' && (d.partners.some((p) => p.cash > 0) || lotsOf(d).length)) out.push({ key: 'fonds', label: 'Attestation de dépôt des apports en numéraire', detail: 'Facultative : non exigée par le greffe pour une SCI.', optional: true });
   return out;
 }
 
