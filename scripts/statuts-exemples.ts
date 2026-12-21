@@ -98,6 +98,14 @@ const cases: { file: string; title: string; what: string[]; input: SciStatutesIn
       person({ civility: 'Mme', firstName: 'Inès', lastName: 'Combine', birthDate: '2001-06-06', cash: 0 }),
     ], lots: [{ usufructuaries: [0], bareOwner: 2, cash: 3000, usufructValue: 1800, bareValue: 1200, valuation: 'economique', bareFunds: 'propres' }] }),
   },
+  {
+    file: '08-sci-ir-capital-sur-appel.pdf', title: 'SCI à l’IR, capital versé plus tard sur appel du gérant',
+    what: ['apports en numéraire souscrits mais non versés à la signature', 'libération sur appel de la gérance (préavis de 15 jours, intérêt de retard art. 1843-3)', 'pas d’attestation de dépôt ni d’annexe', 'CLAUSE NOUVELLE À VALIDER'],
+    input: base({ name: 'SCI Appel Fictif', cashPaid: 'appel', managers: ['Mme Claire APPELFICTIF'], partners: [
+      person({ civility: 'Mme', firstName: 'Claire', lastName: 'Appelfictif', cash: 500 }),
+      person({ firstName: 'Denis', lastName: 'Appelfictif', birthDate: '1975-10-10', cash: 500 }),
+    ] }),
+  },
 ];
 
 const index: string[] = [`# Statuts fictifs à faire vérifier (modèle ${STATUTES_MODEL_VERSION})`, '', 'Personnes, sociétés, adresses et numéros inventés. Chaque fichier couvre une configuration du questionnaire.', 'Corrections de l’audit du 21/12/2026 : voir REPONSE-AUDIT.md.', ''];

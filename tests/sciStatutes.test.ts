@@ -169,3 +169,19 @@ test('audit avocat : gérant cohérent, apport en nature en projet notarié, pre
   const is = JSON.stringify(buildStatutes(input({ taxRegime: 'is' })).sections);
   assert.match(is, /qu’une fois cette notification faite/);
 });
+
+test('capital versé plus tard, sur appel de la gérance : ni dépôt ni attestation, clause de libération adaptée', () => {
+  const i = input({ cashPaid: 'appel' });
+  assert.deepEqual(checkStatutes(i).errors, []);
+  const t = JSON.stringify(buildStatutes(i).sections);
+  assert.match(t, /sur appel de la gérance/);
+  assert.match(t, /1843-3 du Code civil/);
+  assert.doesNotMatch(t, /attestation du dépositaire/);
+  assert.doesNotMatch(t, /entièrement libérées/);
+  assert.doesNotMatch(t, /Annexe/);
+  assert.ok(pendingClauses(i).includes('capital versé sur appel'));
+  assert.equal(formalitySteps(i)[0]!.label, 'Compte bancaire');
+  const d = { ...i, mode: 'modele' as const } as SciDossier;
+  assert.ok(!requiredPieces(d).some((p) => p.key === 'fonds'));
+  assert.ok(requiredPieces({ ...d, cashPaid: 'creation' }).some((p) => p.key === 'fonds'));
+});
