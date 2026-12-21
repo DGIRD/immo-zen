@@ -6,7 +6,7 @@ import { buildDocPdf } from '../domain/docPdf.ts';
 import { downloadBlob } from '../domain/exporting.ts';
 import { money2 } from '../domain/format.ts';
 import {
-  buildStatutes, capitalOf, checkStatutes, emptyPartner, fullName, isCompany, lotParts, MARITAL_LABELS, pendingClauses, personName, rightsOf,
+  baremeSplit, buildStatutes, capitalOf, checkStatutes, controlWarnings, emptyPartner, firstClosing, fullName, isCompany, lotParts, MARITAL_LABELS, pendingClauses, personName, rightsOf, votingPower,
   STATUTES_DEFAULTS, STATUTES_MODEL_VERSION, totalParts,
   type Approval, type CompanyPartner, type Controller, type DismemberedLot, type Majority, type MaritalStatus, type Partner, type ThirdManager,
 } from '../domain/sciStatutes.ts';
@@ -16,7 +16,7 @@ import {
 } from '../domain/sciDossier.ts';
 import { SCI_STATUS_LABELS, type SciDossierRow, type SciPiece } from '../data/sciDossiers.ts';
 import { SOCIETY_OFFER } from '../domain/plans.ts';
-import { Button, Checkbox, Help, NumberInput, PageHeader, Select, TextInput } from '../ui/components.tsx';
+import { Button, Checkbox, Help, NumberInput, PageHeader, Select, TextArea, TextInput } from '../ui/components.tsx';
 import { href, navigate, useRoute } from '../ui/router.ts';
 import { openDocument, useUpload } from './rental/Documents.tsx';
 
@@ -100,7 +100,10 @@ function PartnerFields({ p, k, onChange, onRemove }: { p: Partner; k: number; on
           <div className="grid">
             <Select label="Situation familiale" value={p.marital} onChange={(v) => onChange({ marital: (v ?? 'celibataire') as MaritalStatus })} options={Object.entries(MARITAL_LABELS) as [MaritalStatus, string][]} />
             {(p.marital === 'marie_communaute' || p.marital === 'marie_separation' || p.marital === 'pacse') && (
-              <TextInput label="Nom du conjoint ou partenaire" value={p.spouseName} onChange={(v) => onChange({ spouseName: v })} maxLength={120} />
+              <TextInput label="Nom du conjoint ou partenaire" value={p.spouseName} onChange={(v) => onChange({ spouseName: v })} maxLength={120} placeholder="Ex. Mme Anne MARTIN" />
+            )}
+            {p.marital === 'marie_communaute' && (
+              <Select label="Civilité du conjoint" value={p.spouseCivility ?? (p.civility === 'Mme' ? 'M.' : 'Mme')} onChange={(v) => onChange({ spouseCivility: v ?? undefined })} options={[['M.', 'M.'], ['Mme', 'Mme']]} hint="Le conjoint intervient aux statuts et les signe." />
             )}
           </div>
           {p.marital === 'marie_communaute' && (
@@ -117,6 +120,13 @@ function PartnerFields({ p, k, onChange, onRemove }: { p: Partner; k: number; on
           <TextInput label="Bien apporté" wide value={p.inKind.description} onChange={(v) => onChange({ inKind: { ...p.inKind!, description: v } })} maxLength={400}
             placeholder="Ex. appartement de 45 m² au 2e étage, 3 rue X à Vincennes, lot n° 12" />
           <NumberInput label="Valeur de l’apport" suffix="€" value={p.inKind.value} onChange={(v) => onChange({ inKind: { ...p.inKind!, value: v ?? 0 } })} />
+          <TextInput label="Origine de propriété" wide value={p.inKind.origin ?? ''} onChange={(v) => onChange({ inKind: { ...p.inKind!, origin: v } })} maxLength={300}
+            placeholder="Ex. acquis le 3 mars 2015 par acte de Me Durand, notaire à Vincennes" />
+          <TextInput label="Charges (prêt, hypothèque, bail, servitudes)" wide value={p.inKind.encumbrances ?? ''} onChange={(v) => onChange({ inKind: { ...p.inKind!, encumbrances: v } })} maxLength={300}
+            placeholder="« aucune » s’il n’y en a pas" />
+          <TextInput label="Base de l’évaluation" wide value={p.inKind.valuation ?? ''} onChange={(v) => onChange({ inKind: { ...p.inKind!, valuation: v } })} maxLength={300}
+            placeholder="Ex. avis de valeur de l’agence X du 10/01/2027" />
+          <Help>Avec un apport d’immeuble, Immo-Zen produit un projet de statuts à remettre au notaire : l’apport est fait par acte authentique.</Help>
         </div>
       )}
     </fieldset>
@@ -125,6 +135,7 @@ function PartnerFields({ p, k, onChange, onRemove }: { p: Partner; k: number; on
 
 function LotFields({ d, l, k, onChange, onRemove }: { d: SciDossier; l: DismemberedLot; k: number; onChange: (patch: Partial<DismemberedLot>) => void; onRemove: () => void }) {
   const people = d.partners.map((p, j) => [String(j), fullName(p).trim() || `Associé ${j + 1}`] as [string, string]);
+  const sug = baremeSplit(d, l);
   return (
     <fieldset className="partner">
       <legend>Parts démembrées n° {k + 1}<Button size="sm" variant="ghost" onClick={onRemove}>Retirer</Button></legend>
@@ -133,8 +144,43 @@ function LotFields({ d, l, k, onChange, onRemove }: { d: SciDossier; l: Dismembe
         <Select label="Second usufruitier (facultatif)" value={String(l.usufructuaries[1] ?? '')} allowEmpty="Aucun" onChange={(v) => onChange({ usufructuaries: [...l.usufructuaries.slice(0, 1), ...(v == null ? [] : [Number(v)])] })} options={people.filter(([j]) => !isCompany(d.partners[Number(j)]!) && Number(j) !== l.usufructuaries[0])} hint="Ex. les deux parents, usufruit en indivision." />
         <Select label="Nu-propriétaire" value={String(l.bareOwner)} onChange={(v) => onChange({ bareOwner: Number(v ?? 0) })} options={people} />
         <NumberInput label="Apport commun" suffix="€" value={l.cash} onChange={(v) => onChange({ cash: v ?? 0 })} hint={d.nominal > 0 && l.cash > 0 ? `${Math.round(lotParts(d, l) * 100) / 100} parts` : undefined} />
+        <Select label="Valorisation de l’usufruit" value={l.valuation ?? ''} allowEmpty="—" onChange={(v) => onChange({ valuation: (v ?? undefined) as DismemberedLot['valuation'] })}
+          options={[['bareme', 'Barème fiscal (art. 669 du CGI, selon l’âge)'], ['economique', 'Valeur économique convenue']]} />
+        <NumberInput label="Payé par l’usufruitier (valeur de l’usufruit)" suffix="€" value={l.usufructValue ?? 0} onChange={(v) => onChange({ usufructValue: v ?? 0, bareValue: l.cash - (v ?? 0) })} />
+        <NumberInput label="Payé par le nu-propriétaire (valeur de la nue-propriété)" suffix="€" value={l.bareValue ?? 0} onChange={(v) => onChange({ bareValue: v ?? 0 })} />
+        <Select label="Fonds du nu-propriétaire" value={l.bareFunds ?? ''} allowEmpty="—" onChange={(v) => onChange({ bareFunds: (v ?? undefined) as DismemberedLot['bareFunds'] })}
+          options={[['propres', 'Ses fonds propres'], ['donation', 'Donation de l’usufruitier (à déclarer)']]} />
+        {l.usufructuaries.length > 1 && (
+          <Select label="Mandataire commun des usufruitiers" value={l.mandatary === undefined ? '' : String(l.mandatary)} allowEmpty="—" onChange={(v) => onChange({ mandatary: v == null ? undefined : Number(v) })}
+            options={people.filter(([j]) => l.usufructuaries.includes(Number(j)))} hint="Il vote pour les usufruitiers en indivision." />
+        )}
       </div>
+      {sug && (
+        <p className="small">Barème fiscal : usufruit {Math.round(sug.share * 100)} % soit {money2(sug.usufruct)}, nue-propriété {money2(sug.bare)}.{' '}
+          <Button size="sm" variant="ghost" onClick={() => onChange({ usufructValue: sug.usufruct, bareValue: sug.bare, valuation: 'bareme' })}>Appliquer</Button></p>
+      )}
     </fieldset>
+  );
+}
+
+/** Voix de chacun selon la nature de la décision (démembrement, mandataire commun) et majorités emportées seul. */
+function VotingTable({ d }: { d: SciDossier }) {
+  const total = totalParts(d);
+  if (!(total > 0)) return null;
+  const pct = (n: number) => `${Math.round((n / total) * 1000) / 10} %`;
+  const warn = controlWarnings(d);
+  return (
+    <>
+      <h3>Qui décide ?</h3>
+      <div className="table-wrap">
+        <table className="table">
+          <thead><tr><th>Associé</th><th>Décisions ordinaires</th><th>Décisions extraordinaires</th><th>Affectation des bénéfices</th></tr></thead>
+          <tbody>{votingPower(d).map((v) => <tr key={v.name}><td>{v.name}</td><td>{pct(v.ordinary)}</td><td>{pct(v.extraordinary)}</td><td>{pct(v.profits)}</td></tr>)}</tbody>
+        </table>
+      </div>
+      <p className="small muted">Décisions ordinaires : plus de la moitié des voix (dont nomination et révocation du gérant). Décisions extraordinaires : {MAJORITY.find(([k]) => k === d.majority)?.[1].toLowerCase()}.</p>
+      {warn.length > 0 && <div className="note"><ul>{warn.map((w) => <li key={w}>{w}</li>)}</ul></div>}
+    </>
   );
 }
 
@@ -376,7 +422,8 @@ export function SciStatutesPage() {
           hint={<a href={href('/structures')}>Comparer avant de choisir</a>} />
         <NumberInput label="Durée" suffix="ans" value={d.duration} onChange={(v) => set({ duration: Math.round(v ?? 99) })} />
         <TextInput label="Clôture de l’exercice (MM-JJ)" value={d.yearEnd} onChange={(v) => set({ yearEnd: v })} maxLength={5} />
-        <TextInput label="Fin du premier exercice (facultatif)" type="date" value={d.firstYearEnd ?? ''} onChange={(v) => set({ firstYearEnd: v || undefined })} />
+        <TextInput label="Fin du premier exercice (facultatif)" type="date" value={d.firstYearEnd ?? ''} onChange={(v) => set({ firstYearEnd: v || undefined })}
+          hint={!d.firstYearEnd && firstClosing(d) ? `Par défaut : ${new Date(`${firstClosing(d)}T00:00:00`).toLocaleDateString('fr-FR')} (au moins 3 mois après la signature).` : 'Écrite en toutes lettres dans les statuts.'} />
       </div>
     ); break;
     case 'siege': body = (
@@ -400,7 +447,7 @@ export function SciStatutesPage() {
         <h3>Démembrement de parts (facultatif)</h3>
         <p className="small">Usufruit pour l’un (souvent les parents, qui perçoivent les revenus), nue-propriété pour l’autre (souvent les enfants, qui recevront la pleine propriété au décès de l’usufruitier sans droits de succession sur ces parts).</p>
         {(d.lots ?? []).map((l, k) => <LotFields key={k} d={d} l={l} k={k} onChange={(patch) => set({ lots: (d.lots ?? []).map((x, j) => (j === k ? { ...x, ...patch } : x)) })} onRemove={() => set({ lots: (d.lots ?? []).filter((_, j) => j !== k) })} />)}
-        <div className="actions-row"><Button size="sm" onClick={() => set({ lots: [...(d.lots ?? []), { usufructuaries: [], bareOwner: 0, cash: 0 }] })}>Ajouter des parts démembrées</Button></div>
+        <div className="actions-row"><Button size="sm" onClick={() => set({ lots: [...(d.lots ?? []), { usufructuaries: [], bareOwner: 0, cash: 0, valuation: 'bareme', bareFunds: 'propres' }] })}>Ajouter des parts démembrées</Button></div>
         {(d.lots ?? []).length > 0 && d.mode === 'modele' && (
           <Select label="Droit de vote des parts démembrées" value={d.dismemberVote ?? 'legal'} onChange={(v) => set({ dismemberVote: v ?? 'legal' })}
             options={[['legal', 'Nu-propriétaire, sauf affectation des bénéfices (règle légale)'], ['usufruitier', 'Usufruitier pour les décisions ordinaires, nu-propriétaire pour les extraordinaires']]} />
@@ -443,12 +490,18 @@ export function SciStatutesPage() {
       </>
     ); break;
     case 'regles': body = (
+      <>
       <div className="grid">
         <NumberInput label="Emprunts sans accord des associés jusqu’à" suffix="€" value={d.borrowLimit} onChange={(v) => set({ borrowLimit: v ?? 0 })} hint="0 : tout emprunt nécessite l’accord des associés." />
+        {d.borrowLimit > 0 && <Select label="Ce plafond s’apprécie" value={d.borrowBasis ?? 'operation'} onChange={(v) => set({ borrowBasis: v ?? 'operation' })} options={[['operation', 'Par opération'], ['encours', 'Sur l’encours total des emprunts']]} />}
         <Select label="Cession des parts" value={d.approval} onChange={(v) => set({ approval: v ?? 'sauf_associes' })} options={APPROVAL} />
         <Select label="Majorité des décisions importantes" value={d.majority} onChange={(v) => set({ majority: v ?? 'deux_tiers' })} options={MAJORITY} />
         <NumberInput label="Préavis de remboursement des comptes courants" suffix="mois" value={d.currentAccountNotice} onChange={(v) => set({ currentAccountNotice: Math.round(v ?? 3) })} />
+        <TextArea label="Actes déjà accomplis pour la société (un par ligne, facultatif)" rows={3} value={d.preActs ?? ''} onChange={(v) => set({ preActs: v })}
+          hint="Ex. compromis de vente signé avec faculté de substitution. Le dépôt des fonds est ajouté automatiquement." />
       </div>
+      <VotingTable d={d} />
+      </>
     ); break;
     case 'beneficiaires': {
       const owners = beneficialOwners(d);
