@@ -389,7 +389,12 @@ async function main() {
     assert.ok(await page.getByRole('button', { name: 'Ajouter un scénario' }).isEnabled());
     await page.goto(url + '#/prospection');
     await page.getByRole('columnheader', { name: /Scénarios d’offre/ }).first().waitFor();
-    await page.getByText(/^3 scénarios, /).first().waitFor();
+    await page.getByRole('link', { name: /^3 scénarios, / }).first().click();
+    await page.locator('table.offer-scenarios').waitFor();
+    assert.equal(await page.getByRole('tab', { name: 'Simulation', exact: true }).getAttribute('aria-selected'), 'true', 'la fiche s’ouvre sur l’onglet Simulation');
+    await page.getByRole('button', { name: 'Modifier la fiche et la simulation' }).click();
+    await page.getByRole('button', { name: 'Scénarios d’offre' }).click();
+    await page.locator('table.offer-scenarios').waitFor();
   });
 
   await step('simulation : négociation, loyer au m² bas/haut, charges de copropriété à 80 %', async () => {
