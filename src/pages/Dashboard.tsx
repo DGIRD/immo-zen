@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { usePlan, useStore } from '../data/store.tsx';
 import type { PropertyStatus } from '../data/types.ts';
 import { date, dateTime, money, todayParis } from '../domain/format.ts';
@@ -113,6 +113,26 @@ export function DashboardPage() {
   const lmnp = householdLmnp(data.properties, data.entities);
   const startLeft = start.filter(([done]) => !done).length;
   const empty = data.properties.length === 0;
+  // « À faire » : une seule liste, triée par date (les retards d'abord), toutes catégories confondues
+  const todo: { key: string; at: string; node: ReactNode }[] = [
+    ...v.overdue.map((c) => ({ key: `o${c.charge.id}`, at: c.charge.due_date, node: <li key={`o${c.charge.id}`}><span className="neg">{date(c.charge.due_date)}</span><a href={href(`/baux/${c.charge.lease_id}`)}>Loyer non confirmé : {v.leaseTitle(c.charge.lease_id)}</a>
+      <span className="muted">reste {money(c.remaining)}</span>
+      <span className="todo-actions">
+        <Button size="sm" onClick={() => setPay({ leaseId: c.charge.lease_id, month: c.charge.period_start.slice(0, 7) })}>Paiement reçu</Button>
+        <Button size="sm" variant="ghost" onClick={() => navigate(`/baux/${c.charge.lease_id}`)}>Relancer</Button>
+      </span></li> })),
+    ...v.revisions.map((l) => ({ key: `r${l.id}`, at: today, node: <li key={`r${l.id}`}><span>IRL</span><a href={href(`/baux/${l.id}`)}>Révision du loyer possible : {v.leaseTitle(l.id)}</a>
+      <span className="todo-actions"><Button size="sm" onClick={() => navigate(`/baux/${l.id}`)}>Réviser</Button></span></li> })),
+    ...v.drafts.map((r) => ({ key: `d${r.id}`, at: r.created_at.slice(0, 10), node: <li key={`d${r.id}`}><span>{date(r.created_at)}</span><a href={href(`/baux/${r.lease_id}`)}>Relance à valider : {v.leaseTitle(r.lease_id)}</a>
+      <span className="todo-actions"><Button size="sm" onClick={() => navigate(`/baux/${r.lease_id}`)}>Relire et envoyer</Button></span></li> })),
+    ...v.followUps.map((p) => ({ key: `f${p.id}`, at: p.follow_up_date!, node: <li key={`f${p.id}`}><span className={p.follow_up_date! < today ? 'neg' : ''}>{date(p.follow_up_date)}</span><a href={href(`/bien/${p.id}`)}>Relancer : {p.title}</a>{p.next_action && <span className="muted">{p.next_action}</span>}</li> })),
+    ...v.contactFollow.map((c) => ({ key: `c${c.id}`, at: c.next_follow_up!, node: <li key={`c${c.id}`}><span className={c.next_follow_up! < today ? 'neg' : ''}>{date(c.next_follow_up)}</span><a href={href(`/contacts/${c.id}`)}>Relancer : {c.name}</a></li> })),
+    ...v.visits.map((p) => ({ key: `v${p.id}`, at: p.visit_at!, node: <li key={`v${p.id}`}><span>{dateTime(p.visit_at)}</span><a href={href(`/bien/${p.id}`)}>Visite : {p.title}</a></li> })),
+    ...v.tasks.map((t) => {
+      const p = data.properties.find((x) => x.id === t.property_id);
+      return { key: `t${t.id}`, at: t.due_date!, node: <li key={`t${t.id}`}><span className={t.due_date! < today ? 'neg' : ''}>{date(t.due_date)}</span><a href={href(`/bien/${t.property_id}`)}>{t.title}</a>{p && <span className="muted">{p.title}</span>}</li> };
+    }),
+  ].sort((a, b) => a.at.localeCompare(b.at));
 
   return (
     <>
@@ -137,6 +157,7 @@ export function DashboardPage() {
               <div className="section-head"><h2 id="start-title">Bien démarrer <span className="muted small">({start.length - startLeft}/{start.length})</span></h2>
                 {profile && <button type="button" className="link small start-profile" onClick={() => void saveSettings({ ui_prefs: { ...prefs, profil: null } })} title="Revenir aux étapes générales">Profil : {PROFILES.find(([p]) => p === profile)![1]} · changer</button>}
                 <button type="button" className="link small" onClick={() => { setHideStart(true); try { localStorage.setItem('immozen:demarrage-masque', '1'); } catch { /* facultatif */ } }}>Masquer</button></div>
+              <div className="start-progress" role="progressbar" aria-label="Étapes faites" aria-valuemin={0} aria-valuemax={start.length} aria-valuenow={start.length - startLeft}><span style={{ width: `${((start.length - startLeft) / start.length) * 100}%` }} /></div>
               <ol>{start.map(([done, label, to]) => <li key={label} className={done ? 'done' : ''}>{done ? <span aria-label="fait">✓ {label}</span> : <a href={href(to)}>{label}</a>}</li>)}</ol>
             </section>
           )}
@@ -146,7 +167,7 @@ export function DashboardPage() {
               <p className="small"><a href={href('/societes')}>Voir qui détient vos biens</a> · <a href={href('/structures')}>Comparer pour le prochain achat</a></p>
             </section>
           )}
-          <div className="figures">
+          <div className="figures figures-main">
             <a className="figure link-figure" href={href('/prospection')}><span className="figure-label">En prospection</span><span className="figure-value">{v.prospects.length}</span><span className="figure-hint">dont {v.offers} offre{v.offers > 1 ? 's' : ''} en cours</span></a>
             <a className={`figure link-figure${v.followUps.length + v.contactFollow.length ? '' : ' figure-zero'}`} href={href('/prospection')}><span className="figure-label">Relances à faire</span><span className={`figure-value ${v.followUps.length ? 'neg' : ''}`}>{v.followUps.length + v.contactFollow.length}</span><span className="figure-hint">biens et contacts</span></a>
             <a className="figure link-figure" href={href('/biens')}><span className="figure-label">Biens détenus</span><span className="figure-value">{v.owned.length}</span><span className="figure-hint">loyers estimés {money(v.ownedRent)} / mois</span></a>
@@ -187,29 +208,13 @@ export function DashboardPage() {
 
           <div className="two-col dash-actions">
             <Section title="À faire">
-              {v.followUps.length + v.visits.length + v.tasks.length + v.contactFollow.length + v.overdue.length + v.drafts.length + v.revisions.length === 0 ? <p className="muted">Rien d’urgent cette semaine.</p> : (
+              {todo.length === 0 ? <p className="muted">Rien d’urgent cette semaine.</p> : (
                 <ul className={`agenda${allTodo ? '' : ' agenda-short'}`}>
-                  {v.overdue.map((c) => <li key={`o${c.charge.id}`}><span className="neg">{date(c.charge.due_date)}</span><a href={href(`/baux/${c.charge.lease_id}`)}>Loyer non confirmé : {v.leaseTitle(c.charge.lease_id)}</a>
-                    <span className="muted">reste {money(c.remaining)}</span>
-                    <span className="todo-actions">
-                      <Button size="sm" onClick={() => setPay({ leaseId: c.charge.lease_id, month: c.charge.period_start.slice(0, 7) })}>Paiement reçu</Button>
-                      <Button size="sm" variant="ghost" onClick={() => navigate(`/baux/${c.charge.lease_id}`)}>Relancer</Button>
-                    </span></li>)}
-                  {v.revisions.map((l) => <li key={`r${l.id}`}><span>IRL</span><a href={href(`/baux/${l.id}`)}>Révision du loyer possible : {v.leaseTitle(l.id)}</a>
-                    <span className="todo-actions"><Button size="sm" onClick={() => navigate(`/baux/${l.id}`)}>Réviser</Button></span></li>)}
-                  {v.drafts.map((r) => <li key={`d${r.id}`}><span>{date(r.created_at)}</span><a href={href(`/baux/${r.lease_id}`)}>Relance à valider : {v.leaseTitle(r.lease_id)}</a>
-                    <span className="todo-actions"><Button size="sm" onClick={() => navigate(`/baux/${r.lease_id}`)}>Relire et envoyer</Button></span></li>)}
-                  {v.followUps.map((p) => <li key={`f${p.id}`}><span className={p.follow_up_date! < today ? 'neg' : ''}>{date(p.follow_up_date)}</span><a href={href(`/bien/${p.id}`)}>Relancer : {p.title}</a>{p.next_action && <span className="muted">{p.next_action}</span>}</li>)}
-                  {v.contactFollow.map((c) => <li key={`c${c.id}`}><span className={c.next_follow_up! < today ? 'neg' : ''}>{date(c.next_follow_up)}</span><a href={href(`/contacts/${c.id}`)}>Relancer : {c.name}</a></li>)}
-                  {v.visits.map((p) => <li key={`v${p.id}`}><span>{dateTime(p.visit_at)}</span><a href={href(`/bien/${p.id}`)}>Visite : {p.title}</a></li>)}
-                  {v.tasks.map((t) => {
-                    const p = data.properties.find((x) => x.id === t.property_id);
-                    return <li key={`t${t.id}`}><span className={t.due_date! < today ? 'neg' : ''}>{date(t.due_date)}</span><a href={href(`/bien/${t.property_id}`)}>{t.title}</a>{p && <span className="muted">{p.title}</span>}</li>;
-                  })}
+                  {todo.map((t) => t.node)}
                 </ul>
               )}
-              {v.followUps.length + v.visits.length + v.tasks.length + v.contactFollow.length + v.overdue.length + v.drafts.length + v.revisions.length > 6 && (
-                <button type="button" className="link small" onClick={() => setAllTodo((x) => !x)}>{allTodo ? 'Réduire' : `Tout voir (${v.followUps.length + v.visits.length + v.tasks.length + v.contactFollow.length + v.overdue.length + v.drafts.length + v.revisions.length})`}</button>
+              {todo.length > 6 && (
+                <button type="button" className="link small" onClick={() => setAllTodo((x) => !x)}>{allTodo ? 'Réduire' : `Tout voir (${todo.length})`}</button>
               )}
             </Section>
             <Section title="Parcours de prospection">

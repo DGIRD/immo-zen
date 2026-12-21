@@ -11,8 +11,8 @@ import {
   type Approval, type CompanyPartner, type Controller, type DismemberedLot, type Majority, type MaritalStatus, type Partner, type ThirdManager,
 } from '../domain/sciStatutes.ts';
 import {
-  beneficialOwners, doneFromServer, dossierErrors, dossierProgress, dossierSheet, dossierSteps, managerPeople, nonConvictionDeclaration, powerOfAttorney, requiredPieces, SEAT_LABELS,
-  type SciDossier, type SeatType, type StepKey,
+  beneficialOwners, confidentialAddresses, doneFromServer, dossierErrors, dossierProgress, dossierSheet, dossierSteps, managerPeople, migratePieceKeys, missingBeforeSigning, nonConvictionDeclaration, powerOfAttorney, requiredPieces, SEAT_LABELS,
+  type Piece, type SciDossier, type SeatType, type StepKey,
 } from '../domain/sciDossier.ts';
 import { SCI_STATUS_LABELS, type SciDossierRow, type SciPiece } from '../data/sciDossiers.ts';
 import { SOCIETY_OFFER } from '../domain/plans.ts';
@@ -20,7 +20,11 @@ import { Button, Checkbox, Help, NumberInput, PageHeader, Select, TextArea, Text
 import { href, navigate, useRoute } from '../ui/router.ts';
 import { openDocument, useUpload } from './rental/Documents.tsx';
 import { AddressInput } from '../ui/AddressInput.tsx';
+import { CityInput } from '../ui/CityInput.tsx';
 import { searchCompanies, type CompanyHit } from '../domain/companyLookup.ts';
+import { companyPatch, identityPatch, pieceFound, type PieceData } from '../../supabase/functions/_shared/identityDoc.ts';
+import { RECEIPT_MAX_BYTES, type ReceiptMedia } from '../../supabase/functions/_shared/receipt.ts';
+import { base64, shrinkImage } from './rental/receiptRead.ts';
 
 /** Début d'activité proposé : délai habituel entre le questionnaire et l'immatriculation (signature, annonce, greffe). */
 const START_DELAY_DAYS = 21;
@@ -44,6 +48,7 @@ function normalize(raw: Partial<SciDossier> | null | undefined): SciDossier | nu
   const names = d.partners.map(fullName);
   const third = d.managers.find((m) => !names.includes(m));
   if (third && !d.thirdManager) d.thirdManager = { ...emptyThird(), lastName: third };
+  d.pieceDocs = migratePieceKeys(d.pieceDocs);
   return d;
 }
 function loadLocal(): SciDossier | null {
@@ -58,20 +63,63 @@ function Errors({ list }: { list?: string[] }) {
   return <div className="note note-warn"><p><strong>À compléter :</strong></p><ul>{list.map((e) => <li key={e}>{e}</li>)}</ul></div>;
 }
 
+/**
+ * Lecture automatique d'une pièce (photo ou PDF) : pièce d'identité ou justificatif de domicile pour une personne, Kbis pour
+ * une société. Le document est lu puis oublié (il n'est pas rangé : les pièces se déposent à l'étape « Envoi du dossier »).
+ */
+function PieceReader({ kbis, onRead }: { kbis?: boolean; onRead: (p: PieceData) => void }) {
+  const { repo } = useStore();
+  const ref = useRef<HTMLInputElement>(null);
+  const [state, setState] = useState<{ busy?: boolean; msg?: string; warn?: boolean }>({});
+  const read = async (f: File) => {
+    setState({ busy: true, msg: 'Lecture du document…' });
+    try {
+      const pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+      const file = pdf ? f : await shrinkImage(f);
+      if (!file) throw new Error('Format de photo non lu par ce navigateur (HEIC ?) : reprenez la photo en JPEG.');
+      if (file.size > RECEIPT_MAX_BYTES) throw new Error('Document trop lourd pour la lecture automatique (4 Mo au plus).');
+      const p = await repo.platform.readPiece({ data: await base64(file), media_type: pdf ? 'application/pdf' : (file.type || 'image/jpeg') as ReceiptMedia });
+      if (kbis && p.type !== 'kbis') { setState({ msg: 'Ce document ne ressemble pas à un extrait Kbis : rien n’a été rempli.', warn: true }); return; }
+      if (!kbis && p.type === 'kbis') { setState({ msg: 'C’est un Kbis : déposez-le dans la fiche de la société associée. Rien n’a été rempli.', warn: true }); return; }
+      const found = pieceFound(p);
+      if (!found.length) { setState({ msg: 'Aucune information lue sur ce document : remplissez les champs à la main.', warn: true }); return; }
+      onRead(p);
+      setState({ msg: `Rempli depuis le document : ${found.join(', ')}. Vérifiez chaque champ avant de continuer.` });
+    } catch (e) {
+      setState({ msg: describeError(e), warn: true });
+    }
+  };
+  return (
+    <div className="field-full piece-reader">
+      <Button size="sm" disabled={state.busy} onClick={() => ref.current?.click()}>
+        {kbis ? 'Remplir depuis le Kbis (photo ou PDF)' : 'Remplir depuis une pièce d’identité ou un justificatif de domicile'}
+      </Button>
+      <input ref={ref} type="file" hidden accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" aria-label={kbis ? 'Kbis à lire' : 'Pièce à lire'}
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void read(f); }} />
+      <p className={`small ${state.warn ? 'field-error' : 'muted'}`}>{state.msg ?? (kbis
+        ? 'Dénomination, forme, capital, siège, greffe, SIREN et représentant sont recopiés du Kbis.'
+        : 'Nom, prénoms, naissance et nationalité sont recopiés de la pièce d’identité ; l’adresse, du justificatif de domicile.')}</p>
+    </div>
+  );
+}
+
 function IdentityFields({ p, onChange, filiation, address = true }: {
-  p: { civility: Partner['civility']; firstName: string; lastName: string; birthName?: string; birthDate: string; birthPlace: string; nationality: string; address: string; fatherName?: string; motherName?: string };
+  p: { civility: Partner['civility']; firstName: string; lastName: string; birthName?: string; birthDate: string; birthPlace: string; nationality: string; address: string; fatherName?: string; motherName?: string; hideAddress?: boolean };
   onChange: (patch: Partial<ThirdManager>) => void; filiation?: boolean; address?: boolean;
 }) {
   return (
     <div className="grid">
+      <PieceReader onRead={(x) => { const patch = identityPatch(x); if (!address) delete patch.address; onChange(patch); }} />
       <Select label="Civilité" value={p.civility} onChange={(v) => onChange({ civility: v ?? 'M.' })} options={[['M.', 'M.'], ['Mme', 'Mme']]} />
       <TextInput label="Prénom" value={p.firstName} onChange={(v) => onChange({ firstName: v })} maxLength={80} hint="Tous les prénoms, comme sur la pièce d’identité." />
       <TextInput label="Nom" value={p.lastName} onChange={(v) => onChange({ lastName: v })} maxLength={80} />
       <TextInput label="Nom de naissance (s’il diffère)" value={p.birthName ?? ''} onChange={(v) => onChange({ birthName: v || undefined })} maxLength={80} />
       <TextInput label="Date de naissance" type="date" value={p.birthDate} onChange={(v) => onChange({ birthDate: v })} />
-      <TextInput label="Lieu de naissance" value={p.birthPlace} onChange={(v) => onChange({ birthPlace: v })} maxLength={120} hint="Commune et département, ou pays." placeholder="Ex. Vincennes (94)" />
+      <CityInput label="Lieu de naissance" value={p.birthPlace} onChange={(v) => onChange({ birthPlace: v })} hint="Tapez la commune et choisissez-la ; né à l’étranger : « ville (pays) »." placeholder="Ex. Vincennes (94)" />
       <TextInput label="Nationalité" value={p.nationality} onChange={(v) => onChange({ nationality: v })} maxLength={60} />
       {address && <AddressInput label="Adresse" wide value={p.address} onChange={(v) => onChange({ address: v })} maxLength={240} />}
+      {address && <div className="field-full"><Checkbox label="Confidentialité : ne pas publier mon domicile au registre" checked={!!p.hideAddress} onChange={(v) => onChange({ hideAddress: v })} />
+        <p className="small muted">Depuis la loi du 13 juin 2024, les associés et dirigeants d’une SCI peuvent demander que leur adresse ne soit pas visible au registre. Les statuts signés la contiennent toujours. Une version où elle est masquée est alors déposée pour la publication.</p></div>}
       {filiation && <>
         <TextInput label="Nom et prénom du père" value={p.fatherName ?? ''} onChange={(v) => onChange({ fatherName: v })} maxLength={120} />
         <TextInput label="Nom de naissance et prénom de la mère" value={p.motherName ?? ''} onChange={(v) => onChange({ motherName: v })} maxLength={120} />
@@ -125,6 +173,7 @@ function PartnerFields({ p, k, onChange, onRemove }: { p: Partner; k: number; on
       {company ? (
         <div className="grid">
           <CompanySearch onPick={(h) => setC({ name: h.name, siren: h.siren, form: h.form || c.form, seat: h.seat || c.seat, representative: h.representative || c.representative, representativeRole: h.representativeRole || c.representativeRole })} />
+          <PieceReader kbis onRead={(x) => setC(companyPatch(x))} />
           <TextInput label="Dénomination de la société associée" value={c.name} onChange={(v) => setC({ name: v })} maxLength={120} />
           <TextInput label="Forme juridique" value={c.form} onChange={(v) => setC({ form: v })} maxLength={60} placeholder="Ex. SARL, SAS, SCI" />
           <NumberInput label="Capital de la société associée" suffix="€" value={c.capital} onChange={(v) => setC({ capital: v ?? 0 })} />
@@ -431,14 +480,15 @@ export function SciStatutesPage() {
     downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), doc.fileName);
   }
 
-  async function statutesPdf() {
+  async function statutesPdf(occulted = false) {
     setBusy(true);
     try {
       const credit = await repo.platform.useSciCredit(d.name).catch((e) => { notify(describeError(e), 'error'); return null; });
       if (!credit) return;
       if (!credit.ok) { setToPay(true); return; }
       setToPay(false);
-      await savePdf(buildStatutes(d), `${d.name.trim()} – statuts – modèle Immo-Zen ${STATUTES_MODEL_VERSION}${pending.length ? ' – clauses en cours de validation' : ''}`, true);
+      await savePdf(buildStatutes(d, { occulted }), `${d.name.trim()} – statuts${occulted ? ' – version occultée pour le dépôt' : ''} – modèle Immo-Zen ${STATUTES_MODEL_VERSION}`, true);
+      if (occulted) return;
       if (!d.done?.statuts) { const x = { ...d, done: { ...(d.done ?? {}), statuts: new Date().toISOString().slice(0, 10) }, savedAt: Date.now() }; setD(x); sync(x); }
     } finally { setBusy(false); }
   }
@@ -471,6 +521,38 @@ export function SciStatutesPage() {
     const doc = data.documents?.find((x) => x.id === p.doc);
     if (doc) void openDocument(repo, doc).catch((e) => notify(describeError(e), 'error'));
     else void repo.fileUrl(p.path, 60).then((u) => window.open(u, '_blank')).catch((e) => notify(describeError(e), 'error'));
+  }
+
+  /** Modèle prérempli à signer, pour les pièces qu'Immo-Zen fournit (pouvoir, déclaration du gérant). */
+  function template(x: Piece) {
+    if (x.key === 'pouvoir') return <Button size="sm" variant="ghost" onClick={() => void savePdf(powerOfAttorney(d), `${d.name.trim()} – pouvoir – Immo-Zen`)}>Modèle à signer (PDF)</Button>;
+    if (x.key.startsWith('dnc-')) { const g = x.key.slice(4); return <Button size="sm" variant="ghost" onClick={() => void savePdf(nonConvictionDeclaration(d, g), `${d.name.trim()} – déclaration du gérant`)}>Modèle prérempli (PDF)</Button>; }
+    return null;
+  }
+
+  /** Pièces à déposer : celles d'une étape, ou toutes (filter). Le dossier est complet avant la signature des statuts. */
+  function piecesBlock(filter: (x: Piece) => boolean, title = 'Pièces à déposer') {
+    const pieces = requiredPieces(d).filter(filter);
+    if (!pieces.length) return null;
+    const have = d.pieceDocs ?? {};
+    const missing = pieces.filter((x) => !x.optional && !have[x.key]);
+    return (
+      <div className="sci-pieces-block">
+        <h3>{title} {missing.length ? <span className="muted small">({pieces.filter((x) => have[x.key]).length}/{pieces.length})</span> : <span className="pill pill-ok">complet</span>}</h3>
+        <ul className="sci-pieces">
+          {pieces.map((x) => (
+            <li key={x.key} className={have[x.key] ? 'ok' : ''}>
+              <div><strong>{x.label}</strong>{x.optional && <span className="muted small"> (facultatif)</span>}{x.detail && <p className="small muted">{x.detail}</p>}</div>
+              <div className="row">
+                {template(x)}
+                {have[x.key] && <><span className="pill pill-ok">Déposée</span><Button size="sm" variant="ghost" onClick={() => openPiece(have[x.key]!)}>Ouvrir</Button></>}
+                <Button size="sm" disabled={busy || sent} onClick={() => { setPieceKey(x.key); pieceRef.current?.click(); }}>{have[x.key] ? 'Remplacer' : 'Déposer'}</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
   }
 
   async function send() {
@@ -520,7 +602,7 @@ export function SciStatutesPage() {
             <span>Rédigés par votre avocat ou notaire : déposez-les, Immo-Zen prépare le reste du dossier et suit les formalités.</span>
           </label>
         </div>
-        <p className="small muted">Immo-Zen ne donne pas de conseil juridique ou fiscal personnalisé. Pour une situation particulière (apport d’un bien, démembrement, clauses sur mesure), faites relire votre dossier par un avocat ou un notaire. Frais légaux en plus : annonce légale, greffe (60,38 €).</p>
+        <p className="small muted">Immo-Zen ne donne pas de conseil juridique ou fiscal personnalisé. L’apport d’un immeuble passe par un notaire. Frais légaux en plus : annonce légale, greffe (60,38 €).</p>
       </>
     ); break;
     case 'societe': body = (
@@ -622,19 +704,37 @@ export function SciStatutesPage() {
               <legend>Qui détient {fullName(p)} ?</legend>
               {(p.controllers ?? []).map((c, j) => {
                 const setCtl = (patch: Partial<Controller>) => setPartner(k, { controllers: (p.controllers ?? []).map((x, i) => (i === j ? { ...x, ...patch } : x)) });
+                const known = d.partners.filter((x) => !isCompany(x) && x.lastName.trim());
                 return (
                   <div className="grid" key={j}>
+                    {known.length > 0 && (
+                      <Select label="Reprendre l’identité d’un associé" value="" allowEmpty="Choisir…" wide
+                        onChange={(v) => { const x = known.find((y) => fullName(y) === v); if (x) setCtl({ name: fullName(x), birthDate: x.birthDate, birthPlace: x.birthPlace, nationality: x.nationality, address: x.address }); }}
+                        options={known.map((x) => [fullName(x), fullName(x)] as [string, string])} hint="Si cette personne est déjà associée de la SCI, ses informations sont recopiées." />
+                    )}
+                    <PieceReader onRead={(x) => {
+                      const id = identityPatch(x);
+                      const name = x.lastName ? `${x.civility ? x.civility + ' ' : ''}${x.firstName ?? ''} ${x.lastName.toUpperCase()}`.replace(/\s+/g, ' ').trim() : undefined;
+                      setCtl({ ...(name ? { name } : {}), ...(id.birthDate ? { birthDate: id.birthDate } : {}), ...(id.birthPlace ? { birthPlace: id.birthPlace } : {}),
+                        ...(id.nationality ? { nationality: id.nationality } : {}), ...(id.address ? { address: id.address } : {}) });
+                    }} />
                     <TextInput label="Nom et prénom" value={c.name} onChange={(v) => setCtl({ name: v })} maxLength={120} />
                     <NumberInput label="Part détenue dans cette société" suffix="%" value={c.pct} onChange={(v) => setCtl({ pct: v ?? 0 })} />
                     <TextInput label="Date de naissance" type="date" value={c.birthDate} onChange={(v) => setCtl({ birthDate: v })} />
-                    <TextInput label="Lieu de naissance" value={c.birthPlace} onChange={(v) => setCtl({ birthPlace: v })} maxLength={120} />
+                    <CityInput label="Lieu de naissance" value={c.birthPlace} onChange={(v) => setCtl({ birthPlace: v })} placeholder="Ex. Vincennes (94)" />
                     <TextInput label="Nationalité" value={c.nationality} onChange={(v) => setCtl({ nationality: v })} maxLength={60} />
                     <AddressInput label="Adresse" wide value={c.address} onChange={(v) => setCtl({ address: v })} maxLength={240} />
                     <Button size="sm" variant="ghost" onClick={() => setPartner(k, { controllers: (p.controllers ?? []).filter((_, i) => i !== j) })}>Retirer</Button>
                   </div>
                 );
               })}
-              <Button size="sm" onClick={() => setPartner(k, { controllers: [...(p.controllers ?? []), emptyController()] })}>Ajouter une personne</Button>
+              {!(p.controllers ?? []).length && <p className="small">Indiquez la ou les personnes physiques qui détiennent plus de 25 % de {fullName(p)}. Si personne ne dépasse 25 %, indiquez son dirigeant ({p.company?.representative || 'représentant légal'}).</p>}
+              <Button size="sm" onClick={() => {
+                const rep = p.company?.representative.trim() ?? '';
+                const same = d.partners.find((x) => !isCompany(x) && fullName(x).toLowerCase() === rep.toLowerCase());
+                const first = !(p.controllers ?? []).length;
+                setPartner(k, { controllers: [...(p.controllers ?? []), { ...emptyController(), ...(first && same ? { name: fullName(same), birthDate: same.birthDate, birthPlace: same.birthPlace, nationality: same.nationality, address: same.address } : first && rep ? { name: rep } : {}) }] });
+              }}>Ajouter une personne</Button>
             </fieldset>
           ))}
           <h3>Bénéficiaires effectifs à déclarer</h3>
@@ -678,9 +778,10 @@ export function SciStatutesPage() {
         )}
         <div className="actions-row">
           <Button variant="primary" disabled={busy || allErrors.length > 0 || (pending.length > 0 && !isAdmin)} onClick={() => void statutesPdf()}>Télécharger les statuts (PDF)</Button>
+          {confidentialAddresses(d).length > 0 && <Button disabled={busy || allErrors.length > 0 || (pending.length > 0 && !isAdmin)} onClick={() => void statutesPdf(true)}>Version à adresses masquées (PDF)</Button>}
           <Button disabled={busy} onClick={() => void savePdf(dossierSheet(d), `${d.name.trim()} – dossier d’immatriculation – Immo-Zen`)}>Fiche du dossier (PDF)</Button>
         </div>
-        <Help>Statuts types complétés à partir de vos réponses, sans conseil juridique ni fiscal personnalisé. Relisez-les avant de les signer.</Help>
+        <Help>Statuts types validés par un avocat, complétés à partir de vos réponses (sans conseil juridique ni fiscal personnalisé).</Help>
       </>
     ); break;
     case 'apports': body = (
@@ -702,35 +803,20 @@ export function SciStatutesPage() {
       <>
         <p>Chaque associé paraphe chaque page et signe avec la mention « Bon pour acceptation des présents statuts ». Une société associée signe par son représentant. Un gérant non associé ajoute « Bon pour acceptation des fonctions de gérant ».</p>
         <p className="small muted">Nombre d’originaux : un par associé, un pour le dépôt et un pour les archives de la société.</p>
-        <DoneToggle d={d} k="signature" set={set} label="Statuts signés" />
+        {piecesBlock((x) => x.key !== 'statuts', 'Avant de signer : pièces du dossier')}
+        {missingBeforeSigning(d).length > 0 && !d.done?.signature
+          ? <p className="note note-warn">Déposez d’abord les {missingBeforeSigning(d).length} pièce(s) manquante(s) : le dossier doit être complet avant la signature, pour ne rien avoir à refaire ensuite.</p>
+          : <DoneToggle d={d} k="signature" set={set} label="Statuts signés" />}
       </>
     ); break;
     case 'envoi': {
-      const pieces = requiredPieces(d);
-      const have = d.pieceDocs ?? {};
-      const missing = pieces.filter((x) => !x.optional && !have[x.key]);
+      const missing = requiredPieces(d).filter((x) => !x.optional && !d.pieceDocs?.[x.key]);
       const statutesReady = !!d.done?.statuts;
       const blocked = allErrors.length > 0 || missing.length > 0 || !statutesReady || (pending.length > 0 && !isAdmin && d.mode === 'modele');
       body = sent ? <Tracking row={row!} /> : (
         <>
-          <p>Immo-Zen s’occupe du reste : relecture, publication de l’annonce légale, dépôt au guichet unique en votre nom, réponses au greffe et suivi jusqu’au Kbis. Déposez les pièces signées ci-dessous.</p>
-          <div className="actions-row">
-            <Button size="sm" onClick={() => void savePdf(powerOfAttorney(d), `${d.name.trim()} – pouvoir – Immo-Zen`)}>Pouvoir à signer (PDF)</Button>
-            {managerPeople(d).map((g) => <Button key={g.name} size="sm" onClick={() => void savePdf(nonConvictionDeclaration(d, g.name), `${d.name.trim()} – déclaration du gérant`)}>Déclaration de non-condamnation de {g.name} (PDF)</Button>)}
-          </div>
-          <input ref={pieceRef} type="file" accept="application/pdf,image/jpeg,image/png,image/heic,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadPiece(f); }} />
-          <h3>Pièces {missing.length ? <span className="muted small">({pieces.filter((x) => have[x.key]).length}/{pieces.length})</span> : <span className="pill pill-ok">complet</span>}</h3>
-          <ul className="sci-pieces">
-            {pieces.map((x) => (
-              <li key={x.key} className={have[x.key] ? 'ok' : ''}>
-                <div><strong>{x.label}</strong>{x.optional && <span className="muted small"> (facultatif)</span>}{x.detail && <p className="small muted">{x.detail}</p>}</div>
-                <div className="row">
-                  {have[x.key] && <><span className="pill pill-ok">Déposée</span><Button size="sm" variant="ghost" onClick={() => openPiece(have[x.key]!)}>Ouvrir</Button></>}
-                  <Button size="sm" disabled={busy} onClick={() => { setPieceKey(x.key); pieceRef.current?.click(); }}>{have[x.key] ? 'Remplacer' : 'Déposer'}</Button>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <p>Immo-Zen s’occupe du reste : relecture, publication de l’annonce légale, dépôt au guichet unique en votre nom, réponses au greffe et suivi jusqu’au Kbis. Il ne reste en principe qu’à déposer les statuts signés : les autres pièces ont été demandées au fil des étapes.</p>
+          {piecesBlock(() => true, 'Pièces du dossier')}
           {!statutesReady && <p className="note note-warn">Générez d’abord vos statuts (étape « Statuts »), puis déposez-les signés.</p>}
           <Errors list={allErrors} />
           <div className="note">
@@ -778,6 +864,10 @@ export function SciStatutesPage() {
           {sentBack && cur.key === 'envoi' && <p className="note" role="status">Paiement transmis : le dossier part chez Immo-Zen dès que Stripe confirme le paiement (quelques secondes par carte). Vous recevrez un e-mail à chaque étape.</p>}
           {sent && cur.phase === 'saisie' && <p className="note">Dossier envoyé à Immo-Zen : pour corriger une information, écrivez à contact@immo-zen.fr.</p>}
           {body}
+          {(cur.key === 'siege' || cur.key === 'associes' || cur.key === 'gerance' || cur.key === 'apports') && !sent && (
+            <>{piecesBlock((x) => x.step === cur.key)}<p className="small muted">Vous pouvez aussi les déposer plus tard : elles sont toutes demandées avant la signature des statuts.</p></>
+          )}
+          <input ref={pieceRef} type="file" accept="application/pdf,image/jpeg,image/png,image/heic,image/webp" hidden aria-label="Pièce à déposer" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadPiece(f); }} />
           {nav}
           {cur.key === 'depart' && (
             <p className="small"><Button size="sm" variant="ghost" onClick={() => { localStorage.removeItem(KEY); const x = { ...fresh(), savedAt: Date.now() }; setD(x); sync(x); }}>Recommencer un nouveau dossier</Button></p>

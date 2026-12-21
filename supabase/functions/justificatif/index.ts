@@ -1,10 +1,12 @@
-// Immo-Zen – lecture d'un justificatif de dépense (photo d'un ticket de caisse, facture PDF) pour préremplir une ligne de dépense
-// (Supabase Edge Function, Deno). Le fichier est lu par Claude puis oublié : il n'est ni enregistré ni journalisé ici
+// Immo-Zen – lecture d'un justificatif de dépense (photo d'un ticket de caisse, facture PDF) pour préremplir une ligne de dépense,
+// ou (kind « piece ») d'une pièce du dossier de création de SCI (pièce d'identité, justificatif de domicile, Kbis) pour préremplir
+// le questionnaire (Supabase Edge Function, Deno). Le fichier est lu par Claude puis oublié : il n'est ni enregistré ni journalisé ici
 // (le justificatif est rangé dans Documents par l'application, une fois la dépense validée).
 // Secrets : ANTHROPIC_API_KEY (obligatoire pour cette fonction), RECEIPT_MODEL (défaut claude-haiku-5-5),
 // ASSISTANT_DAILY_LIMIT (plafond unique qui remplace le quota par formule, partagé avec l'assistant et la lecture d'annonces).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { assistantDailyLimit } from '../_shared/assistantQuota.ts';
+import { PIECE_AI_PROMPT, PIECE_AI_SCHEMA, sanitizePiece } from '../_shared/identityDoc.ts';
 import { RECEIPT_AI_PROMPT, RECEIPT_AI_SCHEMA, RECEIPT_MAX_BYTES, RECEIPT_MEDIA, sanitizeReceipt, type ReceiptMedia } from '../_shared/receipt.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
@@ -16,7 +18,7 @@ const cors = {
 const reply = (status: number, body: Record<string, unknown>) => Response.json(body, { status, headers: cors });
 
 /** Lecture par Claude : image ou PDF, réponse au format JSON imposé (sorties structurées), vérifiée avant usage. */
-async function aiRead(data: string, media: ReceiptMedia, key: string): Promise<Record<string, unknown> | null> {
+async function aiRead(data: string, media: ReceiptMedia, key: string, piece: boolean): Promise<Record<string, unknown> | null> {
   const file = media === 'application/pdf'
     ? { type: 'document', source: { type: 'base64', media_type: media, data } }
     : { type: 'image', source: { type: 'base64', media_type: media, data } };
@@ -27,9 +29,9 @@ async function aiRead(data: string, media: ReceiptMedia, key: string): Promise<R
     body: JSON.stringify({
       model: env('RECEIPT_MODEL') || 'claude-haiku-5-5',
       max_tokens: 4000,
-      system: RECEIPT_AI_PROMPT,
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: RECEIPT_AI_SCHEMA } },
-      messages: [{ role: 'user', content: [file, { type: 'text', text: 'Lis ce justificatif de dépense.' }] }],
+      system: piece ? PIECE_AI_PROMPT : RECEIPT_AI_PROMPT,
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: piece ? PIECE_AI_SCHEMA : RECEIPT_AI_SCHEMA } },
+      messages: [{ role: 'user', content: [file, { type: 'text', text: piece ? 'Lis cette pièce.' : 'Lis ce justificatif de dépense.' }] }],
     }),
   });
   if (!res.ok) { console.error('justificatif ia', res.status, (await res.text()).slice(0, 200)); return null; }
@@ -49,7 +51,8 @@ Deno.serve(async (req) => {
   const { data: auth } = await sb.auth.getUser(req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '');
   if (!auth.user) return reply(401, { error: 'Session expirée : reconnectez-vous.' });
 
-  const body = await req.json().catch(() => ({})) as { data?: unknown; media_type?: unknown };
+  const body = await req.json().catch(() => ({})) as { data?: unknown; media_type?: unknown; kind?: unknown };
+  const piece = body.kind === 'piece';
   const media = RECEIPT_MEDIA.includes(body.media_type as ReceiptMedia) ? body.media_type as ReceiptMedia : null;
   const data = typeof body.data === 'string' ? body.data.replace(/^data:[^,]*,/, '') : '';
   if (!media || !data || !/^[A-Za-z0-9+/]+=*$/.test(data.slice(0, 200))) return reply(400, { error: 'Fichier illisible : photo (JPEG, PNG, WebP) ou PDF attendu.' });
@@ -63,7 +66,7 @@ Deno.serve(async (req) => {
   const { data: allowed, error: qErr } = await sb.rpc('iz_assistant_take', { p_user: auth.user.id, p_limit: limit });
   if (!qErr && allowed === false) return reply(429, { error: `Limite de ${limit} lectures automatiques par jour atteinte : complétez les lignes à la main, ou réessayez demain.` });
 
-  const raw = await aiRead(data, media, key).catch((e) => { console.error('justificatif', e instanceof Error ? e.message : e); return null; });
-  if (!raw) return reply(502, { error: 'Lecture automatique impossible pour ce fichier : complétez la ligne à la main.' });
-  return reply(200, { receipt: sanitizeReceipt(raw) });
+  const raw = await aiRead(data, media, key, piece).catch((e) => { console.error('justificatif', e instanceof Error ? e.message : e); return null; });
+  if (!raw) return reply(502, { error: piece ? 'Lecture automatique impossible pour ce document : remplissez les champs à la main.' : 'Lecture automatique impossible pour ce fichier : complétez la ligne à la main.' });
+  return reply(200, piece ? { piece: sanitizePiece(raw) } : { receipt: sanitizeReceipt(raw) });
 });

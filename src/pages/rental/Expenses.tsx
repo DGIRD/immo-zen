@@ -156,7 +156,7 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
       <PageHeader title="Dépenses" subtitle="Dépenses par bien, avec justificatif, part récupérable et nature (charge, immobilisation, capital, trésorerie)."
         actions={<>
           <Button disabled={!owned.length} onClick={() => setScanning(true)} title="Photo d’un ticket de caisse ou factures (PDF, photos), plusieurs à la fois : une ligne de dépense par document">Scanner un ticket ou une facture</Button>
-          <Button disabled={!owned.length} onClick={() => setImporting(true)} title="Dépenses et loyers du même relevé, en une fois">Importer un relevé (Excel, CSV)</Button>
+          {owned.length > 0 && <Button onClick={() => setImporting(true)} title="Dépenses et loyers du même relevé, en une fois">Importer un relevé (Excel, CSV)</Button>}
           <Button variant="primary" disabled={!owned.length} title={owned.length ? undefined : 'Ajoutez d’abord un bien dans Mes biens'} onClick={() => setEdit('new')}>Ajouter une dépense</Button>
         </>} />
       <div className="figures">

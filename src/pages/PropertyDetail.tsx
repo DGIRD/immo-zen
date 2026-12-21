@@ -90,6 +90,7 @@ export function PropertyDetailPage({ id }: { id: string }) {
     </Section>
   );
 
+  const nearlyBought = p.status === 'offre_acceptee' || p.status === 'sous_compromis';
   return (
     <>
       <p className="crumbs"><a href={href(owned ? '/biens' : '/prospection')}>{owned ? 'Mes biens' : 'Prospection'}</a></p>
@@ -97,10 +98,7 @@ export function PropertyDetailPage({ id }: { id: string }) {
         title={p.title}
         subtitle={<>{[TYPE_LABELS[p.property_type], p.surface ? `${number(p.surface)} m²` : null, p.rooms ? `${p.rooms} pièces` : null, [p.zip, p.city].filter(Boolean).join(' ') || null].filter(Boolean).join(', ')}</>}
         actions={<>
-          {owned
-            ? <Button onClick={() => navigate(`/bien/${p.id}/modifier`)}>Modifier</Button>
-            : <Button onClick={() => navigate(`/bien/${p.id}/modifier`)}>Modifier la fiche et la simulation</Button>}
-          {!owned && p.status !== 'archive' && <Button variant="primary" onClick={() => void actions.setStatus(p, 'acquis')}>Marquer comme acquis</Button>}
+          {/* « Plus » d'abord : sur téléphone il passe dans « … », l'action principale (la dernière) reste visible */}
           <details className="menu menu-right">
             <summary className="btn btn-secondary">Plus</summary>
             <div className="menu-list">
@@ -110,6 +108,12 @@ export function PropertyDetailPage({ id }: { id: string }) {
               <button type="button" className="danger" onClick={async () => { if (await actions.del(p)) navigate(owned ? '/biens' : '/prospection'); }}>Supprimer</button>
             </div>
           </details>
+          {/* une seule action principale : « Marquer comme acquis » une fois l'offre acceptée, sinon la modification */}
+          {owned
+            ? <Button variant="primary" onClick={() => navigate(`/bien/${p.id}/modifier`)}>Modifier</Button>
+            : nearlyBought
+              ? <><Button onClick={() => navigate(`/bien/${p.id}/modifier`)}>Modifier la fiche et la simulation</Button><Button variant="primary" onClick={() => void actions.setStatus(p, 'acquis')}>Marquer comme acquis</Button></>
+              : <>{p.status !== 'archive' && <Button onClick={() => void actions.setStatus(p, 'acquis')}>Marquer comme acquis</Button>}<Button variant="primary" onClick={() => navigate(`/bien/${p.id}/modifier`)}>Modifier la fiche et la simulation</Button></>}
         </>}
       />
 

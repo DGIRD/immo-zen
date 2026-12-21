@@ -923,6 +923,8 @@ h1 .info-tip, h2 .info-tip, h3 .info-tip { margin-left: .5rem; }
 .account-toggle { display: inline-flex; align-items: center; gap: .45rem; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: .2rem .6rem .2rem .2rem; cursor: pointer; font: inherit; font-size: .88rem; max-width: 260px; }
 .account-toggle:hover { border-color: var(--line-strong); }
 .account-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* en-tête allégé : l'initiale suffit sur un écran moyen */
+@media (max-width: 1500px) { .account-email { display: none; } }
 .avatar { position: relative; display: inline-grid; place-items: center; width: 1.85rem; height: 1.85rem; border-radius: 50%; background: var(--sapin); color: var(--surface); font-weight: 700; font-size: .85rem; flex: none; }
 .avatar::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: .55rem; height: .55rem; border-radius: 50%; border: 2px solid var(--surface); background: var(--vert); }
 .avatar.sync-offline::after, .avatar.sync-error::after { background: var(--brique); }
@@ -954,6 +956,8 @@ h1 .info-tip, h2 .info-tip, h3 .info-tip { margin-left: .5rem; }
 @media (max-width: 900px) {
   .nav-mobile-only { display: block; }
   .nav-desktop-only { display: none; }
+  /* les menus sont dans la barre du bas : le tiroir ne les répète pas */
+  .sidenav .nav-group:not(.nav-mobile-only) { display: none; }
   .nav-group-title .nav-mobile-only { display: inline; }
   .topbar { padding: .45rem .75rem; gap: .5rem; }
   .account-email, .topbar .add-menu { display: none; }
@@ -969,7 +973,8 @@ h1 .info-tip, h2 .info-tip, h3 .info-tip { margin-left: .5rem; }
   .bottom-add-list { position: absolute; bottom: 3.4rem; left: 50%; transform: translateX(-50%); min-width: 220px; }
   .bottom-add-list a { flex-direction: row; padding: .65rem .8rem; }
   .content { padding-bottom: 6rem; }
-  .toasts { bottom: 4.8rem; }
+  /* en haut sur téléphone : ne cache ni la barre du bas ni le bas du contenu */
+  .toasts { top: 4.2rem; bottom: auto; left: .75rem; right: .75rem; max-width: none; }
   .page-header .page-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
   .page-header .btn { padding: .35rem .6rem; font-size: .85rem; }
 }
@@ -1163,9 +1168,15 @@ main.content:focus { outline: none; }
 .field > small { font-size: .82rem; line-height: 1.4; }
 .step-nav { display: flex; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin: 1.25rem 0 .5rem; }
 .step-nav .btn-primary { margin-left: auto; }
-/* tableau de bord : « Bien démarrer », puis « À faire », puis les chiffres */
+/* tableau de bord : « Bien démarrer », puis les chiffres clés, puis « À faire » (sur téléphone, « À faire » d'abord) */
 .dashboard > .start-list { order: -2; }
-.dashboard > .dash-actions { order: -1; margin-bottom: 1rem; }
+/* « Bien démarrer » compact : barre de progression, étapes faites masquées */
+.start-progress { height: 6px; border-radius: 3px; background: var(--mousse); margin: .5rem 0 .1rem; overflow: hidden; }
+.start-progress > span { display: block; height: 100%; background: var(--sapin); border-radius: 3px; transition: width .3s; }
+.start-list li.done { display: none; }
+.dashboard > .next-step, .dashboard > .figures-main, .dashboard > .dash-actions { order: -1; }
+.dashboard > .dash-actions { margin-bottom: 1rem; }
+@media (max-width: 760px) { .dashboard > .figures-main { order: 0; } }
 /* graphique encaissements / dépenses */
 .cash-chart { margin: 0; }
 .cash-legend { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; font-size: .85rem; margin-bottom: .4rem; }
@@ -1349,3 +1360,36 @@ fieldset.partner legend { font-weight: 600; display: flex; gap: .6rem; align-ite
 .sci-dismember { margin-top: 1.5rem; }
 .sci-explain ul { margin: .25rem 0 .5rem; padding-left: 1.1rem; }
 .sci-explain li { margin: .3rem 0; }
+
+/* ---------- ergonomie, lot 2 (21/12/2026) : hiérarchie des écrans */
+/* sous-onglets du menu sous le titre de la page */
+.page-header + .section-tabs { margin-top: -.25rem; margin-bottom: 1rem; }
+@media (max-width: 760px) {
+  /* onglets plus larges que l'écran : bord droit estompé pour signaler le défilement */
+  .tabs { mask-image: linear-gradient(to right, #000 90%, transparent); scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  /* chiffres clés en nombre impair : le dernier prend toute la largeur (pas de case vide) */
+  .figures > .figure:last-child:nth-child(odd) { grid-column: 1 / -1; border-right: 0; }
+  /* « À faire » : lignes faciles à toucher */
+  .agenda li { min-height: 44px; padding: .6rem 0; }
+}
+
+/* ---------- système de design, lot 4 (21/12/2026)
+   Jetons communs : espacements sur une échelle de 4 px, tailles de texte, une seule famille de cartes.
+   Couleurs : l'ocre et la brique restent réservées aux signaux (à surveiller, négatif), jamais à la décoration. */
+:root {
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --text-xs: 12px; --text-sm: 14px; --text-md: 15px; --text-lg: 18px; --text-xl: 24px; --text-2xl: 32px;
+  --card-border: 1px solid var(--line);
+  --card-accent: 3px solid var(--sapin);
+}
+/* menu latéral : une icône par menu, les mêmes que la barre du bas */
+.sidenav .nav-group:not(.nav-mobile-only) a { justify-content: flex-start; gap: var(--space-3); }
+.nav-icon { width: 1.15rem; height: 1.15rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+.sidenav a.active .nav-icon { opacity: 1; }
+/* états vides : un pictogramme au trait, pour ne pas ressembler à une page cassée */
+.empty-art { display: block; width: 64px; height: 64px; margin: 0 auto var(--space-3); fill: none; stroke: var(--sapin); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.empty-art circle { fill: var(--mousse); stroke: none; }
+/* bandeau de démonstration : une ligne discrète */
+.demo-banner { padding: var(--space-1) var(--space-4); font-size: var(--text-xs); }
+@media (max-width: 760px) { .demo-banner .demo-detail { display: none; } }
