@@ -177,8 +177,8 @@ export function FiscalPage() {
             <select value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="Année des revenus">{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
           </label>
           {lmnpOwned.length > 0 && <Button onClick={() => setLiasseOpen(true)}>Reprendre la liasse de l’an dernier</Button>}
-          <Button onClick={() => void exportPdf()} disabled={!guide.length}>Dossier PDF</Button>
-          <Button onClick={() => void exportXlsx()} disabled={!boxes.length}>Excel (.xlsx)</Button>
+          {guide.length > 0 && <Button onClick={() => void exportPdf()}>Dossier PDF</Button>}
+          {boxes.length > 0 && <Button onClick={() => void exportXlsx()}>Excel (.xlsx)</Button>}
           <a className="btn btn-secondary" href={href("/documents?categorie=fiscal")}>Documents fiscaux</a>
         </>} />
       {(draft || auto.state === 'saved') && <p className="autosave-line"><AutosaveStatus state={auto.state} savedAt={auto.savedAt} />{draft && <Button size="sm" onClick={() => void saveInputs()}>Enregistrer les saisies</Button>}</p>}

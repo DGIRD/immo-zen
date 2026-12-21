@@ -2668,7 +2668,8 @@ async function main() {
     await p2.getByText(/Enregistré à/).waitFor();
     await p2.goto(url + '#/');
     const sec = p2.locator('section.start-list');
-    await sec.getByText('Lancer la simulation de rentabilité').waitFor();
+    // étape faite : masquée de la liste (barre de progression), toujours présente dans la page
+    await sec.getByText('Lancer la simulation de rentabilité').waitFor({ state: 'attached' });
     await sec.getByText(/Profil : Je cherche mon premier investissement/).waitFor();
     await p2.screenshot({ path: join(out, '65-profil-prospection.png'), fullPage: true });
     await c2.close();
