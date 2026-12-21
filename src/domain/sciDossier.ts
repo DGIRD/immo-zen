@@ -148,27 +148,48 @@ export function beneficialOwners(d: SciDossier): BeneficialOwner[] {
   return managerPeople(d).map((g) => ({ name: g.name, full: 0, usufruct: 0, bare: 0, indirect: 0, reason: 'représentant légal (aucun associé ne dépasse 25 %)' }));
 }
 
-export interface Piece { key: string; label: string; detail?: string; /** Facultative pour le dépôt. */ optional?: boolean }
+export interface Piece {
+  key: string; label: string; detail?: string; /** Facultative pour le dépôt. */ optional?: boolean;
+  /** Étape du questionnaire où la pièce est demandée (toutes, sauf les statuts signés, avant la signature). */
+  step: StepKey;
+}
 
 /** Pièces à réunir pour le dépôt au guichet unique (guide Infogreffe, sociétés civiles). */
 export function requiredPieces(d: SciDossier): Piece[] {
   const out: Piece[] = [];
   out.push(d.partners.some((p) => p.inKind)
-    ? { key: 'statuts', label: 'Statuts signés par tous les associés', detail: 'Apport d’un immeuble : statuts établis ou déposés par acte notarié (copie authentique).' }
-    : { key: 'statuts', label: 'Statuts paraphés, datés et signés par tous les associés' });
-  out.push({ key: 'siege', label: 'Justificatif d’occupation du siège', detail: d.seatType === 'domiciliation' ? 'Contrat de domiciliation signé (il mentionne le numéro d’agrément préfectoral du domiciliataire), ou attestation de domiciliation.' : d.seatType === 'local' ? 'Titre de propriété ou bail du local.' : 'Facture d’énergie, d’eau ou de téléphone de moins de 3 mois au nom du gérant.' });
-  out.push({ key: 'pouvoir', label: 'Pouvoir signé par le ou les gérants', detail: 'Autorise Immo-Zen à publier l’annonce et à déposer le dossier en votre nom : téléchargez-le, signez-le et déposez-le.' });
-  for (const g of managerPeople(d)) {
-    out.push({ key: `id-g-${g.name}`, label: `Pièce d’identité de ${g.name} (gérant)`, detail: 'Carte d’identité ou passeport en cours de validité ; titre de séjour recto verso le cas échéant.' });
-    out.push({ key: `dnc-${g.name}`, label: `Déclaration de non-condamnation et de filiation de ${g.name}`, detail: 'Téléchargez le modèle prérempli, signez-le et déposez-le.' });
-  }
+    ? { key: 'statuts', step: 'envoi', label: 'Statuts signés par tous les associés', detail: 'Apport d’un immeuble : statuts établis ou déposés par acte notarié (copie authentique).' }
+    : { key: 'statuts', step: 'envoi', label: 'Statuts paraphés, datés et signés par tous les associés' });
+  out.push({ key: 'siege', step: 'siege', label: 'Justificatif d’occupation du siège', detail: d.seatType === 'domiciliation' ? 'Contrat de domiciliation signé (il mentionne le numéro d’agrément préfectoral du domiciliataire), ou attestation de domiciliation.' : d.seatType === 'local' ? 'Titre de propriété ou bail du local.' : 'Facture d’énergie, d’eau ou de téléphone de moins de 3 mois au nom du gérant.' });
   const managers = new Set(managerPeople(d).map((g) => g.name));
+  // une pièce d'identité par personne (associé ou gérant), demandée dès sa saisie
   d.partners.forEach((p) => {
     const n = fullName(p);
-    if (isCompany(p)) out.push({ key: `kbis-${n}`, label: `Extrait Kbis de moins de 3 mois de ${n} (associée)` });
-    else if (!managers.has(n)) out.push({ key: `id-a-${n}`, label: `Pièce d’identité de ${n} (associé)` });
+    if (isCompany(p)) out.push({ key: `kbis-${n}`, step: 'associes', label: `Extrait Kbis de moins de 3 mois de ${n} (associée)` });
+    else out.push({ key: `id-${n}`, step: 'associes', label: `Pièce d’identité de ${n} (${managers.has(n) ? 'associé et gérant' : 'associé'})`, detail: 'Carte d’identité ou passeport en cours de validité ; titre de séjour recto verso le cas échéant.' });
   });
-  if (d.cashPaid !== 'appel' && (d.partners.some((p) => p.cash > 0) || lotsOf(d).length)) out.push({ key: 'fonds', label: 'Attestation de dépôt des apports en numéraire', detail: 'Facultative : non exigée par le greffe pour une SCI.', optional: true });
+  for (const g of managerPeople(d)) {
+    if (g.partner === null) out.push({ key: `id-${g.name}`, step: 'gerance', label: `Pièce d’identité de ${g.name} (gérant)`, detail: 'Carte d’identité ou passeport en cours de validité ; titre de séjour recto verso le cas échéant.' });
+    out.push({ key: `dnc-${g.name}`, step: 'gerance', label: `Déclaration de non-condamnation et de filiation de ${g.name}`, detail: 'Téléchargez le modèle prérempli, signez-le et déposez-le.' });
+  }
+  out.push({ key: 'pouvoir', step: 'gerance', label: 'Pouvoir signé par le ou les gérants', detail: 'Autorise Immo-Zen à publier l’annonce et à déposer le dossier en votre nom : téléchargez-le, signez-le et déposez-le.' });
+  if (d.cashPaid !== 'appel' && (d.partners.some((p) => p.cash > 0) || lotsOf(d).length)) out.push({ key: 'fonds', step: 'apports', label: 'Attestation de dépôt des apports en numéraire', detail: 'Facultative : non exigée par le greffe pour une SCI.', optional: true });
+  return out;
+}
+
+/** Pièces obligatoires encore à déposer avant la signature des statuts (tout sauf les statuts signés). */
+export const missingBeforeSigning = (d: SciDossier): Piece[] =>
+  requiredPieces(d).filter((x) => x.key !== 'statuts' && !x.optional && !d.pieceDocs?.[x.key]);
+
+/** Anciennes clés des pièces d'identité (« id-g- » gérant, « id-a- » associé) réunies en « id- » : une pièce par personne. */
+export function migratePieceKeys(docs: Record<string, SciPiece> | undefined): Record<string, SciPiece> | undefined {
+  if (!docs) return docs;
+  const out: Record<string, SciPiece> = {};
+  for (const [k, v] of Object.entries(docs)) {
+    const m = k.match(/^id-[ga]-(.*)$/);
+    const key = m ? `id-${m[1]}` : k;
+    if (!out[key]) out[key] = v;
+  }
   return out;
 }
 
@@ -200,6 +221,12 @@ export function legalNotice(d: SciDossier): string {
 }
 
 /** Fiche récapitulative du dossier (toutes les informations à reporter sur le guichet unique). */
+/** Personnes qui demandent que leur adresse personnelle ne soit pas publiée. */
+export const confidentialAddresses = (d: SciDossier) => [
+  ...d.partners.filter((p) => !isCompany(p) && p.hideAddress).map(fullName),
+  ...(d.thirdManager?.hideAddress && d.managers.includes(personName(d.thirdManager)) ? [personName(d.thirdManager)] : []),
+];
+
 export function dossierSheet(d: SciDossier): { title: string; subtitle: string; sections: DocSection[]; fileName: string } {
   const rows = (r: [string, string | undefined | null][]): DocSection['blocks'][number] => ({ t: 'kv', rows: r.map(([k, v]) => [k, v?.toString().trim() || '—'] as [string, string]) });
   const person = (x: { civility: Civility; firstName: string; lastName: string; birthName?: string; birthDate: string; birthPlace: string; nationality: string; address: string; fatherName?: string; motherName?: string }) => rows([
@@ -236,6 +263,9 @@ export function dossierSheet(d: SciDossier): { title: string; subtitle: string; 
       { t: 'list', items: beneficialOwners(d).map((b) => `${b.name} : ${b.reason}`) },
       ...d.partners.filter(isCompany).flatMap((p) => (p.controllers ?? []).map((c) => rows([['Contrôle ' + fullName(p), c.name], ['Né(e) le, à', `${c.birthDate} à ${c.birthPlace}`], ['Nationalité', c.nationality], ['Domicile', c.address], ['Détention', `${fr(c.pct)} %`]]))),
     ] },
+    ...(confidentialAddresses(d).length ? [{ title: 'Confidentialité des adresses personnelles', blocks: [
+      { t: 'p' as const, text: `Demande de confidentialité de l’adresse personnelle au registre (loi n° 2024-537 du 13 juin 2024) pour : ${confidentialAddresses(d).join(', ')}. À cocher lors du dépôt au guichet unique, en joignant la version des statuts où ces adresses sont occultées.` },
+    ] }] : []),
     { title: 'Pièces à joindre', blocks: [{ t: 'list', items: requiredPieces(d).map((x) => (x.detail ? `${x.label} – ${x.detail}` : x.label)) }] },
     { title: 'Texte de l’annonce légale', blocks: legalNotice(d).split('\n').map((text) => ({ t: 'p' as const, text })) },
   ];
