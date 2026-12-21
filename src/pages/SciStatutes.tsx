@@ -11,7 +11,7 @@ import {
   type Approval, type CompanyPartner, type Controller, type DismemberedLot, type Majority, type MaritalStatus, type Partner, type ThirdManager,
 } from '../domain/sciStatutes.ts';
 import {
-  beneficialOwners, doneFromServer, dossierErrors, dossierProgress, dossierSheet, dossierSteps, managerPeople, nonConvictionDeclaration, powerOfAttorney, requiredPieces, SEAT_LABELS,
+  beneficialOwners, confidentialAddresses, doneFromServer, dossierErrors, dossierProgress, dossierSheet, dossierSteps, managerPeople, nonConvictionDeclaration, powerOfAttorney, requiredPieces, SEAT_LABELS,
   type SciDossier, type SeatType, type StepKey,
 } from '../domain/sciDossier.ts';
 import { SCI_STATUS_LABELS, type SciDossierRow, type SciPiece } from '../data/sciDossiers.ts';
@@ -20,6 +20,7 @@ import { Button, Checkbox, Help, NumberInput, PageHeader, Select, TextArea, Text
 import { href, navigate, useRoute } from '../ui/router.ts';
 import { openDocument, useUpload } from './rental/Documents.tsx';
 import { AddressInput } from '../ui/AddressInput.tsx';
+import { CityInput } from '../ui/CityInput.tsx';
 import { searchCompanies, type CompanyHit } from '../domain/companyLookup.ts';
 
 /** Début d'activité proposé : délai habituel entre le questionnaire et l'immatriculation (signature, annonce, greffe). */
@@ -59,7 +60,7 @@ function Errors({ list }: { list?: string[] }) {
 }
 
 function IdentityFields({ p, onChange, filiation, address = true }: {
-  p: { civility: Partner['civility']; firstName: string; lastName: string; birthName?: string; birthDate: string; birthPlace: string; nationality: string; address: string; fatherName?: string; motherName?: string };
+  p: { civility: Partner['civility']; firstName: string; lastName: string; birthName?: string; birthDate: string; birthPlace: string; nationality: string; address: string; fatherName?: string; motherName?: string; hideAddress?: boolean };
   onChange: (patch: Partial<ThirdManager>) => void; filiation?: boolean; address?: boolean;
 }) {
   return (
@@ -69,9 +70,11 @@ function IdentityFields({ p, onChange, filiation, address = true }: {
       <TextInput label="Nom" value={p.lastName} onChange={(v) => onChange({ lastName: v })} maxLength={80} />
       <TextInput label="Nom de naissance (s’il diffère)" value={p.birthName ?? ''} onChange={(v) => onChange({ birthName: v || undefined })} maxLength={80} />
       <TextInput label="Date de naissance" type="date" value={p.birthDate} onChange={(v) => onChange({ birthDate: v })} />
-      <TextInput label="Lieu de naissance" value={p.birthPlace} onChange={(v) => onChange({ birthPlace: v })} maxLength={120} hint="Commune et département, ou pays." placeholder="Ex. Vincennes (94)" />
+      <CityInput label="Lieu de naissance" value={p.birthPlace} onChange={(v) => onChange({ birthPlace: v })} hint="Tapez la commune et choisissez-la ; né à l’étranger : « ville (pays) »." placeholder="Ex. Vincennes (94)" />
       <TextInput label="Nationalité" value={p.nationality} onChange={(v) => onChange({ nationality: v })} maxLength={60} />
       {address && <AddressInput label="Adresse" wide value={p.address} onChange={(v) => onChange({ address: v })} maxLength={240} />}
+      {address && <div className="field-full"><Checkbox label="Confidentialité : ne pas publier mon domicile au registre" checked={!!p.hideAddress} onChange={(v) => onChange({ hideAddress: v })} />
+        <p className="small muted">Depuis la loi du 13 juin 2024, les associés et dirigeants d’une SCI peuvent demander que leur adresse ne soit pas visible au registre. Les statuts signés la contiennent toujours. Une version où elle est masquée est alors déposée pour la publication.</p></div>}
       {filiation && <>
         <TextInput label="Nom et prénom du père" value={p.fatherName ?? ''} onChange={(v) => onChange({ fatherName: v })} maxLength={120} />
         <TextInput label="Nom de naissance et prénom de la mère" value={p.motherName ?? ''} onChange={(v) => onChange({ motherName: v })} maxLength={120} />
@@ -431,14 +434,15 @@ export function SciStatutesPage() {
     downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), doc.fileName);
   }
 
-  async function statutesPdf() {
+  async function statutesPdf(occulted = false) {
     setBusy(true);
     try {
       const credit = await repo.platform.useSciCredit(d.name).catch((e) => { notify(describeError(e), 'error'); return null; });
       if (!credit) return;
       if (!credit.ok) { setToPay(true); return; }
       setToPay(false);
-      await savePdf(buildStatutes(d), `${d.name.trim()} – statuts – modèle Immo-Zen ${STATUTES_MODEL_VERSION}${pending.length ? ' – clauses en cours de validation' : ''}`, true);
+      await savePdf(buildStatutes(d, { occulted }), `${d.name.trim()} – statuts${occulted ? ' – version occultée pour le dépôt' : ''} – modèle Immo-Zen ${STATUTES_MODEL_VERSION}`, true);
+      if (occulted) return;
       if (!d.done?.statuts) { const x = { ...d, done: { ...(d.done ?? {}), statuts: new Date().toISOString().slice(0, 10) }, savedAt: Date.now() }; setD(x); sync(x); }
     } finally { setBusy(false); }
   }
@@ -520,7 +524,7 @@ export function SciStatutesPage() {
             <span>Rédigés par votre avocat ou notaire : déposez-les, Immo-Zen prépare le reste du dossier et suit les formalités.</span>
           </label>
         </div>
-        <p className="small muted">Immo-Zen ne donne pas de conseil juridique ou fiscal personnalisé. Pour une situation particulière (apport d’un bien, démembrement, clauses sur mesure), faites relire votre dossier par un avocat ou un notaire. Frais légaux en plus : annonce légale, greffe (60,38 €).</p>
+        <p className="small muted">Immo-Zen ne donne pas de conseil juridique ou fiscal personnalisé. L’apport d’un immeuble passe par un notaire. Frais légaux en plus : annonce légale, greffe (60,38 €).</p>
       </>
     ); break;
     case 'societe': body = (
@@ -622,19 +626,31 @@ export function SciStatutesPage() {
               <legend>Qui détient {fullName(p)} ?</legend>
               {(p.controllers ?? []).map((c, j) => {
                 const setCtl = (patch: Partial<Controller>) => setPartner(k, { controllers: (p.controllers ?? []).map((x, i) => (i === j ? { ...x, ...patch } : x)) });
+                const known = d.partners.filter((x) => !isCompany(x) && x.lastName.trim());
                 return (
                   <div className="grid" key={j}>
+                    {known.length > 0 && (
+                      <Select label="Reprendre l’identité d’un associé" value="" allowEmpty="Choisir…" wide
+                        onChange={(v) => { const x = known.find((y) => fullName(y) === v); if (x) setCtl({ name: fullName(x), birthDate: x.birthDate, birthPlace: x.birthPlace, nationality: x.nationality, address: x.address }); }}
+                        options={known.map((x) => [fullName(x), fullName(x)] as [string, string])} hint="Si cette personne est déjà associée de la SCI, ses informations sont recopiées." />
+                    )}
                     <TextInput label="Nom et prénom" value={c.name} onChange={(v) => setCtl({ name: v })} maxLength={120} />
                     <NumberInput label="Part détenue dans cette société" suffix="%" value={c.pct} onChange={(v) => setCtl({ pct: v ?? 0 })} />
                     <TextInput label="Date de naissance" type="date" value={c.birthDate} onChange={(v) => setCtl({ birthDate: v })} />
-                    <TextInput label="Lieu de naissance" value={c.birthPlace} onChange={(v) => setCtl({ birthPlace: v })} maxLength={120} />
+                    <CityInput label="Lieu de naissance" value={c.birthPlace} onChange={(v) => setCtl({ birthPlace: v })} placeholder="Ex. Vincennes (94)" />
                     <TextInput label="Nationalité" value={c.nationality} onChange={(v) => setCtl({ nationality: v })} maxLength={60} />
                     <AddressInput label="Adresse" wide value={c.address} onChange={(v) => setCtl({ address: v })} maxLength={240} />
                     <Button size="sm" variant="ghost" onClick={() => setPartner(k, { controllers: (p.controllers ?? []).filter((_, i) => i !== j) })}>Retirer</Button>
                   </div>
                 );
               })}
-              <Button size="sm" onClick={() => setPartner(k, { controllers: [...(p.controllers ?? []), emptyController()] })}>Ajouter une personne</Button>
+              {!(p.controllers ?? []).length && <p className="small">Indiquez la ou les personnes physiques qui détiennent plus de 25 % de {fullName(p)}. Si personne ne dépasse 25 %, indiquez son dirigeant ({p.company?.representative || 'représentant légal'}).</p>}
+              <Button size="sm" onClick={() => {
+                const rep = p.company?.representative.trim() ?? '';
+                const same = d.partners.find((x) => !isCompany(x) && fullName(x).toLowerCase() === rep.toLowerCase());
+                const first = !(p.controllers ?? []).length;
+                setPartner(k, { controllers: [...(p.controllers ?? []), { ...emptyController(), ...(first && same ? { name: fullName(same), birthDate: same.birthDate, birthPlace: same.birthPlace, nationality: same.nationality, address: same.address } : first && rep ? { name: rep } : {}) }] });
+              }}>Ajouter une personne</Button>
             </fieldset>
           ))}
           <h3>Bénéficiaires effectifs à déclarer</h3>
@@ -678,9 +694,10 @@ export function SciStatutesPage() {
         )}
         <div className="actions-row">
           <Button variant="primary" disabled={busy || allErrors.length > 0 || (pending.length > 0 && !isAdmin)} onClick={() => void statutesPdf()}>Télécharger les statuts (PDF)</Button>
+          {confidentialAddresses(d).length > 0 && <Button disabled={busy || allErrors.length > 0 || (pending.length > 0 && !isAdmin)} onClick={() => void statutesPdf(true)}>Version à adresses masquées (PDF)</Button>}
           <Button disabled={busy} onClick={() => void savePdf(dossierSheet(d), `${d.name.trim()} – dossier d’immatriculation – Immo-Zen`)}>Fiche du dossier (PDF)</Button>
         </div>
-        <Help>Statuts types complétés à partir de vos réponses, sans conseil juridique ni fiscal personnalisé. Relisez-les avant de les signer.</Help>
+        <Help>Statuts types validés par un avocat, complétés à partir de vos réponses (sans conseil juridique ni fiscal personnalisé).</Help>
       </>
     ); break;
     case 'apports': body = (

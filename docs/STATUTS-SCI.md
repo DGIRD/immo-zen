@@ -46,3 +46,7 @@ Choix de David : Immo-Zen dépose le dossier pour le client, **au même prix** (
 - Automatisation à venir : API du guichet unique de l'INPI (compte e-procédures, contrat d'interface), et partenaire d'annonces légales avec API.
 
 **Capital versé sur appel (21/12/2026)** : `cashPaid: 'appel'` (choix « Versement du capital en numéraire » à l'étape Associés, statuts types seulement). Le greffe n'exige ni dépôt ni attestation pour une SCI. Les statuts prévoient une libération sur appel de la gérance (préavis de 15 jours, intérêt au taux légal, art. 1843-3) ; ni attestation du dépositaire, ni dépôt dans l'annexe, ni pièce « fonds ». La clause est nouvelle : elle figure dans `pendingClauses` (réservée à l'administrateur) jusqu'à la validation de l'avocat (exemple 08).
+
+**Validation du 21/12/2026** : l'avocat a validé le texte corrigé (audit, associé personne morale, démembrement, capital sur appel) : `EXTENDED_CLAUSES_PENDING = false`, toutes les options sont ouvertes aux clients. Toute nouvelle modification du texte doit lui être resoumise (remettre le drapeau à vrai pour les clauses nouvelles).
+
+**Confidentialité du domicile** (loi n° 2024-537 du 13 juin 2024) : case « ne pas publier mon domicile » par associé (et gérant non associé). Les statuts signés gardent l'adresse ; `buildStatutes(i, { occulted: true })` produit la version à adresses masquées déposée pour la publication ; la fiche du dossier rappelle la demande à cocher au guichet unique.

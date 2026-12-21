@@ -200,6 +200,12 @@ export function legalNotice(d: SciDossier): string {
 }
 
 /** Fiche récapitulative du dossier (toutes les informations à reporter sur le guichet unique). */
+/** Personnes qui demandent que leur adresse personnelle ne soit pas publiée. */
+export const confidentialAddresses = (d: SciDossier) => [
+  ...d.partners.filter((p) => !isCompany(p) && p.hideAddress).map(fullName),
+  ...(d.thirdManager?.hideAddress && d.managers.includes(personName(d.thirdManager)) ? [personName(d.thirdManager)] : []),
+];
+
 export function dossierSheet(d: SciDossier): { title: string; subtitle: string; sections: DocSection[]; fileName: string } {
   const rows = (r: [string, string | undefined | null][]): DocSection['blocks'][number] => ({ t: 'kv', rows: r.map(([k, v]) => [k, v?.toString().trim() || '—'] as [string, string]) });
   const person = (x: { civility: Civility; firstName: string; lastName: string; birthName?: string; birthDate: string; birthPlace: string; nationality: string; address: string; fatherName?: string; motherName?: string }) => rows([
@@ -236,6 +242,9 @@ export function dossierSheet(d: SciDossier): { title: string; subtitle: string; 
       { t: 'list', items: beneficialOwners(d).map((b) => `${b.name} : ${b.reason}`) },
       ...d.partners.filter(isCompany).flatMap((p) => (p.controllers ?? []).map((c) => rows([['Contrôle ' + fullName(p), c.name], ['Né(e) le, à', `${c.birthDate} à ${c.birthPlace}`], ['Nationalité', c.nationality], ['Domicile', c.address], ['Détention', `${fr(c.pct)} %`]]))),
     ] },
+    ...(confidentialAddresses(d).length ? [{ title: 'Confidentialité des adresses personnelles', blocks: [
+      { t: 'p' as const, text: `Demande de confidentialité de l’adresse personnelle au registre (loi n° 2024-537 du 13 juin 2024) pour : ${confidentialAddresses(d).join(', ')}. À cocher lors du dépôt au guichet unique, en joignant la version des statuts où ces adresses sont occultées.` },
+    ] }] : []),
     { title: 'Pièces à joindre', blocks: [{ t: 'list', items: requiredPieces(d).map((x) => (x.detail ? `${x.label} – ${x.detail}` : x.label)) }] },
     { title: 'Texte de l’annonce légale', blocks: legalNotice(d).split('\n').map((text) => ({ t: 'p' as const, text })) },
   ];
