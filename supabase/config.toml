@@ -43,3 +43,7 @@ verify_jwt = false
 [functions.assurance]
 # Appelée par le locataire, sans compte, avec le jeton du lien de demande d'attestation d'assurance.
 verify_jwt = false
+
+[functions.annonce-legale]
+# Appelée par l'administrateur avec sa session (rôle vérifié dans la fonction) ; clé Pappers Services en secret.
+verify_jwt = true

@@ -102,6 +102,8 @@ jobs:
         run: supabase functions deploy candidature --yes --project-ref "$PROJECT_REF" --no-verify-jwt
       - name: Fonction assurance (attestations d'assurance des locataires par lien)
         run: supabase functions deploy assurance --yes --project-ref "$PROJECT_REF" --no-verify-jwt
+      - name: Fonction annonce-legale (annonces légales des SCI clé en main, Pappers Services)
+        run: supabase functions deploy annonce-legale --yes --project-ref "$PROJECT_REF"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
