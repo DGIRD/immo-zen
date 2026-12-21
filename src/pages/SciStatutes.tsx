@@ -11,8 +11,8 @@ import {
   type Approval, type CompanyPartner, type Controller, type DismemberedLot, type Majority, type MaritalStatus, type Partner, type ThirdManager,
 } from '../domain/sciStatutes.ts';
 import {
-  beneficialOwners, confidentialAddresses, doneFromServer, dossierErrors, dossierProgress, dossierSheet, dossierSteps, managerPeople, nonConvictionDeclaration, powerOfAttorney, requiredPieces, SEAT_LABELS,
-  type SciDossier, type SeatType, type StepKey,
+  beneficialOwners, confidentialAddresses, doneFromServer, dossierErrors, dossierProgress, dossierSheet, dossierSteps, managerPeople, migratePieceKeys, missingBeforeSigning, nonConvictionDeclaration, powerOfAttorney, requiredPieces, SEAT_LABELS,
+  type Piece, type SciDossier, type SeatType, type StepKey,
 } from '../domain/sciDossier.ts';
 import { SCI_STATUS_LABELS, type SciDossierRow, type SciPiece } from '../data/sciDossiers.ts';
 import { SOCIETY_OFFER } from '../domain/plans.ts';
@@ -48,6 +48,7 @@ function normalize(raw: Partial<SciDossier> | null | undefined): SciDossier | nu
   const names = d.partners.map(fullName);
   const third = d.managers.find((m) => !names.includes(m));
   if (third && !d.thirdManager) d.thirdManager = { ...emptyThird(), lastName: third };
+  d.pieceDocs = migratePieceKeys(d.pieceDocs);
   return d;
 }
 function loadLocal(): SciDossier | null {
@@ -522,6 +523,38 @@ export function SciStatutesPage() {
     else void repo.fileUrl(p.path, 60).then((u) => window.open(u, '_blank')).catch((e) => notify(describeError(e), 'error'));
   }
 
+  /** Modèle prérempli à signer, pour les pièces qu'Immo-Zen fournit (pouvoir, déclaration du gérant). */
+  function template(x: Piece) {
+    if (x.key === 'pouvoir') return <Button size="sm" variant="ghost" onClick={() => void savePdf(powerOfAttorney(d), `${d.name.trim()} – pouvoir – Immo-Zen`)}>Modèle à signer (PDF)</Button>;
+    if (x.key.startsWith('dnc-')) { const g = x.key.slice(4); return <Button size="sm" variant="ghost" onClick={() => void savePdf(nonConvictionDeclaration(d, g), `${d.name.trim()} – déclaration du gérant`)}>Modèle prérempli (PDF)</Button>; }
+    return null;
+  }
+
+  /** Pièces à déposer : celles d'une étape, ou toutes (filter). Le dossier est complet avant la signature des statuts. */
+  function piecesBlock(filter: (x: Piece) => boolean, title = 'Pièces à déposer') {
+    const pieces = requiredPieces(d).filter(filter);
+    if (!pieces.length) return null;
+    const have = d.pieceDocs ?? {};
+    const missing = pieces.filter((x) => !x.optional && !have[x.key]);
+    return (
+      <div className="sci-pieces-block">
+        <h3>{title} {missing.length ? <span className="muted small">({pieces.filter((x) => have[x.key]).length}/{pieces.length})</span> : <span className="pill pill-ok">complet</span>}</h3>
+        <ul className="sci-pieces">
+          {pieces.map((x) => (
+            <li key={x.key} className={have[x.key] ? 'ok' : ''}>
+              <div><strong>{x.label}</strong>{x.optional && <span className="muted small"> (facultatif)</span>}{x.detail && <p className="small muted">{x.detail}</p>}</div>
+              <div className="row">
+                {template(x)}
+                {have[x.key] && <><span className="pill pill-ok">Déposée</span><Button size="sm" variant="ghost" onClick={() => openPiece(have[x.key]!)}>Ouvrir</Button></>}
+                <Button size="sm" disabled={busy || sent} onClick={() => { setPieceKey(x.key); pieceRef.current?.click(); }}>{have[x.key] ? 'Remplacer' : 'Déposer'}</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
   async function send() {
     setBusy(true);
     try {
@@ -770,35 +803,20 @@ export function SciStatutesPage() {
       <>
         <p>Chaque associé paraphe chaque page et signe avec la mention « Bon pour acceptation des présents statuts ». Une société associée signe par son représentant. Un gérant non associé ajoute « Bon pour acceptation des fonctions de gérant ».</p>
         <p className="small muted">Nombre d’originaux : un par associé, un pour le dépôt et un pour les archives de la société.</p>
-        <DoneToggle d={d} k="signature" set={set} label="Statuts signés" />
+        {piecesBlock((x) => x.key !== 'statuts', 'Avant de signer : pièces du dossier')}
+        {missingBeforeSigning(d).length > 0 && !d.done?.signature
+          ? <p className="note note-warn">Déposez d’abord les {missingBeforeSigning(d).length} pièce(s) manquante(s) : le dossier doit être complet avant la signature, pour ne rien avoir à refaire ensuite.</p>
+          : <DoneToggle d={d} k="signature" set={set} label="Statuts signés" />}
       </>
     ); break;
     case 'envoi': {
-      const pieces = requiredPieces(d);
-      const have = d.pieceDocs ?? {};
-      const missing = pieces.filter((x) => !x.optional && !have[x.key]);
+      const missing = requiredPieces(d).filter((x) => !x.optional && !d.pieceDocs?.[x.key]);
       const statutesReady = !!d.done?.statuts;
       const blocked = allErrors.length > 0 || missing.length > 0 || !statutesReady || (pending.length > 0 && !isAdmin && d.mode === 'modele');
       body = sent ? <Tracking row={row!} /> : (
         <>
-          <p>Immo-Zen s’occupe du reste : relecture, publication de l’annonce légale, dépôt au guichet unique en votre nom, réponses au greffe et suivi jusqu’au Kbis. Déposez les pièces signées ci-dessous.</p>
-          <div className="actions-row">
-            <Button size="sm" onClick={() => void savePdf(powerOfAttorney(d), `${d.name.trim()} – pouvoir – Immo-Zen`)}>Pouvoir à signer (PDF)</Button>
-            {managerPeople(d).map((g) => <Button key={g.name} size="sm" onClick={() => void savePdf(nonConvictionDeclaration(d, g.name), `${d.name.trim()} – déclaration du gérant`)}>Déclaration de non-condamnation de {g.name} (PDF)</Button>)}
-          </div>
-          <input ref={pieceRef} type="file" accept="application/pdf,image/jpeg,image/png,image/heic,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadPiece(f); }} />
-          <h3>Pièces {missing.length ? <span className="muted small">({pieces.filter((x) => have[x.key]).length}/{pieces.length})</span> : <span className="pill pill-ok">complet</span>}</h3>
-          <ul className="sci-pieces">
-            {pieces.map((x) => (
-              <li key={x.key} className={have[x.key] ? 'ok' : ''}>
-                <div><strong>{x.label}</strong>{x.optional && <span className="muted small"> (facultatif)</span>}{x.detail && <p className="small muted">{x.detail}</p>}</div>
-                <div className="row">
-                  {have[x.key] && <><span className="pill pill-ok">Déposée</span><Button size="sm" variant="ghost" onClick={() => openPiece(have[x.key]!)}>Ouvrir</Button></>}
-                  <Button size="sm" disabled={busy} onClick={() => { setPieceKey(x.key); pieceRef.current?.click(); }}>{have[x.key] ? 'Remplacer' : 'Déposer'}</Button>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <p>Immo-Zen s’occupe du reste : relecture, publication de l’annonce légale, dépôt au guichet unique en votre nom, réponses au greffe et suivi jusqu’au Kbis. Il ne reste en principe qu’à déposer les statuts signés : les autres pièces ont été demandées au fil des étapes.</p>
+          {piecesBlock(() => true, 'Pièces du dossier')}
           {!statutesReady && <p className="note note-warn">Générez d’abord vos statuts (étape « Statuts »), puis déposez-les signés.</p>}
           <Errors list={allErrors} />
           <div className="note">
@@ -846,6 +864,10 @@ export function SciStatutesPage() {
           {sentBack && cur.key === 'envoi' && <p className="note" role="status">Paiement transmis : le dossier part chez Immo-Zen dès que Stripe confirme le paiement (quelques secondes par carte). Vous recevrez un e-mail à chaque étape.</p>}
           {sent && cur.phase === 'saisie' && <p className="note">Dossier envoyé à Immo-Zen : pour corriger une information, écrivez à contact@immo-zen.fr.</p>}
           {body}
+          {(cur.key === 'siege' || cur.key === 'associes' || cur.key === 'gerance' || cur.key === 'apports') && !sent && (
+            <>{piecesBlock((x) => x.step === cur.key)}<p className="small muted">Vous pouvez aussi les déposer plus tard : elles sont toutes demandées avant la signature des statuts.</p></>
+          )}
+          <input ref={pieceRef} type="file" accept="application/pdf,image/jpeg,image/png,image/heic,image/webp" hidden aria-label="Pièce à déposer" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadPiece(f); }} />
           {nav}
           {cur.key === 'depart' && (
             <p className="small"><Button size="sm" variant="ghost" onClick={() => { localStorage.removeItem(KEY); const x = { ...fresh(), savedAt: Date.now() }; setD(x); sync(x); }}>Recommencer un nouveau dossier</Button></p>

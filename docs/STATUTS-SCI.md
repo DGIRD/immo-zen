@@ -50,3 +50,10 @@ Choix de David : Immo-Zen dépose le dossier pour le client, **au même prix** (
 **Validation du 21/12/2026** : l'avocat a validé le texte corrigé (audit, associé personne morale, démembrement, capital sur appel) : `EXTENDED_CLAUSES_PENDING = false`, toutes les options sont ouvertes aux clients. Toute nouvelle modification du texte doit lui être resoumise (remettre le drapeau à vrai pour les clauses nouvelles).
 
 **Confidentialité du domicile** (loi n° 2024-537 du 13 juin 2024) : case « ne pas publier mon domicile » par associé (et gérant non associé). Les statuts signés gardent l'adresse ; `buildStatutes(i, { occulted: true })` produit la version à adresses masquées déposée pour la publication ; la fiche du dossier rappelle la demande à cocher au guichet unique.
+
+## Pièces au fil des étapes et lecture automatique (21/12/2026)
+
+- Chaque pièce porte l'étape où elle est demandée (`requiredPieces(d)[].step`) : justificatif du siège à « Siège et activité », pièces d'identité et Kbis des associés à « Associés et apports », pièce du gérant non associé, déclaration de non-condamnation et pouvoir (avec leur modèle PDF) à « Gérance », attestation de dépôt (facultative) à « Dépôt des apports ».
+- À l'étape « Signature des statuts », toutes les pièces sauf les statuts signés doivent être déposées (`missingBeforeSigning`) : le bouton « Statuts signés » n'apparaît qu'ensuite. À l'envoi, il ne reste que les statuts signés.
+- Une pièce d'identité par personne, clé `id-<nom>` (les anciennes clés `id-g-` / `id-a-` sont reprises par `migratePieceKeys`).
+- Bouton « Remplir depuis une pièce d'identité ou un justificatif de domicile » sur chaque personne (associé, gérant non associé, bénéficiaire effectif) et « Remplir depuis le Kbis » sur une société associée. Lecture par la fonction `justificatif` avec `kind: 'piece'` (même modèle et même quota que les tickets), format imposé et valeurs vérifiées dans `supabase/functions/_shared/identityDoc.ts`. Seuls les champs trouvés sont remplis ; le document lu n'est pas conservé (il se dépose dans la liste des pièces).

@@ -704,6 +704,10 @@ async function main() {
     await page.getByLabel('M. Jean MARTIN').check();
     await page.getByLabel('Nom et prénom du père').fill('Paul Martin');
     await page.getByLabel('Nom de naissance et prénom de la mère').fill('Marie Durand');
+    // pièces demandées au fil des étapes : pouvoir et déclaration du gérant dès la gérance, avec leur modèle
+    await page.getByRole('heading', { name: /Pièces à déposer/ }).waitFor();
+    await page.getByText('Pouvoir signé par le ou les gérants').waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Modèle prérempli (PDF)' }).count(), 1);
     await next();
     await next();
     await page.getByText(/95 % en pleine propriété/).waitFor();
@@ -720,9 +724,13 @@ async function main() {
     await next();
     await page.getByRole('button', { name: 'Apports déposés' }).click();
     await page.getByText(/Fait le/).waitFor();
+    // signature bloquée tant que les pièces du dossier ne sont pas toutes déposées
+    await frise.getByRole('button', { name: /Signature des statuts/ }).click();
+    await page.getByText(/Déposez d’abord les \d+ pièce/).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Statuts signés' }).count(), 0, 'signature bloquée, dossier incomplet');
     // création clé en main : pièces signées, envoi (sans paiement en démonstration), suivi par l'administrateur
     await frise.getByRole('button', { name: /Envoi du dossier à Immo-Zen/ }).click();
-    const [pouvoir] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Pouvoir à signer (PDF)' }).click()]);
+    const [pouvoir] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Modèle à signer (PDF)' }).click()]);
     assert.equal(pouvoir.suggestedFilename(), 'pouvoir-formalites-sci-les-tilleuls.pdf');
     assert.ok(await page.getByRole('button', { name: 'Payer et envoyer le dossier' }).isDisabled(), 'pièces manquantes : envoi bloqué');
     const pdf = { name: 'piece.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') };
@@ -733,6 +741,9 @@ async function main() {
       await page.waitForFunction((n) => document.querySelectorAll('.sci-pieces li.ok').length > n, before);
     }
     await page.screenshot({ path: join(out, '05c-creer-sci-envoi.png'), fullPage: true });
+    await frise.getByRole('button', { name: /Signature des statuts/ }).click();
+    await page.getByRole('button', { name: 'Statuts signés' }).click();
+    await frise.getByRole('button', { name: /Envoi du dossier à Immo-Zen/ }).click();
     await page.getByRole('button', { name: 'Payer et envoyer le dossier' }).click();
     await page.getByText('Reçu, en relecture').first().waitFor();
     await page.goto(url + '#/admin');
