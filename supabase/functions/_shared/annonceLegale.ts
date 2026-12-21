@@ -137,7 +137,11 @@ export function annonceEngine(deps: { client: PappersClient; store: Store; admin
       const o = (await store.orders(dossierId)).find((x) => x.mode === mode && x.id_commande && x.status !== 'Échec');
       if (!o?.id_commande) return null;
       const a = await client.annonce(o.id_commande);
-      let row = await store.update(o.id, { ...fromPappers(a), error: null });
+      // GET /annonces renvoie « En attente de publication » au lieu de la date prévue : on garde celle de la commande
+      const fresh = fromPappers(a);
+      if (!fresh.publication_date) delete fresh.publication_date;
+      if (!fresh.closing_date) delete fresh.closing_date;
+      let row = await store.update(o.id, { ...fresh, error: null });
       if (isCancelled(a)) return row;
       if (!row.attestation_doc) { try { row = await attach(row, d, 'attestation'); } catch { /* réessayé au prochain suivi */ } }
       // le justificatif n'existe pas en mode test (documentation Pappers)

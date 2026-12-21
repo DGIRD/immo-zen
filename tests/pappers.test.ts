@@ -145,13 +145,15 @@ test('suivi : statut relu, justificatif rangé une fois publiée', async () => {
   let statut = 'En cours';
   const client = pappersClient({ mode: 'production', key: 'k', fetch: fakeFetch({
     'POST /publication': () => ({ json: annonceOk }), 'GET /attestation': () => ({ bytes: PDF }),
-    'GET /annonces/:id': () => ({ json: { ...annonceOk, statut, numero_annonce: statut === 'Publiée' ? 'N-77' : undefined } }),
+    'GET /annonces/:id': () => ({ json: { ...annonceOk, date_publication: statut === 'Publiée' ? '2027-01-08' : 'En attente de publication', statut, numero_annonce: statut === 'Publiée' ? 'N-77' : undefined } }),
     'GET /justificatif': () => ({ bytes: PDF }),
   }, []) });
   const m = memoryStore();
   const e = annonceEngine({ client, store: m.store, adminId: 'admin' });
   await e.order({ dossier: 'd1', id_journal: 'j', id_annonce: 't', contenu: 'Avis de constitution de la SCI Les Tilleuls.' });
-  assert.equal((await e.refresh('d1'))!.justificatif_doc, null);
+  const pending = await e.refresh('d1');
+  assert.equal(pending!.justificatif_doc, null);
+  assert.equal(pending!.publication_date, '2027-01-08', 'date prévue conservée');
   statut = 'Publiée';
   const o = await e.refresh('d1');
   assert.equal(o!.notice_number, 'N-77');
