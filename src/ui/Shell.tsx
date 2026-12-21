@@ -174,6 +174,15 @@ const TABS: [string, string, string, ReactNode][] = [
   ['loyers', 'Loyers', '/loyers', <path key="c" d="M4 7h16v10H4zM4 10h16M8 14h3" />],
   ['impots', 'Impôts', '/declaration', <path key="d" d="M7 4h10v16l-2.5-1.5L12 20l-2.5-1.5L7 20zM9.5 9h5M9.5 12.5h5" />],
 ];
+/** Icône de chaque menu, partagée par le menu latéral et la barre du bas. */
+export const SECTION_ICONS: Record<string, ReactNode> = {
+  ...Object.fromEntries(TABS.map(([key, , , icon]) => [key, icon])),
+  gestion: <path key="g" d="M14.5 4a5.5 5.5 0 1 1-4.9 8L4 17.6V20h3v-2h2v-2h2l1.1-1.1A5.5 5.5 0 0 1 14.5 4zM16 8.5h.01" />,
+};
+export function SectionIcon({ section }: { section: string }) {
+  const icon = SECTION_ICONS[section];
+  return icon ? <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">{icon}</svg> : null;
+}
 export function BottomTabs({ active }: { active: string }) {
   const [adding, setAdding] = useState(false);
   const ref = useDismiss(adding, () => setAdding(false));

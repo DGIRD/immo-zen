@@ -4,7 +4,7 @@ import { useStore } from '../data/store.tsx';
 import { Button, Help, Modal, SectionTabsSlot } from './components.tsx';
 import { href, useRoute } from './router.ts';
 import { AssistantButton } from './Assistant.tsx';
-import { AccountMenu, AddMenu, BottomTabs, HistoryMenu, SearchButton } from './Shell.tsx';
+import { AccountMenu, AddMenu, BottomTabs, HistoryMenu, SearchButton, SectionIcon } from './Shell.tsx';
 import { NAV, SECTIONS, sectionOf } from './nav.ts';
 export { NAV, type NavItem } from './nav.ts';
 
@@ -36,8 +36,8 @@ export function Layout({ active, children }: { active: string; children: ReactNo
   return (
     <div className="shell">
       {repo.mode === 'demo' && (
-        <div className="demo-banner" role="status">
-          Mode démonstration : les données restent dans ce navigateur, sans sauvegarde en ligne. Aucun e-mail ni paiement n’est envoyé.
+        <div className="demo-banner" role="status" title="Les données restent dans ce navigateur, sans sauvegarde en ligne. Aucun e-mail ni paiement n’est envoyé.">
+          <strong>Mode démonstration</strong><span className="demo-detail"> : données gardées dans ce navigateur, aucun e-mail ni paiement envoyé.</span>
         </div>
       )}
       {sync.state === 'offline' && <div className="offline-banner" role="status">{sync.message ?? 'Hors connexion.'}</div>}
@@ -86,7 +86,7 @@ export function Layout({ active, children }: { active: string; children: ReactNo
                 const on = sectionOf(active) === x.key;
                 return (
                   <li key={x.key}>
-                    <a href={href(x.path)} className={on ? 'active' : ''} aria-current={on ? 'page' : undefined}><span>{x.label}</span></a>
+                    <a href={href(x.path)} className={on ? 'active' : ''} aria-current={on ? 'page' : undefined}><SectionIcon section={x.key} /><span>{x.label}</span></a>
                   </li>
                 );
               })}

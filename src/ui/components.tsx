@@ -188,6 +188,7 @@ export function Pill({ children, tone = 'neutral' }: { children: ReactNode; tone
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="empty">
+      <svg className="empty-art" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" /><path d="M18 33 32 21l14 12M22 30v14h20V30M29 44v-7h6v7" /></svg>
       <p className="empty-title">{title}</p>
       {children && <p className="muted">{children}</p>}
       {action}
