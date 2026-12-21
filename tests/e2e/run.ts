@@ -659,13 +659,22 @@ async function main() {
     assert.match(await page.getByLabel('Détenu par').innerText(), /SCI Test famille/);
   });
 
-  await step('création de SCI : questionnaire, contrôles, statuts PDF et ajout aux sociétés', async () => {
+  await step('création de SCI : dossier en écrans, frise jusqu’au Kbis, statuts et fiche PDF, ajout aux sociétés', async () => {
     await page.goto(url + '#/creer-sci');
     await page.getByRole('heading', { name: 'Créer une SCI' }).waitFor();
-    await page.getByText('À compléter avant de générer les statuts').waitFor();
+    const frise = page.getByRole('navigation', { name: 'Avancement du dossier' });
+    await frise.getByText('Kbis reçu').waitFor();
+    await page.getByText('J’ai déjà mes statuts').waitFor();
+    const next = () => page.getByRole('button', { name: 'Continuer' }).click();
+    await next();
     await page.getByLabel('Dénomination *').fill('SCI Les Tilleuls');
-    await page.getByLabel('Adresse du siège social').fill('12 rue des Lilas, 94120 Fontenay-sous-Bois');
     await page.getByLabel('Régime fiscal').selectOption('is');
+    await next();
+    await page.getByLabel('Adresse du siège social').fill('12 rue des Lilas, 94120 Fontenay-sous-Bois');
+    await page.getByLabel('Le siège est installé').selectOption('domicile');
+    await page.getByLabel('Début d’activité').fill('2027-02-01');
+    await page.getByLabel('E-mail de la société').fill('sci@exemple.fr');
+    await next();
     const people = [['Jean', 'Martin', 'Paris', '950'], ['Anne', 'Martin', 'Lyon', '50']];
     for (const [k, [first, last, born, cash]] of people.entries()) {
       const box = page.locator('fieldset.partner').nth(k);
@@ -676,14 +685,34 @@ async function main() {
       await box.getByLabel('Adresse').fill('1 rue A, 75011 Paris');
       await box.getByLabel('Apport en numéraire').fill(cash!);
     }
+    await page.getByLabel('Type d’associé').first().waitFor();
+    await page.getByRole('button', { name: 'Ajouter des parts démembrées' }).waitFor();
+    await next();
     await page.getByLabel('M. Jean MARTIN').check();
+    await page.getByLabel('Nom et prénom du père').fill('Paul Martin');
+    await page.getByLabel('Nom de naissance et prénom de la mère').fill('Marie Durand');
+    await next();
+    await next();
+    await page.getByText(/95 % en pleine propriété/).waitFor();
+    await next();
     await page.getByLabel('Lieu de signature').fill('Paris');
     await page.getByLabel('Date de signature').fill('2027-01-15');
-    assert.equal(await page.getByText('À compléter avant de générer les statuts').count(), 0, 'questionnaire complet');
+    assert.equal(await page.getByText('À compléter').count(), 0, 'dossier complet');
     await page.getByText(/Option pour l’IS/).first().waitFor();
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Télécharger les statuts (PDF)' }).click()]);
     assert.equal(dl.suggestedFilename(), 'statuts-sci-les-tilleuls.pdf');
+    const [sheet] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Fiche du dossier (PDF)' }).click()]);
+    assert.equal(sheet.suggestedFilename(), 'dossier-immatriculation-sci-les-tilleuls.pdf');
     await page.screenshot({ path: join(out, '05c-creer-sci.png'), fullPage: true });
+    await next();
+    await page.getByRole('button', { name: 'Apports déposés' }).click();
+    await page.getByText(/Fait le/).waitFor();
+    await frise.getByRole('button', { name: /Annonce légale/ }).click();
+    assert.match(await page.getByLabel('Avis de constitution').inputValue(), /Dénomination : SCI Les Tilleuls/);
+    await frise.getByRole('button', { name: /Dépôt au guichet unique/ }).click();
+    await page.getByText(/Déclaration de non-condamnation et de filiation de M. Jean MARTIN/).waitFor();
+    await page.screenshot({ path: join(out, '05c-creer-sci-guichet.png'), fullPage: true });
+    await frise.getByRole('button', { name: /Kbis reçu/ }).click();
     await page.getByRole('button', { name: 'Ajouter la SCI à mes sociétés' }).click();
     await page.getByText('SCI ajoutée à vos sociétés').waitFor();
     await page.goto(url + '#/societes');

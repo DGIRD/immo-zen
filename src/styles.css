@@ -1301,3 +1301,34 @@ fieldset.partner legend { font-weight: 600; display: flex; gap: .6rem; align-ite
 .liasse-import .amount-cell input { width: 100%; text-align: right; }
 .liasse-import h3 { margin-top: 1.25rem; }
 .liasse-import td select { max-width: 12rem; }
+
+/* Création de SCI : dossier en écrans avec frise d'avancement à gauche */
+.sci-wizard { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.sci-timeline { position: sticky; top: 70px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: .9rem .8rem; }
+.sci-progress { margin: 0 0 .6rem; font-size: .9rem; }
+.sci-bar { display: block; height: 6px; background: var(--mousse); border-radius: 99px; margin-top: .35rem; overflow: hidden; }
+.sci-bar span { display: block; height: 100%; background: var(--vert); }
+.sci-phase { margin: .7rem 0 .2rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); }
+.sci-timeline ol { list-style: none; margin: 0; padding: 0 0 0 .55rem; border-left: 2px solid var(--line); }
+.sci-timeline li button { display: flex; gap: .55rem; align-items: center; width: 100%; background: none; border: 0; padding: .32rem .35rem .32rem 0; margin-left: -1.05rem; font: inherit; font-size: .9rem; color: var(--ink-soft); text-align: left; cursor: pointer; border-radius: 6px; }
+.sci-timeline li button:hover { color: var(--ink); }
+.tl-dot { flex: none; display: inline-grid; place-items: center; width: 1.05rem; height: 1.05rem; border-radius: 50%; background: var(--surface); border: 2px solid var(--line-strong); font-size: .65rem; font-weight: 700; line-height: 1; }
+.sci-timeline li.tl-done .tl-dot { background: var(--vert); border-color: var(--vert); color: var(--surface); }
+.sci-timeline li.tl-missing .tl-dot { background: var(--ocre-tint); border-color: var(--ocre); color: var(--ocre); }
+.sci-timeline li.tl-current button { color: var(--ink); font-weight: 700; }
+.sci-timeline li.tl-current .tl-dot { box-shadow: 0 0 0 3px var(--mousse); border-color: var(--sapin); }
+.sci-step h2 { margin-top: .1rem; }
+.sci-nav { margin-top: 1.25rem; justify-content: space-between; }
+.sci-done { margin: 1rem 0; }
+.sci-piece-detail { margin: -.2rem 0 .3rem 1.7rem; }
+.choice-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .75rem; margin: 1rem 0; }
+.choice-card { display: grid; gap: .3rem; padding: .9rem 1rem; border: 1.5px solid var(--line-strong); border-radius: var(--radius-lg); cursor: pointer; background: var(--surface); }
+.choice-card.on { border-color: var(--sapin); background: var(--mousse); }
+.choice-card input { justify-self: start; }
+.choice-card span { font-size: .9rem; color: var(--ink-soft); }
+@media (max-width: 760px) {
+  .sci-wizard { grid-template-columns: 1fr; }
+  .sci-timeline { position: static; }
+  .sci-timeline ol { display: flex; flex-wrap: wrap; gap: 0 .8rem; border-left: 0; padding: 0; }
+  .sci-timeline li button { margin-left: 0; }
+}

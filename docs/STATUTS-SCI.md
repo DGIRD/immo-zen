@@ -1,7 +1,15 @@
 # Création de SCI en ligne : statuts types
 
 Page `#/creer-sci` (menu Prospection), ouverte à tous les comptes depuis le 19/12/2026 : le modèle a été validé par un avocat. Toute modification du texte des statuts doit lui être soumise à nouveau avant mise en ligne, puis `STATUTES_MODEL_VERSION` mis à jour.
-Code : `src/domain/sciStatutes.ts` (modèle, contrôles, formalités), `src/pages/SciStatutes.tsx` (questionnaire, PDF, ajout aux sociétés).
+Code : `src/domain/sciStatutes.ts` (modèle, contrôles), `src/domain/sciDossier.ts` (étapes de la frise, informations du guichet unique, bénéficiaires effectifs, pièces, annonce légale, fiche du dossier), `src/pages/SciStatutes.tsx` (dossier en écrans, PDF, ajout aux sociétés).
+
+## Parcours (21/12/2026)
+Écrans successifs avec une frise à gauche, de la saisie jusqu'au Kbis : projet (statuts types ou « J'ai déjà mes statuts », PDF déposé dans les documents), société, siège et activité, associés et apports (personnes ou sociétés, parts démembrées), gérance (filiation des gérants), règles (statuts types seulement), bénéficiaires effectifs, statuts, puis formalités à cocher (apports, notaire si apport d'immeuble, signature, annonce légale avec texte prêt, guichet unique avec pièces à cocher, Kbis et SIREN). Brouillon dans le navigateur et dans `user_settings.ui_prefs.dossier_sci` (repris sur un autre appareil).
+
+## Clauses en attente de validation par l'avocat
+`EXTENDED_CLAUSES_PENDING = true` : associé personne morale (comparution, signature par le représentant), parts démembrées (apport conjoint, numérotation, attribution des bénéfices et réserves) et option de vote « usufruitier pour les décisions ordinaires ». Tant que le drapeau est vrai, ces statuts ne se génèrent que pour l'administrateur. Exemples fictifs couvrant toutes les options (dont les clauses à valider) : `npm run statuts:exemples [dossier]`, copie du 21/12/2026 dans `statuts/exemples-2026-12-21/` des fichiers du projet. Les statuts sont rendus en mise en page aérée (`airy` de `buildDocPdf`).
+
+**Audit de l'avocat du 21/12/2026** : corrections intégrées (démembrement chiffré avec barème 669, origine des fonds et mandataire commun ; intervention du conjoint ; agrément 1862/1863 ; gérance 1846/1847/1851, cogérance, gérant tiers identifié ; convocations par e-mail sur accord écrit ; premier exercice explicite ; notification de l'option IS ; trésorerie disponible ; médiation ; annexe limitée aux actes réels ; apport d'immeuble produit en « Projet de statuts » pour le notaire). Contrôles : capital et numérotation (`numbering`), gérant = associé ou gérant tiers, accords en genre, `votingPower` / `controlWarnings` (tableau « Qui décide ? » à l'étape Règles). Réponse point par point : `docs/STATUTS-SCI-AUDIT-2026-12-21.md` (copie `REPONSE-AUDIT.md` à côté des exemples). Le texte corrigé doit être revalidé par l'avocat.
 
 ## Principe (modèle « legaltech »)
 - Un **modèle unique** de statuts, complété par les réponses du client, avec des **options fermées** : pas de rédaction sur mesure.
