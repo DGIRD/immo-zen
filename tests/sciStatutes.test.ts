@@ -113,14 +113,23 @@ test('dossier : étapes jusqu’au Kbis, informations du guichet unique, bénéf
   assert.ok(errs.gerance?.some((e) => /père et de la mère/.test(e)));
   assert.ok(dossierErrors({ ...d, mode: 'propres' }).statuts?.some((e) => /Déposez vos statuts/.test(e)));
   const ok: SciDossier = { ...d, seatType: 'domicile', startDate: '2027-02-01', email: 'sci@exemple.fr', partners: [{ ...d.partners[0]!, fatherName: 'Paul Dupont', motherName: 'Marie Durand' }, d.partners[1]!] };
-  assert.deepEqual(dossierErrors(ok), {});
+  // pièces obligatoires demandées à leur étape, avant les statuts
+  const missingPieces = dossierErrors(ok);
+  assert.ok(missingPieces.siege?.some((e) => /Pièce à déposer : Justificatif d’occupation du siège/.test(e)));
+  assert.ok(missingPieces.associes?.some((e) => /Pièce à déposer : Pièce d’identité de Mme Anne DUPONT/.test(e)));
+  assert.ok(missingPieces.gerance?.some((e) => /Pouvoir signé/.test(e)));
+  assert.ok(!JSON.stringify(missingPieces).includes('Statuts paraphés'), 'statuts signés demandés seulement à l’envoi');
+  assert.ok(!JSON.stringify(missingPieces).includes('dépôt des apports'), 'attestation facultative');
+  const okDocs = Object.fromEntries(requiredPieces(ok).map((p) => [p.key, { doc: p.key, path: p.key, title: p.key }]));
+  assert.deepEqual(dossierErrors({ ...ok, pieceDocs: okDocs }), {});
   assert.deepEqual(beneficialOwners(ok).map((b) => b.name), ['M. Jean DUPONT']);
   const pieces = requiredPieces(ok).map((p) => p.label);
   assert.ok(pieces.some((p) => /non-condamnation et de filiation de M. Jean DUPONT/.test(p)));
   assert.ok(pieces.some((p) => /Pièce d’identité de Mme Anne DUPONT \(associé\)/.test(p)));
   assert.match(legalNotice(ok), /Dénomination : SCI Les Tilleuls/);
   assert.match(legalNotice(ok), /Immatriculation au RCS de Fontenay-sous-Bois/);
-  assert.equal(dossierProgress(ok).next?.key, 'statuts');
+  assert.equal(dossierProgress(ok).next?.key, 'siege');
+  assert.equal(dossierProgress({ ...ok, pieceDocs: okDocs }).next?.key, 'statuts');
   assert.equal(dossierSheet(ok).fileName, 'dossier-immatriculation-sci-les-tilleuls.pdf');
   assert.ok(requiredPieces(ok).some((p) => p.key === 'pouvoir'));
   assert.ok(requiredPieces(ok).find((p) => p.key === 'fonds')?.optional);

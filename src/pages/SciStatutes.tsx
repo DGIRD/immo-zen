@@ -542,7 +542,7 @@ export function SciStatutesPage() {
         <ul className="sci-pieces">
           {pieces.map((x) => (
             <li key={x.key} className={have[x.key] ? 'ok' : ''}>
-              <div><strong>{x.label}</strong>{x.optional && <span className="muted small"> (facultatif)</span>}{x.detail && <p className="small muted">{x.detail}</p>}</div>
+              <div><strong>{x.label}</strong>{x.optional ? <span className="muted small"> (facultatif)</span> : !have[x.key] && <span className="field-error small"> (obligatoire)</span>}{x.detail && <p className="small muted">{x.detail}</p>}</div>
               <div className="row">
                 {template(x)}
                 {have[x.key] && <><span className="pill pill-ok">Déposée</span><Button size="sm" variant="ghost" onClick={() => openPiece(have[x.key]!)}>Ouvrir</Button></>}
@@ -865,7 +865,7 @@ export function SciStatutesPage() {
           {sent && cur.phase === 'saisie' && <p className="note">Dossier envoyé à Immo-Zen : pour corriger une information, écrivez à contact@immo-zen.fr.</p>}
           {body}
           {(cur.key === 'siege' || cur.key === 'associes' || cur.key === 'gerance' || cur.key === 'apports') && !sent && (
-            <>{piecesBlock((x) => x.step === cur.key)}<p className="small muted">Vous pouvez aussi les déposer plus tard : elles sont toutes demandées avant la signature des statuts.</p></>
+            <>{piecesBlock((x) => x.step === cur.key)}<p className="small muted">Pièces obligatoires : les statuts ne peuvent être générés qu’une fois toutes déposées. Le pouvoir et la déclaration du gérant se signent dès maintenant, avant les statuts.</p></>
           )}
           <input ref={pieceRef} type="file" accept="application/pdf,image/jpeg,image/png,image/heic,image/webp" hidden aria-label="Pièce à déposer" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadPiece(f); }} />
           {nav}
