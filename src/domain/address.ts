@@ -44,3 +44,13 @@ export async function citiesForZip(zip: string, signal?: AbortSignal): Promise<s
   const list = await res.json() as { nom: string }[];
   return [...new Set(list.map((c) => c.nom))].sort((a, b) => a.localeCompare(b, 'fr'));
 }
+
+/** Communes dont le nom commence par le texte saisi, les plus peuplées d'abord : « Vincennes (94) ». */
+export async function searchCommunes(q: string, signal?: AbortSignal): Promise<string[]> {
+  const text = q.trim();
+  if (text.length < 2) return [];
+  const res = await fetch(`${COMMUNES_URL}?${new URLSearchParams({ nom: text, fields: 'nom,codeDepartement', boost: 'population', limit: '7' })}`, { signal });
+  if (!res.ok) throw new Error(`Service des communes indisponible (${res.status})`);
+  const list = await res.json() as { nom: string; codeDepartement?: string }[];
+  return [...new Set(list.map((c) => (c.codeDepartement ? `${c.nom} (${c.codeDepartement})` : c.nom)))];
+}

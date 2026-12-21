@@ -9,13 +9,13 @@
  */
 import type { Block, DocSection } from './leaseContract.ts';
 
-export const STATUTES_MODEL_VERSION = '2026-12-21 (corrigé après l’audit de l’avocat)';
+export const STATUTES_MODEL_VERSION = '2026-12-21 (validé par l’avocat après audit)';
 /**
  * Clauses ajoutées le 21/12/2026 (associé personne morale, parts démembrées, droit de vote en cas de démembrement) :
  * pas encore validées par l'avocat. Tant que ce drapeau est vrai, des statuts qui les utilisent ne sont générés
  * que pour l'administrateur (exemples à soumettre à l'avocat). Le passer à faux une fois le texte validé.
  */
-export const EXTENDED_CLAUSES_PENDING = true;
+export const EXTENDED_CLAUSES_PENDING = false; // texte corrigé validé par l'avocat le 21/12/2026
 
 export type Civility = 'M.' | 'Mme';
 export type MaritalStatus = 'celibataire' | 'marie_communaute' | 'marie_separation' | 'pacse' | 'divorce' | 'veuf';
@@ -68,6 +68,8 @@ export interface Partner {
   cash: number;
   /** Apport en nature (bien immobilier) : désignation, valeur, origine de propriété, charges et base d'évaluation. */
   inKind?: InKind | null;
+  /** Demande de confidentialité de l'adresse personnelle au registre (loi n° 2024-537 du 13 juin 2024) : version des statuts occultée pour le dépôt. */
+  hideAddress?: boolean;
   /** Filiation, demandée pour la déclaration de non-condamnation des gérants. */
   fatherName?: string;
   motherName?: string;
@@ -86,6 +88,7 @@ export interface InKind {
 
 /** Gérant non associé (personne physique). */
 export interface ThirdManager {
+  hideAddress?: boolean;
   civility: Civility; firstName: string; lastName: string; birthName?: string; birthDate: string; birthPlace: string;
   nationality: string; address: string; fatherName: string; motherName: string;
 }
@@ -402,7 +405,9 @@ export function checkStatutes(i: SciStatutesInput): StatutesCheck {
 const p = (text: string): Block => ({ t: 'p', text });
 
 /** Statuts complets, prêts à être relus puis signés par tous les associés (projet pour le notaire en cas d'apport d'immeuble). */
-export function buildStatutes(i: SciStatutesInput): { title: string; subtitle: string; sections: DocSection[]; fileName: string } {
+export function buildStatutes(i: SciStatutesInput, opts: { occulted?: boolean } = {}): { title: string; subtitle: string; sections: DocSection[]; fileName: string } {
+  /** Version destinée au dépôt public : adresses des personnes qui ont demandé la confidentialité masquées. */
+  const home = (x: { address: string; hideAddress?: boolean }) => (opts.occulted && x.hideAddress ? '[adresse personnelle occultée – confidentialité demandée]' : x.address.trim());
   const capital = capitalOf(i);
   const total = totalParts(i);
   const lots = lotsOf(i);
@@ -428,7 +433,7 @@ export function buildStatutes(i: SciStatutesInput): { title: string; subtitle: s
     return [`${nm.usu} (usufruit) et ${nm.bare} (nue-propriété)`, `${range(r)}, en usufruit à ${nm.usu}${indiv ? ', indivisément et à parts égales entre eux' : ''}, et en nue-propriété à ${nm.bare}`] as [string, string];
   });
 
-  const thirdIdentity = (t: ThirdManager) => `${personName(t)}, ${agree(t.civility, 'né', 'née')} le ${frDate(t.birthDate)} à ${t.birthPlace.trim()}, de nationalité ${t.nationality.trim() || 'française'}, demeurant ${t.address.trim()}`;
+  const thirdIdentity = (t: ThirdManager) => `${personName(t)}, ${agree(t.civility, 'né', 'née')} le ${frDate(t.birthDate)} à ${t.birthPlace.trim()}, de nationalité ${t.nationality.trim() || 'française'}, demeurant ${home(t)}`;
   const third = i.thirdManager && managers.includes(personName(i.thirdManager)) ? i.thirdManager : null;
   const companyManagers = i.partners.filter((x) => isCompany(x) && managers.includes(fullName(x)));
   const sp = spouses(i);
@@ -450,7 +455,7 @@ export function buildStatutes(i: SciStatutesInput): { title: string; subtitle: s
     { title: 'Les soussignés', blocks: [
       ...i.partners.map((x) => p(isCompany(x)
         ? `La société ${fullName(x)}, ${x.company!.form.trim()} au capital de ${eur(x.company!.capital || 0)}, dont le siège social est situé ${x.company!.seat.trim()}, immatriculée au registre du commerce et des sociétés de ${x.company!.rcsCity.trim()} sous le numéro ${x.company!.siren.replace(/\s/g, '').replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')}, représentée par ${x.company!.representative.trim()}, agissant en qualité de ${x.company!.representativeRole.trim()} et ayant tous pouvoirs à l’effet des présentes.`
-        : `${fullName(x)}, ${agree(x.civility, 'né', 'née')} le ${frDate(x.birthDate)} à ${x.birthPlace.trim()}, de nationalité ${x.nationality.trim() || 'française'}, demeurant ${x.address.trim()}, ${marital(x)}${x.spouseName?.trim() && (x.marital === 'marie_communaute' || x.marital === 'marie_separation' || x.marital === 'pacse') ? ` avec ${x.spouseName.trim()}` : ''}.`)),
+        : `${fullName(x)}, ${agree(x.civility, 'né', 'née')} le ${frDate(x.birthDate)} à ${x.birthPlace.trim()}, de nationalité ${x.nationality.trim() || 'française'}, demeurant ${home(x)}, ${marital(x)}${x.spouseName?.trim() && (x.marital === 'marie_communaute' || x.marital === 'marie_separation' || x.marital === 'pacse') ? ` avec ${x.spouseName.trim()}` : ''}.`)),
       p('Ont établi ainsi qu’il suit les statuts d’une société civile qu’ils sont convenus de constituer entre eux.'),
     ] },
     ...(sp.length ? [{ title: 'Intervention du conjoint', blocks: sp.map((x) => {
@@ -574,7 +579,7 @@ export function buildStatutes(i: SciStatutesInput): { title: string; subtitle: s
   return {
     title: `${projet ? 'Projet de statuts' : 'Statuts'} de la société civile immobilière ${name}`,
     subtitle: `Société civile immobilière au capital de ${eur(capital)} – Siège social : ${i.seat.trim()}`,
-    sections, fileName: `${projet ? 'projet-statuts' : 'statuts'}-${slug}.pdf`,
+    sections, fileName: `${projet ? 'projet-statuts' : 'statuts'}-${slug}${opts.occulted ? '-version-occultee' : ''}.pdf`,
   };
 }
 
