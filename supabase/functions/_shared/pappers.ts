@@ -57,10 +57,13 @@ export function pappersClient(opts: { mode: PappersMode; key: string; fetch: Fet
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) if (v != null && v !== '') q.set(k, v);
     const qs = q.toString();
-    // paramètres dans l'URL, y compris en POST (la documentation les déclare « in: query ») ; le texte de l'annonce
-    // est public par nature, la clé reste dans l'en-tête
+    // GET : paramètres dans l'URL. POST : corps JSON (l'API de production lit le corps : avec les seuls paramètres
+    // d'URL déclarés « in: query » par la documentation, elle répond « Le paramètre departement est manquant »),
+    // et les mêmes paramètres dans l'URL. La clé reste dans l'en-tête.
     const url = `${base}${path}${qs ? `?${qs}` : ''}`;
-    const init = { method, headers };
+    const init = method === 'GET'
+      ? { method, headers }
+      : { method, headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(q)) };
     let res;
     try { res = await opts.fetch(url, init); } catch { throw new PappersError('Pappers Services ne répond pas : réessayez dans quelques minutes.', 503); }
     if (!res.ok) {

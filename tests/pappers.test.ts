@@ -44,11 +44,11 @@ test('configuration : test par défaut, clé exigée selon le mode', () => {
   assert.ok('error' in pappersConfig((k) => ({ PAPPERS_SERVICES_MODE: 'production', PAPPERS_SERVICES_API_KEY_TEST: 'kt' } as Record<string, string>)[k]));
 });
 
-type Call = { url: string; method: string; auth: string };
+type Call = { url: string; method: string; auth: string; body?: string };
 function fakeFetch(routes: Record<string, (u: URL) => { status?: number; json?: unknown; bytes?: Uint8Array }>, calls: Call[]) {
-  return async (url: string, init?: { method?: string; headers?: Record<string, string> }) => {
+  return async (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => {
     const u = new URL(url);
-    calls.push({ url, method: init?.method ?? 'GET', auth: init?.headers?.Authorization ?? '' });
+    calls.push({ url, method: init?.method ?? 'GET', auth: init?.headers?.Authorization ?? '', body: init?.body });
     const key = `${init?.method ?? 'GET'} ${u.pathname.replace('/v1/annonces-legales', '')}`.replace(/\/annonces\/\d+$/, '/annonces/:id');
     const r = routes[key]?.(u) ?? { status: 404, json: { message: 'absent' } };
     const status = r.status ?? 200;
@@ -108,6 +108,9 @@ test('commande en production : publiée, attestation rangée chez le client, dos
   assert.match(m.steps[0]!, /Le Journal du 94, parution prévue le 08\/01\/2027/);
   const pub = new URL(calls.find((c) => c.method === 'POST')!.url);
   assert.equal(pub.searchParams.get('departement'), '94');
+  const sent = JSON.parse(calls.find((c) => c.method === 'POST')!.body!);
+  assert.equal(sent.departement, '94', 'paramètres aussi dans le corps JSON');
+  assert.equal(sent.id_annonce, 't3');
   assert.equal(pub.searchParams.get('contenu'), '<p>Avis de constitution.</p><p><b>Dénomination :</b> SCI Les Tilleuls.</p>');
   await assert.rejects(e.order({ dossier: 'd1', id_journal: 'j94', id_annonce: 't3', contenu: 'Avis de constitution.\nDénomination : SCI Les Tilleuls.' }), (x: unknown) => x instanceof AnnonceError && x.status === 409);
 });
