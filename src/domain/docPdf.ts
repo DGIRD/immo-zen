@@ -19,13 +19,19 @@ export interface PdfDoc {
   /** Pages dessinées à la main après les sections (formulaires), numérotées avec le reste. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   extraPages?: (ctx: { pdf: any; lib: any; font: any; bold: any }) => Promise<void>;
+  /** Mise en page aérée (actes : statuts) : texte plus grand, interlignes et marges plus larges, texte justifié. */
+  airy?: boolean;
   /** Rempli pendant le rendu : position des cadres de signature (signature électronique). */
   signBoxes?: SignBox[];
 }
 
-const W = 595.28, H = 841.89, M = 50;
+const W = 595.28, H = 841.89;
 
 export async function buildDocPdf(lib: PdfLib, doc: PdfDoc): Promise<Uint8Array> {
+  const A = !!doc.airy;
+  const M = A ? 62 : 50;
+  // corps du texte : taille, interligne, espace après un paragraphe
+  const fs = A ? 10.5 : 9.5, lh = A ? 15.5 : 12.5, after = A ? 9 : 4;
   const pdf = await lib.PDFDocument.create();
   pdf.setTitle(pdfSafe(doc.title));
   pdf.setCreator('Immo-Zen');
@@ -60,22 +66,38 @@ export async function buildDocPdf(lib: PdfLib, doc: PdfDoc): Promise<Uint8Array>
   const text = (s: string, x: number, size: number, f = font, color = ink) => page.drawText(s, { x, y, size, font: f, color });
 
   // titre
-  for (const l of wrap(doc.title, bold, 15, W - 2 * M)) { need(20); text(l, M, 15, bold); y -= 19; }
-  if (doc.subtitle) { y -= 2; for (const l of wrap(doc.subtitle, font, 8.5, W - 2 * M)) { need(11); text(l, M, 8.5, font, grey); y -= 11; } }
-  y -= 8;
+  const ts = A ? 17 : 15;
+  for (const l of wrap(doc.title, bold, ts, W - 2 * M)) { need(ts + 5); text(l, M, ts, bold); y -= ts + 4; }
+  if (doc.subtitle) { y -= A ? 4 : 2; for (const l of wrap(doc.subtitle, font, A ? 9.5 : 8.5, W - 2 * M)) { need(13); text(l, M, A ? 9.5 : 8.5, font, grey); y -= A ? 13 : 11; } }
+  y -= A ? 18 : 8;
+  /** Ligne justifiée (sauf la dernière d'un paragraphe). */
+  const justified = (l: string, x: number, width: number, last: boolean) => {
+    const words = l.split(' ');
+    if (!A || last || words.length < 2) { text(l, x, fs); return; }
+    const gap = (width - words.reduce((a, w) => a + font.widthOfTextAtSize(w, fs), 0)) / (words.length - 1);
+    if (gap > fs * 1.2) { text(l, x, fs); return; }
+    let cx = x;
+    for (const w of words) { text(w, cx, fs); cx += font.widthOfTextAtSize(w, fs) + gap; }
+  };
+  const paragraph = (t: string, x: number, width: number, bullet?: boolean) => {
+    for (const para of t.split('\n')) {
+      const lines = wrap(para, font, fs, width);
+      lines.forEach((l, i) => { need(lh + 1); if (bullet && i === 0) text('-', x - 11, fs); justified(l, x, width, i === lines.length - 1); y -= lh; });
+    }
+  };
 
   for (const s of doc.sections) {
     if (s.newPage && y < H - M - 1) { page = pdf.addPage([W, H]); y = H - M; }
-    need(40);
-    y -= 6;
-    text(pdfSafe(s.title), M, 11, bold);
-    y -= 5;
+    need(A ? 60 : 40);
+    y -= A ? 14 : 6;
+    text(pdfSafe(s.title), M, A ? 12 : 11, bold);
+    y -= A ? 7 : 5;
     page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.6, color: rule });
-    y -= 13;
+    y -= A ? 18 : 13;
     for (const b of s.blocks) {
       if (b.t === 'p') {
-        for (const l of wrap(b.text, font, 9.5, W - 2 * M)) { need(13); text(l, M, 9.5); y -= 12.5; }
-        y -= 4;
+        paragraph(b.text, M, W - 2 * M);
+        y -= after;
       } else if (b.t === 'table') {
         const fs = 7.6, lh = 9.4, pad = 3;
         const total = W - 2 * M;
@@ -110,24 +132,21 @@ export async function buildDocPdf(lib: PdfLib, doc: PdfDoc): Promise<Uint8Array>
         });
         y -= 16;
       } else if (b.t === 'list') {
-        for (const it of b.items) {
-          const lines = wrap(it, font, 9.5, W - 2 * M - 14);
-          lines.forEach((l, i) => { need(13); if (i === 0) text('-', M + 3, 9.5); text(l, M + 14, 9.5); y -= 12.5; });
-        }
-        y -= 4;
+        for (const it of b.items) { paragraph(it, M + 14, W - 2 * M - 14, true); if (A) y -= 4; }
+        y -= after;
       } else if (b.t === 'kv') {
         const lw = 200;
         for (const [k, v] of b.rows) {
-          const kl = wrap(k, font, 9, lw - 8);
-          const vl = wrap(v || '—', bold, 9.5, W - 2 * M - lw);
-          const h = Math.max(kl.length, vl.length) * 12.5;
+          const kl = wrap(k, font, fs - 0.5, lw - 8);
+          const vl = wrap(v || '—', bold, fs, W - 2 * M - lw);
+          const h = Math.max(kl.length, vl.length) * lh;
           need(h);
           const top = y;
-          kl.forEach((l, i) => { y = top - i * 12.5; text(l, M, 9, font, grey); });
-          vl.forEach((l, i) => { y = top - i * 12.5; text(l, M + lw, 9.5, bold); });
-          y = top - h - 2;
+          kl.forEach((l, i) => { y = top - i * lh; text(l, M, fs - 0.5, font, grey); });
+          vl.forEach((l, i) => { y = top - i * lh; text(l, M + lw, fs, bold); });
+          y = top - h - (A ? 5 : 2);
         }
-        y -= 4;
+        y -= after;
       } else {
         const bw = (W - 2 * M - 20) / 2;
         for (let i = 0; i < b.parties.length; i += 2) {
