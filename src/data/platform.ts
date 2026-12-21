@@ -16,6 +16,7 @@ import { createDemoEsign, createSupabaseEsign, type EsignApi } from './esign.ts'
 import { createDemoCandidatures, createSupabaseCandidatures, type CandidaturesApi } from './candidatures.ts';
 import { createDemoAssurance, createSupabaseAssurance, type AssuranceApi } from './assurance.ts';
 import { createDemoSciDossiers, createSupabaseSciDossiers, type SciDossiersApi } from './sciDossiers.ts';
+import { createDemoLegalNotices, createSupabaseLegalNotices, type LegalNoticesApi } from './legalNotices.ts';
 import { createDemoManagement, createSupabaseManagement, type ManagementApi } from './management.ts';
 
 export type SubscriptionStatus = 'none' | 'trialing' | 'active' | 'past_due' | 'unpaid' | 'canceled' | 'incomplete' | 'incomplete_expired' | 'paused';
@@ -131,6 +132,8 @@ export interface PlatformApi {
   assurance: AssuranceApi;
   /** Création de SCI clé en main : dossier envoyé à Immo-Zen et suivi jusqu'au Kbis. */
   sciDossiers: SciDossiersApi;
+  /** Annonce légale de constitution commandée chez Pappers Services (administrateur). */
+  legalNotices: LegalNoticesApi;
   /** Gestion déléguée (administrateur seul, en attendant la carte professionnelle). */
   management: ManagementApi;
   admin: {
@@ -283,6 +286,7 @@ export function createSupabasePlatform(sb: SupabaseClient): PlatformApi {
     candidatures: createSupabaseCandidatures(sb),
     assurance: createSupabaseAssurance(sb),
     sciDossiers: createSupabaseSciDossiers(sb, invoke),
+    legalNotices: createSupabaseLegalNotices(sb),
     management: createSupabaseManagement(sb),
     admin: {
       async users() { return check(await sb.rpc('iz_admin_users')) as AdminUser[]; },
@@ -369,6 +373,7 @@ export function createDemoPlatform(storage: Storage, userId: () => string | null
     candidatures: createDemoCandidatures(storage, userId, email),
     assurance: createDemoAssurance(storage, userId),
     sciDossiers: createDemoSciDossiers(storage, userId),
+    legalNotices: createDemoLegalNotices(storage),
     management: createDemoManagement(storage, userId),
     admin: {
       async users() {

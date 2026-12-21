@@ -12,6 +12,7 @@ import { downloadBlob } from '../domain/exporting.ts';
 import { dateTime } from '../domain/format.ts';
 import { dossierErrors, dossierSheet, legalNotice, requiredPieces, type SciDossier } from '../domain/sciDossier.ts';
 import { pendingClauses } from '../domain/sciStatutes.ts';
+import { LegalNoticeOrder } from './LegalNoticeOrder.tsx';
 import { Button, EmptyState, Help, Pill, Section, Select, TextArea, TextInput } from '../ui/components.tsx';
 
 type Run = <T>(fn: () => Promise<T>, ok?: string) => Promise<T | null>;
@@ -33,7 +34,7 @@ export function SciDossiersAdmin({ run }: { run: Run }) {
   const todo = rows.filter((r) => !['immatricule', 'annule'].includes(r.status)).length;
   return (
     <Section title={`Dossiers SCI (${todo} en cours)`}>
-      <Help>Relisez le dossier, commandez l’annonce légale (texte prêt), puis déposez sur formalites.entreprises.gouv.fr comme mandataire avec la fiche PDF et les pièces. Chaque étape enregistrée envoie un e-mail au client.</Help>
+      <Help>Relisez le dossier, commandez l’annonce légale chez Pappers Services (texte prêt, attestation rangée chez le client), puis déposez sur formalites.entreprises.gouv.fr comme mandataire avec la fiche PDF et les pièces. Chaque étape enregistrée envoie un e-mail au client.</Help>
       <div className="dt-scroll"><table className="dt-table compact">
         <thead><tr><th>SCI</th><th>Compte</th><th>Envoyé le</th><th>Statut</th><th /></tr></thead>
         <tbody>
@@ -78,6 +79,12 @@ function DossierDetail({ row, run, onSaved, notify }: { row: SciDossierRow; run:
         <Button onClick={() => void sheet()}>Fiche du dossier (PDF)</Button>
         <Button onClick={() => void navigator.clipboard?.writeText(legalNotice(d)).then(() => notify('Texte de l’annonce copié.'))}>Copier le texte de l’annonce</Button>
       </div>
+      {['envoye', 'annonce'].includes(row.status) && (
+        <>
+          <h4>Annonce légale</h4>
+          <LegalNoticeOrder dossierId={row.id} text={legalNotice(d)} run={run} onOrdered={onSaved} />
+        </>
+      )}
       <h4>Pièces</h4>
       <ul>
         {pieces.map((p) => {
