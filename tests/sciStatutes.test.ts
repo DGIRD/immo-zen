@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildStatutes, capitalOf, checkStatutes, emptyPartner, formalitySteps, STATUTES_DEFAULTS, type SciStatutesInput } from '../src/domain/sciStatutes.ts';
+import { buildStatutes, capitalOf, checkStatutes, emptyPartner, formalitySteps, pendingClauses, rightsOf, STATUTES_DEFAULTS, type SciStatutesInput } from '../src/domain/sciStatutes.ts';
+import { beneficialOwners, dossierErrors, dossierProgress, dossierSheet, dossierSteps, legalNotice, requiredPieces, type SciDossier } from '../src/domain/sciDossier.ts';
 
 const input = (over: Partial<SciStatutesInput> = {}): SciStatutesInput => ({
   ...STATUTES_DEFAULTS, name: 'SCI Les Tilleuls', seat: '12 rue des Lilas, 94120 Fontenay-sous-Bois', signPlace: 'Fontenay-sous-Bois', signDate: '2027-01-15',
@@ -48,4 +49,65 @@ test('formalités : option IS et apport en nature ajoutent leurs étapes', () =>
   const steps = formalitySteps(input({ taxRegime: 'is', partners: [{ ...input().partners[0]!, inKind: { description: 'T2', value: 100_000 } }, input().partners[1]!] }));
   assert.ok(steps.some((s) => /IS/.test(s.label)));
   assert.ok(steps.some((s) => /notaire/.test(s.label)));
+});
+
+test('associé personne morale : comparution, signature par le représentant, clause signalée à valider', () => {
+  const base = input();
+  const holding = { ...emptyPartner(), kind: 'societe' as const, cash: 50,
+    company: { name: 'DG Holding', form: 'SARL', capital: 1000, seat: '5 rue B, 75011 Paris', rcsCity: 'Paris', siren: '123456789', representative: 'M. Jean DUPONT', representativeRole: 'gérant' } };
+  const i = input({ partners: [base.partners[0]!, holding] });
+  assert.deepEqual(checkStatutes(i).errors, []);
+  const text = JSON.stringify(buildStatutes(i).sections);
+  assert.match(text, /La société DG Holding, SARL au capital de 1 000 euros/);
+  assert.match(text, /sous le numéro 123 456 789/);
+  assert.match(text, /DG Holding, représentée par M. Jean DUPONT/);
+  assert.deepEqual(pendingClauses(i), ['associé personne morale']);
+  assert.ok(checkStatutes(input({ partners: [base.partners[0]!, { ...holding, company: { ...holding.company, siren: '12' } }] })).errors.some((e) => /SIREN/.test(e)));
+});
+
+test('parts démembrées : capital, numérotation, droit de vote au choix, droits de chacun', () => {
+  const base = input();
+  const child = { ...emptyPartner(), firstName: 'Léa', lastName: 'Dupont', birthDate: '2010-01-01', birthPlace: 'Paris', address: '1 rue A, Paris', cash: 0 };
+  const i = input({ partners: [...base.partners, child], lots: [{ usufructuaries: [0, 1], bareOwner: 2, cash: 500 }], dismemberVote: 'usufruitier' });
+  assert.deepEqual(checkStatutes(i).errors, []);
+  assert.equal(capitalOf(i), 1500);
+  assert.deepEqual(rightsOf(i, 2), { full: 0, usufruct: 0, bare: 50 });
+  assert.deepEqual(rightsOf(i, 0), { full: 95, usufruct: 25, bare: 0 });
+  const text = JSON.stringify(buildStatutes(i).sections);
+  assert.match(text, /150 parts sociales/);
+  assert.match(text, /numérotées de 101 à 150, l’usufruit appartenant indivisément à M. Jean DUPONT et Mme Anne DUPONT et en nue-propriété à M. Léa DUPONT/);
+  assert.match(text, /pour l’usufruit, et M. Léa DUPONT, pour la nue-propriété, apportent conjointement la somme de 500 euros/);
+  assert.match(text, /l’usufruitier pour les décisions collectives ordinaires/);
+  assert.ok(pendingClauses(i).includes('parts démembrées'));
+  assert.ok(checkStatutes(input({ partners: [...base.partners, child], lots: [{ usufructuaries: [2], bareOwner: 2, cash: 15 }] })).errors.some((e) => /personnes différentes/.test(e)));
+});
+
+test('dossier : étapes jusqu’au Kbis, informations du guichet unique, bénéficiaires effectifs, pièces, annonce', () => {
+  const d: SciDossier = { ...input(), mode: 'modele' };
+  const keys = dossierSteps(d).map((s) => s.key);
+  assert.deepEqual(keys, ['depart', 'societe', 'siege', 'associes', 'gerance', 'regles', 'beneficiaires', 'statuts', 'apports', 'signature', 'annonce', 'guichet', 'kbis']);
+  assert.ok(!dossierSteps({ ...d, mode: 'propres' }).some((s) => s.key === 'regles'));
+  const errs = dossierErrors(d);
+  assert.ok(errs.siege?.some((e) => /e-mail/.test(e)));
+  assert.ok(errs.gerance?.some((e) => /père et de la mère/.test(e)));
+  assert.ok(dossierErrors({ ...d, mode: 'propres' }).statuts?.some((e) => /Déposez vos statuts/.test(e)));
+  const ok: SciDossier = { ...d, seatType: 'domicile', startDate: '2027-02-01', email: 'sci@exemple.fr', partners: [{ ...d.partners[0]!, fatherName: 'Paul Dupont', motherName: 'Marie Durand' }, d.partners[1]!] };
+  assert.deepEqual(dossierErrors(ok), {});
+  assert.deepEqual(beneficialOwners(ok).map((b) => b.name), ['M. Jean DUPONT']);
+  const pieces = requiredPieces(ok).map((p) => p.label);
+  assert.ok(pieces.some((p) => /non-condamnation et de filiation de M. Jean DUPONT/.test(p)));
+  assert.ok(pieces.some((p) => /Pièce d’identité de Mme Anne DUPONT \(associé\)/.test(p)));
+  assert.match(legalNotice(ok), /Dénomination : SCI Les Tilleuls/);
+  assert.match(legalNotice(ok), /Immatriculation au RCS de Fontenay-sous-Bois/);
+  assert.equal(dossierProgress(ok).next?.key, 'statuts');
+  assert.equal(dossierSheet(ok).fileName, 'dossier-immatriculation-sci-les-tilleuls.pdf');
+});
+
+test('bénéficiaires effectifs : indirects via une société associée, usufruitier et nu-propriétaire', () => {
+  const base = input();
+  const holding = { ...emptyPartner(), kind: 'societe' as const, cash: 600, controllers: [{ name: 'Paul Martin', birthDate: '1970-01-01', birthPlace: 'Paris', nationality: 'française', address: 'x', pct: 100 }],
+    company: { name: 'H', form: 'SAS', capital: 1, seat: 'x', rcsCity: 'Paris', siren: '123456789', representative: 'Paul Martin', representativeRole: 'président' } };
+  const d: SciDossier = { ...input({ partners: [{ ...base.partners[0]!, cash: 400 }, holding] }), mode: 'modele' };
+  const owners = beneficialOwners(d);
+  assert.deepEqual(owners.map((b) => [b.name, b.full, b.indirect]), [['M. Jean DUPONT', 40, 0], ['Paul Martin', 0, 60]]);
 });

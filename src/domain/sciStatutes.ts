@@ -10,6 +10,12 @@
 import type { Block, DocSection } from './leaseContract.ts';
 
 export const STATUTES_MODEL_VERSION = '2026-12-19 (validé par avocat)';
+/**
+ * Clauses ajoutées le 21/12/2026 (associé personne morale, parts démembrées, droit de vote en cas de démembrement) :
+ * pas encore validées par l'avocat. Tant que ce drapeau est vrai, des statuts qui les utilisent ne sont générés
+ * que pour l'administrateur (exemples à soumettre à l'avocat). Le passer à faux une fois le texte validé.
+ */
+export const EXTENDED_CLAUSES_PENDING = true;
 
 export type Civility = 'M.' | 'Mme';
 export type MaritalStatus = 'celibataire' | 'marie_communaute' | 'marie_separation' | 'pacse' | 'divorce' | 'veuf';
@@ -18,10 +24,35 @@ export const MARITAL_LABELS: Record<MaritalStatus, string> = {
   pacse: 'lié(e) par un pacte civil de solidarité', divorce: 'divorcé(e)', veuf: 'veuf(ve)',
 };
 
+/** Associé personne morale (société déjà immatriculée). */
+export interface CompanyPartner {
+  name: string;
+  /** Forme juridique : SARL, SAS, SCI… */
+  form: string;
+  capital: number;
+  seat: string;
+  /** Ville du greffe (RCS). */
+  rcsCity: string;
+  siren: string;
+  /** Représentant légal qui signe pour la société. */
+  representative: string;
+  representativeRole: string;
+}
+
+/** Personne physique qui détient ou contrôle un associé personne morale (bénéficiaires effectifs indirects). */
+export interface Controller { name: string; birthDate: string; birthPlace: string; nationality: string; address: string; /** % du capital de la société associée. */ pct: number }
+
 export interface Partner {
+  /** Personne physique (par défaut) ou société. */
+  kind?: 'personne' | 'societe';
+  company?: CompanyPartner | null;
+  /** Personnes physiques qui détiennent plus de 25 % de la société associée. */
+  controllers?: Controller[];
   civility: Civility;
   firstName: string;
   lastName: string;
+  /** Nom de naissance, s'il diffère du nom d'usage (guichet unique). */
+  birthName?: string;
   birthDate: string;
   birthPlace: string;
   address: string;
@@ -35,7 +66,23 @@ export interface Partner {
   cash: number;
   /** Apport en nature (bien immobilier) : description et valeur. */
   inKind?: { description: string; value: number } | null;
+  /** Filiation, demandée pour la déclaration de non-condamnation des gérants. */
+  fatherName?: string;
+  motherName?: string;
 }
+
+/** Gérant non associé (personne physique). */
+export interface ThirdManager {
+  civility: Civility; firstName: string; lastName: string; birthName?: string; birthDate: string; birthPlace: string;
+  nationality: string; address: string; fatherName: string; motherName: string;
+}
+
+/**
+ * Parts souscrites en démembrement : un apport en numéraire fait conjointement par le ou les usufruitiers et le
+ * nu-propriétaire (indices dans la liste des associés).
+ */
+export interface DismemberedLot { usufructuaries: number[]; bareOwner: number; cash: number }
+export type DismemberVote = 'legal' | 'usufruitier';
 
 export type Approval = 'tous' | 'sauf_associes' | 'sauf_famille';
 export type Majority = 'deux_tiers' | 'trois_quarts' | 'unanimite';
@@ -51,6 +98,12 @@ export interface SciStatutesInput {
   /** Premier exercice clos le (AAAA-MM-JJ) ; vide : à la première clôture. */
   firstYearEnd?: string;
   partners: Partner[];
+  /** Parts démembrées (facultatif). */
+  lots?: DismemberedLot[];
+  /** Droit de vote des parts démembrées : règle légale (nu-propriétaire, sauf affectation des bénéfices) ou usufruitier pour les décisions ordinaires. */
+  dismemberVote?: DismemberVote;
+  /** Gérant non associé, s'il y en a un. */
+  thirdManager?: ThirdManager | null;
   /** Valeur nominale d'une part, en euros. */
   nominal: number;
   /** Gérants : noms des associés désignés, ou tiers (nom complet). */
@@ -87,10 +140,36 @@ const yearEndText = (mmdd: string) => {
   const [m, d] = mmdd.split('-').map(Number);
   return frDate(`2000-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`).replace(' 2000', '');
 };
-export const fullName = (p: Partner) => `${p.civility} ${p.firstName.trim()} ${p.lastName.trim().toUpperCase()}`.trim();
+export const isCompany = (p: Partner) => p.kind === 'societe';
+export const personName = (p: { civility: Civility; firstName: string; lastName: string }) => `${p.civility} ${p.firstName.trim()} ${p.lastName.trim().toUpperCase()}`.trim();
+export const fullName = (p: Partner) => (isCompany(p) ? (p.company?.name.trim() || 'Société associée') : personName(p));
 export const contribution = (p: Partner) => (Number(p.cash) || 0) + (p.inKind ? Number(p.inKind.value) || 0 : 0);
-export const capitalOf = (i: SciStatutesInput) => i.partners.reduce((s, p) => s + contribution(p), 0);
+export const lotsOf = (i: SciStatutesInput) => i.lots ?? [];
+export const capitalOf = (i: SciStatutesInput) => i.partners.reduce((s, p) => s + contribution(p), 0) + lotsOf(i).reduce((s, l) => s + (Number(l.cash) || 0), 0);
+/** Parts détenues en pleine propriété. */
 export const partsOf = (i: SciStatutesInput, p: Partner) => (i.nominal > 0 ? contribution(p) / i.nominal : 0);
+export const lotParts = (i: SciStatutesInput, l: DismemberedLot) => (i.nominal > 0 ? (Number(l.cash) || 0) / i.nominal : 0);
+export const totalParts = (i: SciStatutesInput) => (i.nominal > 0 ? Math.round(capitalOf(i) / i.nominal) : 0);
+/** Parts d'un associé : pleine propriété, usufruit (partagé entre co-usufruitiers) et nue-propriété. */
+export function rightsOf(i: SciStatutesInput, k: number): { full: number; usufruct: number; bare: number } {
+  const p = i.partners[k];
+  const full = p ? partsOf(i, p) : 0;
+  let usufruct = 0, bare = 0;
+  for (const l of lotsOf(i)) {
+    const n = lotParts(i, l);
+    if (l.usufructuaries.includes(k)) usufruct += n / Math.max(1, l.usufructuaries.length);
+    if (l.bareOwner === k) bare += n;
+  }
+  return { full, usufruct, bare };
+}
+/** Clauses pas encore validées par l'avocat utilisées par ces réponses (vide : modèle validé seul). */
+export function pendingClauses(i: SciStatutesInput): string[] {
+  if (!EXTENDED_CLAUSES_PENDING) return [];
+  const out: string[] = [];
+  if (i.partners.some(isCompany)) out.push('associé personne morale');
+  if (lotsOf(i).length) out.push('parts démembrées');
+  return out;
+}
 
 export interface StatutesCheck { errors: string[]; warnings: string[] }
 
@@ -104,20 +183,45 @@ export function checkStatutes(i: SciStatutesInput): StatutesCheck {
   if (!/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(i.yearEnd)) errors.push('Date de clôture de l’exercice invalide (MM-JJ).');
   if (i.partners.length < 2) errors.push('Une SCI compte au moins deux associés.');
   i.partners.forEach((p, k) => {
-    const who = p.lastName.trim() ? fullName(p) : `Associé ${k + 1}`;
-    if (!p.firstName.trim() || !p.lastName.trim()) errors.push(`${who} : nom et prénom obligatoires.`);
-    if (!p.birthDate || !p.birthPlace.trim()) errors.push(`${who} : date et lieu de naissance obligatoires.`);
-    if (!p.address.trim()) errors.push(`${who} : adresse obligatoire.`);
-    if (contribution(p) <= 0) errors.push(`${who} : chaque associé fait un apport.`);
+    const company = isCompany(p);
+    const who = (company ? p.company?.name.trim() : p.lastName.trim()) ? fullName(p) : `Associé ${k + 1}`;
+    if (company) {
+      const c = p.company;
+      if (!c?.name.trim() || !c.form.trim()) errors.push(`${who} : dénomination et forme de la société associée obligatoires.`);
+      if (!c?.seat.trim()) errors.push(`${who} : siège de la société associée obligatoire.`);
+      if (!c || !/^\d{9}$/.test(c.siren.replace(/\s/g, '')) || !c.rcsCity.trim()) errors.push(`${who} : numéro SIREN (9 chiffres) et ville du greffe obligatoires.`);
+      if (!c?.representative.trim() || !c.representativeRole.trim()) errors.push(`${who} : représentant légal et sa qualité obligatoires.`);
+    } else {
+      if (!p.firstName.trim() || !p.lastName.trim()) errors.push(`${who} : nom et prénom obligatoires.`);
+      if (!p.birthDate || !p.birthPlace.trim()) errors.push(`${who} : date et lieu de naissance obligatoires.`);
+      if (!p.address.trim()) errors.push(`${who} : adresse obligatoire.`);
+    }
+    const r = rightsOf(i, k);
+    if (contribution(p) <= 0 && r.usufruct + r.bare <= 0) errors.push(`${who} : chaque associé fait un apport (en pleine propriété ou en démembrement).`);
     if (p.inKind && (!p.inKind.description.trim() || !(p.inKind.value > 0))) errors.push(`${who} : décrivez le bien apporté et sa valeur.`);
     if (i.nominal > 0 && !Number.isInteger(Math.round(partsOf(i, p) * 1e6) / 1e6)) errors.push(`${who} : l’apport (${eur(contribution(p))}) doit être un multiple de la valeur d’une part (${eur(i.nominal)}).`);
-    if (p.marital === 'marie_communaute') {
+    if (!company && p.marital === 'marie_communaute') {
       warnings.push(`${who} est marié(e) sous un régime de communauté : si l’apport provient de biens communs, le conjoint${p.spouseName ? ` (${p.spouseName})` : ''} doit en être averti et peut revendiquer la qualité d’associé (art. 1832-2 du Code civil). Une clause l’indique dans les statuts.`);
       if (!p.spouseName?.trim()) errors.push(`${who} : indiquez le nom du conjoint.`);
       if (p.spouseClaims) errors.push(`${who} : le conjoint revendique la qualité d’associé. Ajoutez-le comme associé et répartissez l’apport entre vous (moitié chacun).`);
     }
     if (p.inKind) warnings.push(`${who} apporte un bien immobilier : l’apport doit être constaté par un notaire (publicité foncière) et peut entraîner des droits et une plus-value. Faites-le chiffrer avant de signer.`);
   });
+  lotsOf(i).forEach((l, k) => {
+    const who = `Parts démembrées n° ${k + 1}`;
+    if (!l.usufructuaries.length) errors.push(`${who} : choisissez l’usufruitier.`);
+    if (!i.partners[l.bareOwner]) errors.push(`${who} : choisissez le nu-propriétaire.`);
+    if (l.usufructuaries.includes(l.bareOwner)) errors.push(`${who} : l’usufruitier et le nu-propriétaire sont des personnes différentes.`);
+    if (l.usufructuaries.some((u) => isCompany(i.partners[u] ?? emptyPartner()))) errors.push(`${who} : l’usufruit est réservé ici à une personne physique.`);
+    if (!(l.cash > 0)) errors.push(`${who} : indiquez le montant de l’apport.`);
+    else if (i.nominal > 0 && !Number.isInteger(Math.round(lotParts(i, l) * 1e6) / 1e6)) errors.push(`${who} : l’apport (${eur(l.cash)}) doit être un multiple de la valeur d’une part (${eur(i.nominal)}).`);
+  });
+  if (lotsOf(i).length) warnings.push('Parts démembrées : chaque partie paie sa quote-part de l’apport selon la valeur de l’usufruit et de la nue-propriété (barème de l’article 669 du CGI selon l’âge de l’usufruitier). Si l’argent du nu-propriétaire vient d’une donation de l’usufruitier, elle doit être déclarée. Faites valider le montage par un notaire.');
+  if (i.partners.some(isCompany)) warnings.push('Associé personne morale : joindre au dossier un extrait Kbis de moins de 3 mois de la société associée, et déclarer comme bénéficiaires effectifs les personnes physiques qui la contrôlent.');
+  if (i.thirdManager) {
+    const t = i.thirdManager;
+    if (!t.firstName.trim() || !t.lastName.trim() || !t.birthDate || !t.birthPlace.trim() || !t.address.trim()) errors.push('Gérant non associé : nom, prénom, date et lieu de naissance et adresse obligatoires.');
+  }
   if (!(i.nominal > 0)) errors.push('Indiquez la valeur nominale d’une part.');
   if (!i.managers.filter((m) => m.trim()).length) errors.push('Désignez au moins un gérant.');
   if (!i.signPlace.trim() || !i.signDate) errors.push('Indiquez le lieu et la date de signature.');
@@ -132,10 +236,12 @@ const p = (text: string): Block => ({ t: 'p', text });
 /** Statuts complets, prêts à être relus puis signés par tous les associés. */
 export function buildStatutes(i: SciStatutesInput): { title: string; subtitle: string; sections: DocSection[]; fileName: string } {
   const capital = capitalOf(i);
-  const totalParts = i.nominal > 0 ? Math.round(capital / i.nominal) : 0;
+  const total = totalParts(i);
+  const lots = lotsOf(i);
+  const lotNames = (l: DismemberedLot) => ({ usu: l.usufructuaries.map((u) => fullName(i.partners[u]!)).join(' et '), bare: fullName(i.partners[l.bareOwner]!) });
   const name = i.name.trim();
   const managers = i.managers.map((m) => m.trim()).filter(Boolean);
-  const cashTotal = i.partners.reduce((s, x) => s + (Number(x.cash) || 0), 0);
+  const cashTotal = i.partners.reduce((s, x) => s + (Number(x.cash) || 0), 0) + lots.reduce((s, l) => s + (Number(l.cash) || 0), 0);
   const inKind = i.partners.filter((x) => x.inKind);
   const majorityText = { deux_tiers: 'par des associés représentant au moins les deux tiers des parts sociales', trois_quarts: 'par des associés représentant au moins les trois quarts des parts sociales', unanimite: 'à l’unanimité des associés' }[i.majority];
   let n = 0;
@@ -145,12 +251,20 @@ export function buildStatutes(i: SciStatutesInput): { title: string; subtitle: s
   const partsRows: [string, string][] = i.partners.map((x) => {
     const k = Math.round(partsOf(i, x));
     const from = first + 1; first += k;
-    return [fullName(x), `${fr(k)} parts, numérotées de ${fr(from)} à ${fr(first)}`];
-  });
+    return [fullName(x), `${fr(k)} parts, numérotées de ${fr(from)} à ${fr(first)}`] as [string, string];
+  }).filter((_, k) => partsOf(i, i.partners[k]!) > 0);
+  for (const l of lots) {
+    const k = Math.round(lotParts(i, l));
+    const from = first + 1; first += k;
+    const nm = lotNames(l);
+    partsRows.push([`${nm.usu} (usufruit) et ${nm.bare} (nue-propriété)`, `${fr(k)} parts, numérotées de ${fr(from)} à ${fr(first)}, ${l.usufructuaries.length > 1 ? 'l’usufruit appartenant indivisément à ' + nm.usu : 'en usufruit à ' + nm.usu} et en nue-propriété à ${nm.bare}`]);
+  }
 
   const sections: DocSection[] = [
     { title: 'Les soussignés', blocks: [
-      ...i.partners.map((x) => p(`${fullName(x)}, né(e) le ${frDate(x.birthDate)} à ${x.birthPlace.trim()}, de nationalité ${x.nationality.trim() || 'française'}, demeurant ${x.address.trim()}, ${MARITAL_LABELS[x.marital]}${x.spouseName?.trim() && (x.marital === 'marie_communaute' || x.marital === 'marie_separation' || x.marital === 'pacse') ? ` avec ${x.spouseName.trim()}` : ''}.`)),
+      ...i.partners.map((x) => p(isCompany(x)
+        ? `La société ${fullName(x)}, ${x.company!.form.trim()} au capital de ${eur(x.company!.capital || 0)}, dont le siège social est situé ${x.company!.seat.trim()}, immatriculée au registre du commerce et des sociétés de ${x.company!.rcsCity.trim()} sous le numéro ${x.company!.siren.replace(/\s/g, '').replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')}, représentée par ${x.company!.representative.trim()}, en sa qualité de ${x.company!.representativeRole.trim()}, dûment habilité(e) à l’effet des présentes.`
+        : `${fullName(x)}, né(e) le ${frDate(x.birthDate)} à ${x.birthPlace.trim()}, de nationalité ${x.nationality.trim() || 'française'}, demeurant ${x.address.trim()}, ${MARITAL_LABELS[x.marital]}${x.spouseName?.trim() && (x.marital === 'marie_communaute' || x.marital === 'marie_separation' || x.marital === 'pacse') ? ` avec ${x.spouseName.trim()}` : ''}.`)),
       p('Ont établi ainsi qu’il suit les statuts d’une société civile qu’ils sont convenus de constituer entre eux.'),
     ] },
     art('Forme', [p('Il est formé entre les propriétaires des parts ci-après créées et de celles qui pourraient l’être ultérieurement une société civile régie par les articles 1832 et suivants du Code civil, le décret n° 78-704 du 3 juillet 1978 et les présents statuts.')]),
@@ -169,20 +283,24 @@ export function buildStatutes(i: SciStatutesInput): { title: string; subtitle: s
     art('Apports', [
       ...(cashTotal > 0 ? [p(`Les associés apportent à la société les sommes en numéraire suivantes, soit au total ${eur(cashTotal)} :`),
         { t: 'kv' as const, rows: i.partners.filter((x) => x.cash > 0).map((x) => [fullName(x), eur(x.cash)] as [string, string]) },
+        ...lots.map((l) => { const nm = lotNames(l); return p(`${nm.usu}, pour l’usufruit, et ${nm.bare}, pour la nue-propriété, apportent conjointement la somme de ${eur(l.cash)}, en contrepartie de laquelle leur sont attribuées des parts sociales démembrées, dans la proportion convenue entre eux de la valeur de l’usufruit et de la nue-propriété.`); }),
         p('Ces sommes ont été déposées, avant la signature des présentes, sur un compte ouvert au nom de la société en formation, ainsi qu’il résulte d’une attestation du dépositaire. Elles seront mises à la disposition de la gérance dès l’immatriculation de la société.')] : []),
       ...inKind.map((x) => p(`${fullName(x)} apporte à la société le bien suivant : ${x.inKind!.description.trim()}. Cet apport est évalué à ${eur(x.inKind!.value)}. Il fera l’objet d’un acte notarié et de la publicité foncière ; la société en aura la propriété et la jouissance à compter de la signature de cet acte.`)),
       ...i.partners.filter((x) => x.marital === 'marie_communaute').map((x) => p(`Conformément à l’article 1832-2 du Code civil, ${x.spouseName?.trim() || '[nom du conjoint]'}, conjoint de ${fullName(x)}, a été averti de l’apport fait au moyen de biens communs et ${x.spouseClaims ? 'déclare revendiquer la qualité d’associé pour la moitié des parts souscrites' : 'déclare ne pas vouloir être personnellement associé et renonce à revendiquer cette qualité'}. Il intervient aux présentes à cet effet.`)),
       p(`Total des apports : ${eur(capital)}.`),
     ]),
     art('Capital social', [
-      p(`Le capital social est fixé à la somme de ${eur(capital)}. Il est divisé en ${fr(totalParts)} parts sociales de ${eur(i.nominal)} chacune, entièrement libérées, numérotées de 1 à ${fr(totalParts)} et attribuées aux associés en proportion de leurs apports :`),
+      p(`Le capital social est fixé à la somme de ${eur(capital)}. Il est divisé en ${fr(total)} parts sociales de ${eur(i.nominal)} chacune, entièrement libérées, numérotées de 1 à ${fr(total)} et attribuées aux associés en proportion de leurs apports :`),
       { t: 'kv', rows: partsRows },
       p('Le capital peut être augmenté ou réduit par décision collective extraordinaire des associés.'),
     ]),
     art('Droits et obligations attachés aux parts', [
       p('Chaque part sociale donne droit à une fraction des bénéfices et de l’actif social proportionnelle au nombre de parts existantes ; elle donne droit à une voix dans les décisions collectives.'),
       p('À l’égard des tiers, les associés répondent indéfiniment des dettes sociales à proportion de leur part dans le capital social à la date de l’exigibilité ou de la cessation des paiements (art. 1857 du Code civil). Les créanciers ne peuvent poursuivre un associé qu’après avoir préalablement et vainement poursuivi la société (art. 1858).'),
-      p('Les parts sont indivisibles à l’égard de la société. Les copropriétaires indivis sont représentés par un mandataire unique. En cas de démembrement, le droit de vote appartient au nu-propriétaire, sauf pour les décisions relatives à l’affectation des bénéfices, où il est réservé à l’usufruitier ; l’usufruitier est convoqué à toutes les décisions collectives.'),
+      p(i.dismemberVote === 'usufruitier' && lots.length
+        ? 'Les parts sont indivisibles à l’égard de la société. Les copropriétaires indivis sont représentés par un mandataire unique. En cas de démembrement, le droit de vote appartient à l’usufruitier pour les décisions collectives ordinaires et au nu-propriétaire pour les décisions collectives extraordinaires. L’usufruitier et le nu-propriétaire sont tous deux convoqués à toutes les décisions collectives et ont le droit d’y participer (art. 1844 du Code civil).'
+        : 'Les parts sont indivisibles à l’égard de la société. Les copropriétaires indivis sont représentés par un mandataire unique. En cas de démembrement, le droit de vote appartient au nu-propriétaire, sauf pour les décisions relatives à l’affectation des bénéfices, où il est réservé à l’usufruitier ; l’usufruitier est convoqué à toutes les décisions collectives.'),
+      ...(lots.length ? [p('En cas de démembrement, les bénéfices distribués reviennent à l’usufruitier ; les réserves et le prix de cession des parts reviennent au nu-propriétaire, sous réserve des droits de l’usufruitier tels que fixés par la loi ou convenus entre eux.')] : []),
     ]),
     art('Cession et transmission des parts', [
       p('La cession des parts est constatée par écrit. Elle est rendue opposable à la société par sa signification ou par le dépôt d’un original de l’acte au siège social contre remise d’une attestation, et aux tiers après accomplissement de ces formalités et publication au registre du commerce et des sociétés.'),
@@ -229,7 +347,7 @@ export function buildStatutes(i: SciStatutesInput): { title: string; subtitle: s
     { title: 'Signatures', blocks: [
       p(`Fait à ${i.signPlace.trim()}, le ${frDate(i.signDate)}, en ${i.partners.length + 2} originaux, dont un pour chaque associé, un pour le dépôt au registre et un pour les archives de la société.`),
       p('Chaque associé fait précéder sa signature de la mention manuscrite « Bon pour acceptation des présents statuts ». Les gérants non associés font précéder la leur de la mention « Bon pour acceptation des fonctions de gérant ».'),
-      { t: 'sign', parties: [...i.partners.map(fullName), ...managers.filter((m) => !i.partners.some((x) => fullName(x) === m))] },
+      { t: 'sign', parties: [...i.partners.map((x) => (isCompany(x) ? `${fullName(x)}, représentée par ${x.company!.representative.trim()}` : fullName(x))), ...managers.filter((m) => !i.partners.some((x) => fullName(x) === m))] },
     ] },
     { title: 'Annexe – État des actes accomplis pour le compte de la société en formation', blocks: [
       { t: 'list', items: [`Ouverture d’un compte au nom de la société en formation et dépôt des apports en numéraire (${eur(cashTotal)}).`, 'Publication de l’avis de constitution dans un support habilité à recevoir les annonces légales.', '[Autres actes, le cas échéant : signature d’un compromis de vente avec faculté de substitution…]'] },

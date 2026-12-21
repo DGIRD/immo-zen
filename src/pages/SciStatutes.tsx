@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePlan, useStore } from '../data/store.tsx';
 import { describeError } from '../data/repo.ts';
 import { isAndroidApp } from '../domain/androidApp.ts';
@@ -6,14 +6,21 @@ import { buildDocPdf } from '../domain/docPdf.ts';
 import { downloadBlob } from '../domain/exporting.ts';
 import { money2 } from '../domain/format.ts';
 import {
-  buildStatutes, capitalOf, checkStatutes, contribution, emptyPartner, formalitySteps, fullName, MARITAL_LABELS, partsOf, STATUTES_DEFAULTS, STATUTES_MODEL_VERSION,
-  type Approval, type Majority, type MaritalStatus, type Partner, type SciStatutesInput,
+  buildStatutes, capitalOf, checkStatutes, emptyPartner, fullName, isCompany, lotParts, MARITAL_LABELS, pendingClauses, personName, rightsOf,
+  STATUTES_DEFAULTS, STATUTES_MODEL_VERSION, totalParts,
+  type Approval, type CompanyPartner, type Controller, type DismemberedLot, type Majority, type MaritalStatus, type Partner, type ThirdManager,
 } from '../domain/sciStatutes.ts';
+import {
+  beneficialOwners, dossierErrors, dossierProgress, dossierSheet, dossierSteps, legalNotice, managerPeople, requiredPieces, SEAT_LABELS,
+  type SciDossier, type SeatType, type StepKey,
+} from '../domain/sciDossier.ts';
 import { SOCIETY_OFFER } from '../domain/plans.ts';
-import { Button, Checkbox, Help, NumberInput, PageHeader, Section, Select, TextInput } from '../ui/components.tsx';
+import { Button, Checkbox, Help, NumberInput, PageHeader, Select, TextArea, TextInput } from '../ui/components.tsx';
 import { href, navigate, useRoute } from '../ui/router.ts';
+import { openDocument, useUpload } from './rental/Documents.tsx';
 
 const KEY = 'immozen:statuts-sci';
+const PREF = 'dossier_sci';
 const APPROVAL: [Approval, string][] = [
   ['sauf_associes', 'Libres entre associés, agrément pour les tiers'],
   ['sauf_famille', 'Libres entre associés et en famille (conjoint, ascendants, descendants)'],
@@ -21,36 +28,89 @@ const APPROVAL: [Approval, string][] = [
 ];
 const MAJORITY: [Majority, string][] = [['deux_tiers', 'Deux tiers des parts'], ['trois_quarts', 'Trois quarts des parts'], ['unanimite', 'Unanimité']];
 
-function load(): SciStatutesInput {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return { ...STATUTES_DEFAULTS, ...(JSON.parse(raw) as SciStatutesInput) };
-  } catch { /* brouillon illisible */ }
-  return { ...STATUTES_DEFAULTS, partners: [emptyPartner(), { ...emptyPartner(), civility: 'Mme' }] };
+const fresh = (): SciDossier => ({ ...STATUTES_DEFAULTS, mode: 'modele', partners: [emptyPartner(), { ...emptyPartner(), civility: 'Mme' }] });
+
+/** Brouillon : ancien format (questionnaire d'une page) repris tel quel ; gérant tiers saisi en texte libre converti. */
+function normalize(raw: Partial<SciDossier> | null | undefined): SciDossier | null {
+  if (!raw || !Array.isArray(raw.partners)) return null;
+  const d: SciDossier = { ...fresh(), ...raw, mode: raw.mode === 'propres' ? 'propres' : 'modele' };
+  const names = d.partners.map(fullName);
+  const third = d.managers.find((m) => !names.includes(m));
+  if (third && !d.thirdManager) d.thirdManager = { ...emptyThird(), lastName: third };
+  return d;
+}
+function loadLocal(): SciDossier | null {
+  try { return normalize(JSON.parse(localStorage.getItem(KEY) ?? 'null') as SciDossier); } catch { return null; }
+}
+const emptyThird = (): ThirdManager => ({ civility: 'M.', firstName: '', lastName: '', birthDate: '', birthPlace: '', nationality: 'française', address: '', fatherName: '', motherName: '' });
+const emptyCompany = (): CompanyPartner => ({ name: '', form: '', capital: 0, seat: '', rcsCity: '', siren: '', representative: '', representativeRole: 'gérant' });
+const emptyController = (): Controller => ({ name: '', birthDate: '', birthPlace: '', nationality: 'française', address: '', pct: 100 });
+
+function Errors({ list }: { list?: string[] }) {
+  if (!list?.length) return null;
+  return <div className="note note-warn"><p><strong>À compléter :</strong></p><ul>{list.map((e) => <li key={e}>{e}</li>)}</ul></div>;
+}
+
+function IdentityFields({ p, onChange, filiation, address = true }: {
+  p: { civility: Partner['civility']; firstName: string; lastName: string; birthName?: string; birthDate: string; birthPlace: string; nationality: string; address: string; fatherName?: string; motherName?: string };
+  onChange: (patch: Partial<ThirdManager>) => void; filiation?: boolean; address?: boolean;
+}) {
+  return (
+    <div className="grid">
+      <Select label="Civilité" value={p.civility} onChange={(v) => onChange({ civility: v ?? 'M.' })} options={[['M.', 'M.'], ['Mme', 'Mme']]} />
+      <TextInput label="Prénom" value={p.firstName} onChange={(v) => onChange({ firstName: v })} maxLength={80} hint="Tous les prénoms, comme sur la pièce d’identité." />
+      <TextInput label="Nom" value={p.lastName} onChange={(v) => onChange({ lastName: v })} maxLength={80} />
+      <TextInput label="Nom de naissance (s’il diffère)" value={p.birthName ?? ''} onChange={(v) => onChange({ birthName: v || undefined })} maxLength={80} />
+      <TextInput label="Date de naissance" type="date" value={p.birthDate} onChange={(v) => onChange({ birthDate: v })} />
+      <TextInput label="Lieu de naissance" value={p.birthPlace} onChange={(v) => onChange({ birthPlace: v })} maxLength={120} hint="Commune et département, ou pays." placeholder="Ex. Vincennes (94)" />
+      <TextInput label="Nationalité" value={p.nationality} onChange={(v) => onChange({ nationality: v })} maxLength={60} />
+      {address && <TextInput label="Adresse" wide value={p.address} onChange={(v) => onChange({ address: v })} maxLength={240} />}
+      {filiation && <>
+        <TextInput label="Nom et prénom du père" value={p.fatherName ?? ''} onChange={(v) => onChange({ fatherName: v })} maxLength={120} />
+        <TextInput label="Nom de naissance et prénom de la mère" value={p.motherName ?? ''} onChange={(v) => onChange({ motherName: v })} maxLength={120} />
+      </>}
+    </div>
+  );
 }
 
 function PartnerFields({ p, k, onChange, onRemove }: { p: Partner; k: number; onChange: (patch: Partial<Partner>) => void; onRemove?: () => void }) {
+  const company = isCompany(p);
+  const c = p.company ?? emptyCompany();
+  const setC = (patch: Partial<CompanyPartner>) => onChange({ company: { ...c, ...patch } });
   return (
     <fieldset className="partner">
       <legend>Associé {k + 1}{onRemove && <Button size="sm" variant="ghost" onClick={onRemove}>Retirer</Button>}</legend>
-      <div className="grid">
-        <Select label="Civilité" value={p.civility} onChange={(v) => onChange({ civility: v ?? 'M.' })} options={[['M.', 'M.'], ['Mme', 'Mme']]} />
-        <TextInput label="Prénom" value={p.firstName} onChange={(v) => onChange({ firstName: v })} maxLength={80} />
-        <TextInput label="Nom" value={p.lastName} onChange={(v) => onChange({ lastName: v })} maxLength={80} />
-        <TextInput label="Date de naissance" type="date" value={p.birthDate} onChange={(v) => onChange({ birthDate: v })} />
-        <TextInput label="Lieu de naissance" value={p.birthPlace} onChange={(v) => onChange({ birthPlace: v })} maxLength={120} />
-        <TextInput label="Nationalité" value={p.nationality} onChange={(v) => onChange({ nationality: v })} maxLength={60} />
-        <TextInput label="Adresse" wide value={p.address} onChange={(v) => onChange({ address: v })} maxLength={240} />
-        <Select label="Situation familiale" value={p.marital} onChange={(v) => onChange({ marital: (v ?? 'celibataire') as MaritalStatus })} options={Object.entries(MARITAL_LABELS) as [MaritalStatus, string][]} />
-        {(p.marital === 'marie_communaute' || p.marital === 'marie_separation' || p.marital === 'pacse') && (
-          <TextInput label="Nom du conjoint ou partenaire" value={p.spouseName} onChange={(v) => onChange({ spouseName: v })} maxLength={120} />
-        )}
-        <NumberInput label="Apport en numéraire" suffix="€" value={p.cash} onChange={(v) => onChange({ cash: v ?? 0 })} />
-      </div>
-      {p.marital === 'marie_communaute' && (
-        <Checkbox label="Le conjoint veut être lui-même associé (sinon il y renonce dans les statuts)" checked={!!p.spouseClaims} onChange={(v) => onChange({ spouseClaims: v })} />
+      <Select label="Type d’associé" value={company ? 'societe' : 'personne'} onChange={(v) => onChange(v === 'societe' ? { kind: 'societe', company: p.company ?? emptyCompany(), inKind: null } : { kind: 'personne' })}
+        options={[['personne', 'Une personne'], ['societe', 'Une société (holding, SARL, SCI…)']]} />
+      {company ? (
+        <div className="grid">
+          <TextInput label="Dénomination de la société associée" value={c.name} onChange={(v) => setC({ name: v })} maxLength={120} />
+          <TextInput label="Forme juridique" value={c.form} onChange={(v) => setC({ form: v })} maxLength={60} placeholder="Ex. SARL, SAS, SCI" />
+          <NumberInput label="Capital de la société associée" suffix="€" value={c.capital} onChange={(v) => setC({ capital: v ?? 0 })} />
+          <TextInput label="Siège de la société associée" wide value={c.seat} onChange={(v) => setC({ seat: v })} maxLength={240} />
+          <TextInput label="SIREN" value={c.siren} onChange={(v) => setC({ siren: v })} maxLength={11} />
+          <TextInput label="Ville du greffe (RCS)" value={c.rcsCity} onChange={(v) => setC({ rcsCity: v })} maxLength={80} />
+          <TextInput label="Représentée par" value={c.representative} onChange={(v) => setC({ representative: v })} maxLength={120} placeholder="Ex. M. Jean MARTIN" />
+          <TextInput label="Qualité du représentant" value={c.representativeRole} onChange={(v) => setC({ representativeRole: v })} maxLength={60} placeholder="gérant, président…" />
+        </div>
+      ) : (
+        <>
+          <IdentityFields p={p} onChange={(patch) => onChange(patch as Partial<Partner>)} />
+          <div className="grid">
+            <Select label="Situation familiale" value={p.marital} onChange={(v) => onChange({ marital: (v ?? 'celibataire') as MaritalStatus })} options={Object.entries(MARITAL_LABELS) as [MaritalStatus, string][]} />
+            {(p.marital === 'marie_communaute' || p.marital === 'marie_separation' || p.marital === 'pacse') && (
+              <TextInput label="Nom du conjoint ou partenaire" value={p.spouseName} onChange={(v) => onChange({ spouseName: v })} maxLength={120} />
+            )}
+          </div>
+          {p.marital === 'marie_communaute' && (
+            <Checkbox label="Le conjoint veut être lui-même associé (sinon il y renonce dans les statuts)" checked={!!p.spouseClaims} onChange={(v) => onChange({ spouseClaims: v })} />
+          )}
+        </>
       )}
-      <Checkbox label="Apport d’un bien immobilier (apport en nature)" checked={!!p.inKind} onChange={(v) => onChange({ inKind: v ? { description: '', value: 0 } : null })} />
+      <div className="grid">
+        <NumberInput label="Apport en numéraire (pleine propriété)" suffix="€" value={p.cash} onChange={(v) => onChange({ cash: v ?? 0 })} />
+      </div>
+      {!company && <Checkbox label="Apport d’un bien immobilier (apport en nature)" checked={!!p.inKind} onChange={(v) => onChange({ inKind: v ? { description: '', value: 0 } : null })} />}
       {p.inKind && (
         <div className="grid">
           <TextInput label="Bien apporté" wide value={p.inKind.description} onChange={(v) => onChange({ inKind: { ...p.inKind!, description: v } })} maxLength={400}
@@ -62,23 +122,116 @@ function PartnerFields({ p, k, onChange, onRemove }: { p: Partner; k: number; on
   );
 }
 
+function LotFields({ d, l, k, onChange, onRemove }: { d: SciDossier; l: DismemberedLot; k: number; onChange: (patch: Partial<DismemberedLot>) => void; onRemove: () => void }) {
+  const people = d.partners.map((p, j) => [String(j), fullName(p).trim() || `Associé ${j + 1}`] as [string, string]);
+  return (
+    <fieldset className="partner">
+      <legend>Parts démembrées n° {k + 1}<Button size="sm" variant="ghost" onClick={onRemove}>Retirer</Button></legend>
+      <div className="grid">
+        <Select label="Usufruitier" value={String(l.usufructuaries[0] ?? '')} allowEmpty="—" onChange={(v) => onChange({ usufructuaries: v == null ? [] : [Number(v), ...l.usufructuaries.slice(1).filter((u) => u !== Number(v))] })} options={people.filter(([j]) => !isCompany(d.partners[Number(j)]!))} />
+        <Select label="Second usufruitier (facultatif)" value={String(l.usufructuaries[1] ?? '')} allowEmpty="Aucun" onChange={(v) => onChange({ usufructuaries: [...l.usufructuaries.slice(0, 1), ...(v == null ? [] : [Number(v)])] })} options={people.filter(([j]) => !isCompany(d.partners[Number(j)]!) && Number(j) !== l.usufructuaries[0])} hint="Ex. les deux parents, usufruit en indivision." />
+        <Select label="Nu-propriétaire" value={String(l.bareOwner)} onChange={(v) => onChange({ bareOwner: Number(v ?? 0) })} options={people} />
+        <NumberInput label="Apport commun" suffix="€" value={l.cash} onChange={(v) => onChange({ cash: v ?? 0 })} hint={d.nominal > 0 && l.cash > 0 ? `${Math.round(lotParts(d, l) * 100) / 100} parts` : undefined} />
+      </div>
+    </fieldset>
+  );
+}
+
+function Timeline({ d, current, errors, onGo }: { d: SciDossier; current: StepKey; errors: Partial<Record<StepKey, string[]>>; onGo: (k: StepKey) => void }) {
+  const steps = dossierSteps(d);
+  const prog = dossierProgress(d);
+  const state = (k: StepKey, phase: string) => {
+    if (phase === 'formalites') return d.done?.[k] ? 'done' : 'todo';
+    if (errors[k]?.length) return 'missing';
+    if (k === 'statuts') return d.done?.statuts ? 'done' : 'todo';
+    return 'done';
+  };
+  const phases: [string, string][] = [['saisie', 'Saisie du dossier'], ['formalites', 'Formalités jusqu’au Kbis']];
+  return (
+    <nav className="sci-timeline" aria-label="Avancement du dossier">
+      <p className="sci-progress"><strong>{Math.round((prog.done / prog.total) * 100)} %</strong> du dossier<span className="sci-bar"><span style={{ width: `${(prog.done / prog.total) * 100}%` }} /></span></p>
+      {phases.map(([ph, label]) => (
+        <div key={ph}>
+          <p className="sci-phase">{label}</p>
+          <ol>
+            {steps.filter((s) => s.phase === ph).map((s) => {
+              const st = state(s.key, s.phase);
+              return (
+                <li key={s.key} className={`tl-${st}${s.key === current ? ' tl-current' : ''}`}>
+                  <button type="button" onClick={() => onGo(s.key)} aria-current={s.key === current ? 'step' : undefined}>
+                    <span className="tl-dot" aria-hidden="true">{st === 'done' ? '✓' : st === 'missing' ? '!' : ''}</span>
+                    <span>{s.label}{s.phase === 'formalites' && d.done?.[s.key] && <small className="muted"> · {new Date(d.done[s.key]!).toLocaleDateString('fr-FR')}</small>}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+function DoneToggle({ d, k, set, label = 'Étape faite' }: { d: SciDossier; k: StepKey; set: (patch: Partial<SciDossier>) => void; label?: string }) {
+  const date = d.done?.[k];
+  const mark = (v: string | null) => { const next = { ...(d.done ?? {}) }; if (v) next[k] = v; else delete next[k]; set({ done: next }); };
+  return (
+    <div className="sci-done">
+      {date
+        ? <><span className="pill pill-ok">Fait le {new Date(date).toLocaleDateString('fr-FR')}</span> <Button size="sm" variant="ghost" onClick={() => mark(null)}>Annuler</Button></>
+        : <Button variant="primary" onClick={() => mark(new Date().toISOString().slice(0, 10))}>{label}</Button>}
+    </div>
+  );
+}
+
 export function SciStatutesPage() {
-  const { create, notify, data, repo } = useStore();
+  const { create, notify, data, repo, platform, saveSettings } = useStore();
   const plan = usePlan();
+  const upload = useUpload();
   const paidBack = useRoute().query.get('retour') === 'paye';
-  const [f, setF] = useState<SciStatutesInput>(load);
+  const [d, setD] = useState<SciDossier>(() => loadLocal() ?? fresh());
+  const [step, setStep] = useState<StepKey>(() => (paidBack ? 'statuts' : ((localStorage.getItem(`${KEY}:etape`) as StepKey | null) ?? 'depart')));
   const [busy, setBusy] = useState(false);
-  // création de SCI à payer (limites des formules appliquées, aucun crédit pour cette SCI)
   const [toPay, setToPay] = useState(false);
   const proPrice = plan?.tier === 'pro';
-  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(f)); } catch { /* stockage plein */ } }, [f]);
-  const set = <K extends keyof SciStatutesInput>(k: K, v: SciStatutesInput[K]) => setF((x) => ({ ...x, [k]: v }));
-  const setPartner = (i: number, patch: Partial<Partner>) => set('partners', f.partners.map((p, j) => (j === i ? { ...p, ...patch } : p)));
-  const check = useMemo(() => checkStatutes(f), [f]);
-  const names = f.partners.filter((p) => p.lastName.trim()).map(fullName);
-  const [thirdManager, setThirdManager] = useState(() => f.managers.filter((m) => !names.includes(m)).join(''));
-  const capital = capitalOf(f);
-  const already = data.entities.some((e) => e.name.trim().toLowerCase() === f.name.trim().toLowerCase());
+  const isAdmin = !!platform?.access.is_admin;
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // reprise du dossier enregistré sur le compte s'il est plus récent (autre appareil)
+  const prefs = (data.settings?.ui_prefs ?? {}) as Record<string, unknown>;
+  const remote = prefs[PREF] as SciDossier | undefined;
+  const synced = useRef(false);
+  useEffect(() => {
+    if (synced.current || !data.settings) return;
+    synced.current = true;
+    const r = normalize(remote);
+    if (r && (r.savedAt ?? 0) > (d.savedAt ?? 0)) setD(r);
+  }, [data.settings]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* stockage plein */ } }, [d]);
+  useEffect(() => { try { localStorage.setItem(`${KEY}:etape`, step); } catch { /* stockage plein */ } }, [step]);
+  const sync = (x: SciDossier) => { if (repo.mode !== 'demo' && data.settings) void saveSettings({ ui_prefs: { ...prefs, [PREF]: x } }); };
+
+  const set = (patch: Partial<SciDossier>) => setD((x) => ({ ...x, ...patch, savedAt: Date.now() }));
+  const setPartner = (i: number, patch: Partial<Partner>) => set({ partners: d.partners.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
+  const removePartner = (i: number) => set({
+    partners: d.partners.filter((_, j) => j !== i),
+    managers: d.managers.filter((m) => m !== fullName(d.partners[i]!)),
+    lots: (d.lots ?? []).filter((l) => l.bareOwner !== i && !l.usufructuaries.includes(i))
+      .map((l) => ({ ...l, bareOwner: l.bareOwner > i ? l.bareOwner - 1 : l.bareOwner, usufructuaries: l.usufructuaries.map((u) => (u > i ? u - 1 : u)) })),
+  });
+  const steps = dossierSteps(d);
+  const idx = Math.max(0, steps.findIndex((s) => s.key === step));
+  const cur = steps[idx]!;
+  const errors = useMemo(() => dossierErrors(d), [d]);
+  const warnings = useMemo(() => checkStatutes(d).warnings, [d]);
+  const allErrors = steps.filter((s) => s.phase === 'saisie' && s.key !== 'statuts').flatMap((s) => errors[s.key] ?? []);
+  const capital = capitalOf(d);
+  const already = data.entities.some((e) => e.name.trim().toLowerCase() === d.name.trim().toLowerCase());
+  const pending = pendingClauses(d);
+  const people = d.partners.filter((p) => !isCompany(p) && p.lastName.trim()).map(fullName);
+  const companies = d.partners.filter((p) => isCompany(p) && p.company?.name.trim()).map(fullName);
+
+  const go = (k: StepKey) => { setStep(k); sync(d); window.scrollTo(0, 0); };
 
   async function pay() {
     setBusy(true);
@@ -86,83 +239,212 @@ export function SciStatutesPage() {
     catch (e) { notify(describeError(e), 'error'); setBusy(false); }
   }
 
-  async function pdf() {
+  async function savePdf(doc: { title: string; subtitle: string; sections: Parameters<typeof buildDocPdf>[1]['sections']; fileName: string }, footer: string) {
+    const lib = await import('pdf-lib');
+    const bytes = await buildDocPdf(lib as never, { title: doc.title, subtitle: doc.subtitle, sections: doc.sections, footer });
+    downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), doc.fileName);
+  }
+
+  async function statutesPdf() {
     setBusy(true);
     try {
-      const credit = await repo.platform.useSciCredit(f.name).catch((e) => { notify(describeError(e), 'error'); return null; });
+      const credit = await repo.platform.useSciCredit(d.name).catch((e) => { notify(describeError(e), 'error'); return null; });
       if (!credit) return;
       if (!credit.ok) { setToPay(true); return; }
       setToPay(false);
-      const doc = buildStatutes(f);
-      const lib = await import('pdf-lib');
-      const bytes = await buildDocPdf(lib as never, { title: doc.title, subtitle: doc.subtitle, sections: doc.sections, footer: `${f.name.trim()} – statuts – modèle Immo-Zen ${STATUTES_MODEL_VERSION}` });
-      downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), doc.fileName);
+      await savePdf(buildStatutes(d), `${d.name.trim()} – statuts – modèle Immo-Zen ${STATUTES_MODEL_VERSION}${pending.length ? ' – clauses en cours de validation' : ''}`);
+      if (!d.done?.statuts) { const x = { ...d, done: { ...(d.done ?? {}), statuts: new Date().toISOString().slice(0, 10) }, savedAt: Date.now() }; setD(x); sync(x); }
     } finally { setBusy(false); }
   }
 
+  async function ownStatutes(file: File) {
+    setBusy(true);
+    try {
+      const row = await upload(file, { title: `Statuts de ${d.name.trim() || 'la SCI'}`, category: 'autre', notes: 'Statuts fournis pour le dossier de création de SCI.' });
+      if (!row) return;
+      const x = { ...d, ownStatutes: { docId: row.id, title: row.title }, done: { ...(d.done ?? {}), statuts: new Date().toISOString().slice(0, 10) }, savedAt: Date.now() };
+      setD(x); sync(x);
+      notify('Statuts enregistrés dans vos documents.');
+    } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
+  }
+
   async function addEntity() {
-    const total = f.partners.reduce((s, p) => s + partsOf(f, p), 0);
+    const total = totalParts(d) || 1;
     const row = await create('entities', {
-      name: f.name.trim(), kind: f.taxRegime === 'is' ? 'sci_is' : 'sci_ir', fiscal_year_end: f.yearEnd, created_on: null,
-      members: f.partners.map((p) => ({ name: `${p.firstName.trim()} ${p.lastName.trim()}`, share: Math.round((partsOf(f, p) / total) * 10000) / 100, current_account: null })),
-      notes: `Statuts générés le ${new Date().toLocaleDateString('fr-FR')} (capital ${money2(capital)}). SIREN à compléter après immatriculation.`,
+      name: d.name.trim(), kind: d.taxRegime === 'is' ? 'sci_is' : 'sci_ir', fiscal_year_end: d.yearEnd, created_on: d.done?.kbis ?? null,
+      siren: /^\d{9}$/.test((d.siren ?? '').replace(/\s/g, '')) ? d.siren!.replace(/\s/g, '') : null,
+      // quote-part de résultat : pleine propriété + usufruit (l'usufruitier perçoit les revenus)
+      members: d.partners.map((p, k) => { const r = rightsOf(d, k); return { name: isCompany(p) ? fullName(p) : `${p.firstName.trim()} ${p.lastName.trim()}`, share: Math.round(((r.full + r.usufruct) / total) * 10000) / 100, current_account: null }; }),
+      notes: `Créée avec le dossier Immo-Zen (capital ${money2(capital)}).${(d.lots ?? []).length ? ' Parts démembrées : quote-parts de résultat attribuées aux usufruitiers.' : ''}`,
     });
     if (row) { notify('SCI ajoutée à vos sociétés : rattachez-y les biens une fois achetés.'); navigate(`/societes/${row.id}`); }
   }
 
-  return (
-    <>
-      <PageHeader title="Créer une SCI" subtitle="Répondez au questionnaire : Immo-Zen complète des statuts types de SCI et liste les formalités. Vous relisez, signez et déposez le dossier." />
-      <div className="note">
-        <p>Statuts types de SCI (modèle {STATUTES_MODEL_VERSION}), complétés avec vos réponses. Le texte est le même pour tous : seules les options du questionnaire changent. Immo-Zen ne donne pas de conseil juridique ou fiscal personnalisé : pour une situation particulière (démembrement, clauses sur mesure, apport d’un bien), faites appel à un avocat ou à un notaire.</p>
-        <p className="small muted">Tarif : {SOCIETY_OFFER.sciCreationHt} € HT ({SOCIETY_OFFER.sciCreationProHt} € HT avec la formule Pro), hors frais légaux (annonce légale, greffe, bénéficiaires effectifs : environ 310 €). Gratuit pendant la phase de lancement, jusqu’au 28 février 2027.</p>
+  const nav = (
+    <div className="actions-row sci-nav">
+      {idx > 0 && <Button onClick={() => go(steps[idx - 1]!.key)}>Précédent</Button>}
+      {idx < steps.length - 1 && <Button variant="primary" onClick={() => go(steps[idx + 1]!.key)}>Continuer</Button>}
+    </div>
+  );
+
+  let body: ReactNode;
+  switch (cur.key) {
+    case 'depart': body = (
+      <>
+        <p>Le dossier vous guide écran par écran, de la saisie jusqu’au Kbis. La frise à gauche montre où vous en êtes ; vos réponses sont enregistrées au fur et à mesure.</p>
+        <div className="choice-cards">
+          <label className={`choice-card${d.mode === 'modele' ? ' on' : ''}`}>
+            <input type="radio" name="mode" checked={d.mode === 'modele'} onChange={() => set({ mode: 'modele' })} />
+            <strong>Générer mes statuts</strong>
+            <span>Statuts types Immo-Zen validés par un avocat, complétés avec vos réponses. {SOCIETY_OFFER.sciCreationHt} € HT ({SOCIETY_OFFER.sciCreationProHt} € HT avec Pro).</span>
+          </label>
+          <label className={`choice-card${d.mode === 'propres' ? ' on' : ''}`}>
+            <input type="radio" name="mode" checked={d.mode === 'propres'} onChange={() => set({ mode: 'propres' })} />
+            <strong>J’ai déjà mes statuts</strong>
+            <span>Rédigés par votre avocat ou notaire : déposez-les, Immo-Zen prépare le reste du dossier et suit les formalités.</span>
+          </label>
+        </div>
+        <p className="small muted">Immo-Zen ne donne pas de conseil juridique ou fiscal personnalisé. Pour une situation particulière (apport d’un bien, démembrement, clauses sur mesure), faites relire votre dossier par un avocat ou un notaire. Frais légaux en plus : annonce légale, greffe (60,38 €).</p>
+      </>
+    ); break;
+    case 'societe': body = (
+      <div className="grid">
+        <TextInput label="Dénomination" required value={d.name} onChange={(v) => set({ name: v })} maxLength={120} placeholder="Ex. SCI Les Tilleuls" />
+        <Select label="Régime fiscal" value={d.taxRegime} onChange={(v) => set({ taxRegime: v ?? 'ir' })}
+          options={[['ir', 'Impôt sur le revenu (location nue, revenus fonciers)'], ['is', 'Impôt sur les sociétés (amortissements, meublé possible)']]}
+          hint={<a href={href('/structures')}>Comparer avant de choisir</a>} />
+        <NumberInput label="Durée" suffix="ans" value={d.duration} onChange={(v) => set({ duration: Math.round(v ?? 99) })} />
+        <TextInput label="Clôture de l’exercice (MM-JJ)" value={d.yearEnd} onChange={(v) => set({ yearEnd: v })} maxLength={5} />
+        <TextInput label="Fin du premier exercice (facultatif)" type="date" value={d.firstYearEnd ?? ''} onChange={(v) => set({ firstYearEnd: v || undefined })} />
       </div>
-
-      <Section title="1. La société">
+    ); break;
+    case 'siege': body = (
+      <>
         <div className="grid">
-          <TextInput label="Dénomination" required value={f.name} onChange={(v) => set('name', v)} maxLength={120} placeholder="Ex. SCI Les Tilleuls" />
-          <TextInput label="Adresse du siège social" wide value={f.seat} onChange={(v) => set('seat', v)} maxLength={240} hint="Souvent le domicile d’un associé (à justifier au dépôt)." />
-          <Select label="Régime fiscal" value={f.taxRegime} onChange={(v) => set('taxRegime', v ?? 'ir')}
-            options={[['ir', 'Impôt sur le revenu (location nue, revenus fonciers)'], ['is', 'Impôt sur les sociétés (amortissements, meublé possible)']]}
-            hint={<a href={href('/structures')}>Comparer avant de choisir</a>} />
-          <NumberInput label="Durée" suffix="ans" value={f.duration} onChange={(v) => set('duration', Math.round(v ?? 99))} />
-          <TextInput label="Clôture de l’exercice (MM-JJ)" value={f.yearEnd} onChange={(v) => set('yearEnd', v)} maxLength={5} />
-          <TextInput label="Fin du premier exercice (facultatif)" type="date" value={f.firstYearEnd ?? ''} onChange={(v) => set('firstYearEnd', v || undefined)} />
+          <TextInput label="Adresse du siège social" wide value={d.seat} onChange={(v) => set({ seat: v })} maxLength={240} placeholder="12 rue des Lilas, 94120 Fontenay-sous-Bois" />
+          <Select label="Le siège est installé" value={d.seatType ?? ''} allowEmpty="Choisir…" onChange={(v) => set({ seatType: (v || undefined) as SeatType | undefined })} options={Object.entries(SEAT_LABELS) as [SeatType, string][]} />
+          {d.seatType === 'domiciliation' && <TextInput label="Société de domiciliation" value={d.domiciliataire ?? ''} onChange={(v) => set({ domiciliataire: v })} maxLength={120} />}
+          <TextInput label="Début d’activité" type="date" value={d.startDate ?? ''} onChange={(v) => set({ startDate: v || undefined })} hint="Souvent la date d’immatriculation ou du premier achat." />
+          <TextInput label="E-mail de la société" type="email" value={d.email ?? ''} onChange={(v) => set({ email: v })} maxLength={160} />
+          <TextInput label="Téléphone (facultatif)" value={d.phone ?? ''} onChange={(v) => set({ phone: v })} maxLength={30} />
         </div>
-      </Section>
-
-      <Section title="2. Associés et apports" actions={<Button size="sm" onClick={() => set('partners', [...f.partners, emptyPartner()])}>Ajouter un associé</Button>}>
-        {f.partners.map((p, i) => <PartnerFields key={i} p={p} k={i} onChange={(patch) => setPartner(i, patch)} onRemove={f.partners.length > 2 ? () => set('partners', f.partners.filter((_, j) => j !== i)) : undefined} />)}
+        <Checkbox label="Opter pour la TVA (location de locaux professionnels nus)" checked={!!d.vatOption} onChange={(v) => set({ vatOption: v })} />
+        <Help>Siège au domicile d’un gérant : c’est possible, même si un bail ou un règlement de copropriété l’interdit, pendant 5 ans au plus (art. L123-11-1 du Code de commerce). Mettez le nom de la SCI sur la boîte aux lettres.</Help>
+      </>
+    ); break;
+    case 'associes': body = (
+      <>
+        {d.partners.map((p, i) => <PartnerFields key={i} p={p} k={i} onChange={(patch) => setPartner(i, patch)} onRemove={d.partners.length > 2 ? () => removePartner(i) : undefined} />)}
+        <div className="actions-row"><Button size="sm" onClick={() => set({ partners: [...d.partners, emptyPartner()] })}>Ajouter un associé</Button></div>
+        <h3>Démembrement de parts (facultatif)</h3>
+        <p className="small">Usufruit pour l’un (souvent les parents, qui perçoivent les revenus), nue-propriété pour l’autre (souvent les enfants, qui recevront la pleine propriété au décès de l’usufruitier sans droits de succession sur ces parts).</p>
+        {(d.lots ?? []).map((l, k) => <LotFields key={k} d={d} l={l} k={k} onChange={(patch) => set({ lots: (d.lots ?? []).map((x, j) => (j === k ? { ...x, ...patch } : x)) })} onRemove={() => set({ lots: (d.lots ?? []).filter((_, j) => j !== k) })} />)}
+        <div className="actions-row"><Button size="sm" onClick={() => set({ lots: [...(d.lots ?? []), { usufructuaries: [], bareOwner: 0, cash: 0 }] })}>Ajouter des parts démembrées</Button></div>
+        {(d.lots ?? []).length > 0 && d.mode === 'modele' && (
+          <Select label="Droit de vote des parts démembrées" value={d.dismemberVote ?? 'legal'} onChange={(v) => set({ dismemberVote: v ?? 'legal' })}
+            options={[['legal', 'Nu-propriétaire, sauf affectation des bénéfices (règle légale)'], ['usufruitier', 'Usufruitier pour les décisions ordinaires, nu-propriétaire pour les extraordinaires']]} />
+        )}
         <div className="grid">
-          <NumberInput label="Valeur d’une part" suffix="€" value={f.nominal} onChange={(v) => set('nominal', v ?? 10)} hint="Chaque apport doit en être un multiple." />
+          <NumberInput label="Valeur d’une part" suffix="€" value={d.nominal} onChange={(v) => set({ nominal: v ?? 10 })} hint="Chaque apport doit en être un multiple." />
         </div>
-        <p><strong>Capital : {money2(capital)}</strong>{f.nominal > 0 && capital > 0 && <> · {f.partners.map((p) => `${p.firstName || '?'} ${Math.round(partsOf(f, p) * 100) / 100} parts (${capital ? Math.round((contribution(p) / capital) * 1000) / 10 : 0} %)`).join(' · ')}</>}</p>
+        <p><strong>Capital : {money2(capital)}</strong>{d.nominal > 0 && capital > 0 && <> · {d.partners.map((p, k) => { const r = rightsOf(d, k); const n = r.full + r.bare; return `${isCompany(p) ? fullName(p) : p.firstName || '?'} ${Math.round(n * 100) / 100} parts${r.bare ? ' (dont nue-propriété)' : ''}${r.usufruct ? ` · usufruit de ${Math.round(r.usufruct * 100) / 100}` : ''}`; }).join(' · ')}</>}</p>
         <Help>Le capital peut rester modeste : l’achat est financé par l’emprunt et par les comptes courants d’associés, remboursables sans impôt.</Help>
-      </Section>
-
-      <Section title="3. Gérance et règles de fonctionnement">
+      </>
+    ); break;
+    case 'gerance': body = (
+      <>
         <p className="small">Gérant(s) :</p>
         <div className="stack">
-          {names.map((n) => <Checkbox key={n} label={n} checked={f.managers.includes(n)} onChange={(v) => set('managers', v ? [...f.managers, n] : f.managers.filter((m) => m !== n))} />)}
+          {[...people, ...companies].map((n) => <Checkbox key={n} label={n} checked={d.managers.includes(n)} onChange={(v) => set({ managers: v ? [...d.managers, n] : d.managers.filter((m) => m !== n) })} />)}
+          <Checkbox label="Un gérant qui n’est pas associé" checked={!!d.thirdManager} onChange={(v) => set(v ? { thirdManager: emptyThird() } : { thirdManager: null, managers: d.managers.filter((m) => d.partners.some((p) => fullName(p) === m)) })} />
         </div>
+        {d.thirdManager && (
+          <fieldset className="partner">
+            <legend>Gérant non associé</legend>
+            <IdentityFields p={d.thirdManager} filiation onChange={(patch) => {
+              const t = { ...d.thirdManager!, ...patch };
+              const old = personName(d.thirdManager!);
+              set({ thirdManager: t, managers: [...d.managers.filter((m) => m !== old), personName(t)] });
+            }} />
+          </fieldset>
+        )}
+        {managerPeople(d).filter((g) => g.partner !== null).map((g) => (
+          <fieldset className="partner" key={g.name}>
+            <legend>Filiation de {g.name}</legend>
+            <p className="small muted">Demandée pour la déclaration de non-condamnation et de filiation du gérant.</p>
+            <div className="grid">
+              <TextInput label="Nom et prénom du père" value={g.fatherName ?? ''} onChange={(v) => setPartner(g.partner!, { fatherName: v })} maxLength={120} />
+              <TextInput label="Nom de naissance et prénom de la mère" value={g.motherName ?? ''} onChange={(v) => setPartner(g.partner!, { motherName: v })} maxLength={120} />
+            </div>
+          </fieldset>
+        ))}
+        <Checkbox label="Le gérant peut être rémunéré" checked={d.managerPaid} onChange={(v) => set({ managerPaid: v })} />
+      </>
+    ); break;
+    case 'regles': body = (
+      <div className="grid">
+        <NumberInput label="Emprunts sans accord des associés jusqu’à" suffix="€" value={d.borrowLimit} onChange={(v) => set({ borrowLimit: v ?? 0 })} hint="0 : tout emprunt nécessite l’accord des associés." />
+        <Select label="Cession des parts" value={d.approval} onChange={(v) => set({ approval: v ?? 'sauf_associes' })} options={APPROVAL} />
+        <Select label="Majorité des décisions importantes" value={d.majority} onChange={(v) => set({ majority: v ?? 'deux_tiers' })} options={MAJORITY} />
+        <NumberInput label="Préavis de remboursement des comptes courants" suffix="mois" value={d.currentAccountNotice} onChange={(v) => set({ currentAccountNotice: Math.round(v ?? 3) })} />
+      </div>
+    ); break;
+    case 'beneficiaires': {
+      const owners = beneficialOwners(d);
+      body = (
+        <>
+          <p>Personnes physiques qui détiennent, directement ou par une société, plus de 25 % du capital ou des droits de vote. À défaut, le ou les gérants. Cette déclaration se fait en ligne lors du dépôt.</p>
+          {d.partners.map((p, k) => isCompany(p) && (
+            <fieldset className="partner" key={k}>
+              <legend>Qui détient {fullName(p)} ?</legend>
+              {(p.controllers ?? []).map((c, j) => {
+                const setCtl = (patch: Partial<Controller>) => setPartner(k, { controllers: (p.controllers ?? []).map((x, i) => (i === j ? { ...x, ...patch } : x)) });
+                return (
+                  <div className="grid" key={j}>
+                    <TextInput label="Nom et prénom" value={c.name} onChange={(v) => setCtl({ name: v })} maxLength={120} />
+                    <NumberInput label="Part détenue dans cette société" suffix="%" value={c.pct} onChange={(v) => setCtl({ pct: v ?? 0 })} />
+                    <TextInput label="Date de naissance" type="date" value={c.birthDate} onChange={(v) => setCtl({ birthDate: v })} />
+                    <TextInput label="Lieu de naissance" value={c.birthPlace} onChange={(v) => setCtl({ birthPlace: v })} maxLength={120} />
+                    <TextInput label="Nationalité" value={c.nationality} onChange={(v) => setCtl({ nationality: v })} maxLength={60} />
+                    <TextInput label="Adresse" wide value={c.address} onChange={(v) => setCtl({ address: v })} maxLength={240} />
+                    <Button size="sm" variant="ghost" onClick={() => setPartner(k, { controllers: (p.controllers ?? []).filter((_, i) => i !== j) })}>Retirer</Button>
+                  </div>
+                );
+              })}
+              <Button size="sm" onClick={() => setPartner(k, { controllers: [...(p.controllers ?? []), emptyController()] })}>Ajouter une personne</Button>
+            </fieldset>
+          ))}
+          <h3>Bénéficiaires effectifs à déclarer</h3>
+          {owners.length ? <ul>{owners.map((b) => <li key={b.name}><strong>{b.name}</strong> : {b.reason}</li>)}</ul> : <p className="muted">Complétez les associés et leurs apports.</p>}
+          {(d.lots ?? []).length > 0 && <Help>Parts démembrées : par prudence, usufruitier et nu-propriétaire sont déclarés tous les deux (la loi ne tranche pas).</Help>}
+        </>
+      );
+      break;
+    }
+    case 'statuts': body = d.mode === 'propres' ? (
+      <>
+        <p>Déposez vos statuts (PDF signé ou version définitive). Ils sont rangés dans vos documents et cités dans la fiche du dossier.</p>
+        {d.ownStatutes
+          ? <p><span className="pill pill-ok">Statuts déposés</span> {d.ownStatutes.title} <Button size="sm" variant="ghost" onClick={() => { const doc = data.documents?.find((x) => x.id === d.ownStatutes!.docId); if (doc) void openDocument(repo, doc).catch((e) => notify(describeError(e), 'error')); }}>Ouvrir</Button></p>
+          : null}
+        <input ref={fileRef} type="file" accept="application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void ownStatutes(f); }} />
+        <div className="actions-row">
+          <Button variant={d.ownStatutes ? 'secondary' : 'primary'} disabled={busy} onClick={() => fileRef.current?.click()}>{d.ownStatutes ? 'Remplacer mes statuts' : 'Déposer mes statuts (PDF)'}</Button>
+          <Button disabled={busy} onClick={() => void savePdf(dossierSheet(d), `${d.name.trim()} – dossier d’immatriculation – Immo-Zen`)}>Fiche du dossier (PDF)</Button>
+        </div>
+        <Errors list={allErrors} />
+      </>
+    ) : (
+      <>
         <div className="grid">
-          <TextInput label="Gérant non associé (facultatif)" value={thirdManager} maxLength={120}
-            onChange={(v) => { setThirdManager(v); set('managers', [...f.managers.filter((m) => names.includes(m)), ...(v.trim() ? [v.trim()] : [])]); }} />
-          <NumberInput label="Emprunts sans accord des associés jusqu’à" suffix="€" value={f.borrowLimit} onChange={(v) => set('borrowLimit', v ?? 0)} hint="0 : tout emprunt nécessite l’accord des associés." />
-          <Select label="Cession des parts" value={f.approval} onChange={(v) => set('approval', v ?? 'sauf_associes')} options={APPROVAL} />
-          <Select label="Majorité des décisions importantes" value={f.majority} onChange={(v) => set('majority', v ?? 'deux_tiers')} options={MAJORITY} />
-          <NumberInput label="Préavis de remboursement des comptes courants" suffix="mois" value={f.currentAccountNotice} onChange={(v) => set('currentAccountNotice', Math.round(v ?? 3))} />
+          <TextInput label="Lieu de signature" value={d.signPlace} onChange={(v) => set({ signPlace: v })} maxLength={120} />
+          <TextInput label="Date de signature" type="date" value={d.signDate} onChange={(v) => set({ signDate: v })} />
         </div>
-        <Checkbox label="Le gérant peut être rémunéré" checked={f.managerPaid} onChange={(v) => set('managerPaid', v)} />
-      </Section>
-
-      <Section title="4. Signature et documents">
-        <div className="grid">
-          <TextInput label="Lieu de signature" value={f.signPlace} onChange={(v) => set('signPlace', v)} maxLength={120} />
-          <TextInput label="Date de signature" type="date" value={f.signDate} onChange={(v) => set('signDate', v)} />
-        </div>
-        {check.errors.length > 0 && <div className="note note-warn"><p><strong>À compléter avant de générer les statuts :</strong></p><ul>{check.errors.map((e) => <li key={e}>{e}</li>)}</ul></div>}
-        {check.warnings.length > 0 && <ul className="warnings">{check.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
+        <Errors list={allErrors} />
+        {warnings.length > 0 && <ul className="warnings">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
+        {pending.length > 0 && (
+          <div className="note note-warn"><p><strong>Clauses en cours de validation par notre avocat : {pending.join(', ')}.</strong> {isAdmin ? 'Administrateur : vous pouvez générer ces statuts pour les lui soumettre.' : 'Les statuts avec ces options seront disponibles dès leur validation. En attendant, vous pouvez préparer le reste du dossier, ou faire rédiger vos statuts et choisir « J’ai déjà mes statuts ».'}</p></div>
+        )}
         {paidBack && <p className="note" role="status">Paiement transmis : les statuts se téléchargent dès que Stripe confirme le paiement (quelques secondes par carte). Cliquez à nouveau sur « Télécharger les statuts ».</p>}
         {toPay && (
           <div className="note note-warn">
@@ -172,14 +454,90 @@ export function SciStatutesPage() {
           </div>
         )}
         <div className="actions-row">
-          <Button variant="primary" disabled={busy || check.errors.length > 0} onClick={() => void pdf()}>Télécharger les statuts (PDF)</Button>
-          <Button disabled={check.errors.length > 0 || already} onClick={() => void addEntity()}>{already ? 'SCI déjà dans vos sociétés' : 'Ajouter la SCI à mes sociétés'}</Button>
-          <Button variant="ghost" onClick={() => { localStorage.removeItem(KEY); setF(load()); setThirdManager(''); }}>Recommencer</Button>
+          <Button variant="primary" disabled={busy || allErrors.length > 0 || (pending.length > 0 && !isAdmin)} onClick={() => void statutesPdf()}>Télécharger les statuts (PDF)</Button>
+          <Button disabled={busy} onClick={() => void savePdf(dossierSheet(d), `${d.name.trim()} – dossier d’immatriculation – Immo-Zen`)}>Fiche du dossier (PDF)</Button>
         </div>
-        <h3>Ensuite</h3>
-        <ol>{formalitySteps(f).map((s) => <li key={s.label}><strong>{s.label}</strong> : {s.detail}</li>)}</ol>
-        <Help>Statuts types complétés à partir de vos réponses, sans conseil juridique ni fiscal personnalisé. Pour un apport d’immeuble, un démembrement ou une situation familiale particulière, faites relire les statuts par un avocat ou un notaire.</Help>
-      </Section>
+        <Help>Statuts types complétés à partir de vos réponses, sans conseil juridique ni fiscal personnalisé. Relisez-les avant de les signer.</Help>
+      </>
+    ); break;
+    case 'apports': body = (
+      <>
+        <p>Ouvrez un compte au nom de la société en formation et déposez-y les apports en numéraire ({money2(capital - d.partners.reduce((s, p) => s + (p.inKind?.value ?? 0), 0))}). Demandez l’attestation de dépôt des fonds : les statuts types y font référence et la banque débloque les fonds sur présentation du Kbis.</p>
+        <DoneToggle d={d} k="apports" set={set} label="Apports déposés" />
+      </>
+    ); break;
+    case 'notaire': body = (
+      <>
+        <p>L’apport d’un immeuble est constaté par un acte notarié publié au service de la publicité foncière. Le notaire vous indiquera les droits d’enregistrement et l’éventuelle plus-value. Transmettez-lui les statuts.</p>
+        <ul>{d.partners.filter((p) => p.inKind).map((p) => <li key={fullName(p)}>{fullName(p)} : {p.inKind!.description} ({money2(p.inKind!.value)})</li>)}</ul>
+        <DoneToggle d={d} k="notaire" set={set} label="Acte d’apport signé" />
+      </>
+    ); break;
+    case 'signature': body = (
+      <>
+        <p>Chaque associé paraphe chaque page et signe avec la mention « Bon pour acceptation des présents statuts ». Une société associée signe par son représentant. Un gérant non associé ajoute « Bon pour acceptation des fonctions de gérant ».</p>
+        <p className="small muted">Nombre d’originaux : un par associé, un pour le dépôt et un pour les archives de la société.</p>
+        <DoneToggle d={d} k="signature" set={set} label="Statuts signés" />
+      </>
+    ); break;
+    case 'annonce': body = (
+      <>
+        <p>Publiez l’avis de constitution dans un journal d’annonces légales du département du siège (tarif forfaitaire fixé par arrêté). Texte prêt à copier :</p>
+        <TextArea label="Avis de constitution" value={legalNotice(d)} onChange={() => undefined} rows={11} />
+        <Button size="sm" onClick={() => void navigator.clipboard?.writeText(legalNotice(d)).then(() => notify('Texte copié.'))}>Copier le texte</Button>
+        <DoneToggle d={d} k="annonce" set={set} label="Annonce publiée" />
+      </>
+    ); break;
+    case 'guichet': {
+      const pieces = requiredPieces(d);
+      const have = d.pieces ?? {};
+      const missing = pieces.filter((x) => !have[x.key]).length;
+      body = (
+        <>
+          <p>Déposez le dossier sur <a href="https://formalites.entreprises.gouv.fr" target="_blank" rel="noreferrer">formalites.entreprises.gouv.fr</a> (création d’une personne morale, société civile). Reportez les informations de la fiche du dossier ; la déclaration des bénéficiaires effectifs{d.taxRegime === 'is' ? ' et l’option pour l’impôt sur les sociétés' : ''} se font dans le même dépôt.</p>
+          <h3>Pièces à joindre {missing ? <span className="muted small">({pieces.length - missing}/{pieces.length})</span> : <span className="pill pill-ok">complet</span>}</h3>
+          <div className="stack">
+            {pieces.map((x) => <div key={x.key}><Checkbox label={x.label} checked={!!have[x.key]} onChange={(v) => set({ pieces: { ...have, [x.key]: v } })} />{x.detail && <p className="small muted sci-piece-detail">{x.detail}</p>}</div>)}
+          </div>
+          <div className="actions-row">
+            <Button onClick={() => void savePdf(dossierSheet(d), `${d.name.trim()} – dossier d’immatriculation – Immo-Zen`)}>Fiche du dossier (PDF)</Button>
+          </div>
+          <p className="small muted">Frais de greffe : 60,38 €. Comptez en général une à deux semaines d’instruction.</p>
+          <DoneToggle d={d} k="guichet" set={set} label="Dossier déposé" />
+        </>
+      );
+      break;
+    }
+    case 'kbis': body = (
+      <>
+        <p>Le greffe vous envoie le Kbis et le numéro SIREN. La banque débloque alors les apports ; la société reprend les actes faits pendant sa formation.</p>
+        <div className="grid"><TextInput label="SIREN" value={d.siren ?? ''} onChange={(v) => set({ siren: v })} maxLength={11} /></div>
+        <DoneToggle d={d} k="kbis" set={set} label="Kbis reçu" />
+        {d.done?.kbis && <p className="note">🎉 Votre SCI est immatriculée. Ajoutez-la à vos sociétés pour y rattacher vos biens et préparer ses déclarations.</p>}
+        <div className="actions-row">
+          <Button variant={d.done?.kbis ? 'primary' : 'secondary'} disabled={!d.name.trim() || already} onClick={() => void addEntity()}>{already ? 'SCI déjà dans vos sociétés' : 'Ajouter la SCI à mes sociétés'}</Button>
+        </div>
+      </>
+    ); break;
+  }
+
+  return (
+    <>
+      <PageHeader title="Créer une SCI" subtitle="Un dossier guidé de la saisie jusqu’au Kbis : statuts, informations du guichet unique, pièces et formalités." />
+      <div className="sci-wizard">
+        <Timeline d={d} current={cur.key} errors={errors} onGo={go} />
+        <section className="section sci-step" aria-labelledby="sci-step-title">
+          <p className="muted small">{cur.phase === 'saisie' ? 'Saisie' : 'Formalités'} · étape {idx + 1} sur {steps.length}</p>
+          <h2 id="sci-step-title">{cur.label}</h2>
+          {cur.key !== 'statuts' && cur.phase === 'saisie' && <Errors list={errors[cur.key]} />}
+          {body}
+          {nav}
+          {cur.key === 'depart' && (
+            <p className="small"><Button size="sm" variant="ghost" onClick={() => { localStorage.removeItem(KEY); const x = { ...fresh(), savedAt: Date.now() }; setD(x); sync(x); }}>Recommencer un nouveau dossier</Button></p>
+          )}
+        </section>
+      </div>
     </>
   );
 }
+
