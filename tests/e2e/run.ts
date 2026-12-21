@@ -685,6 +685,12 @@ async function main() {
       await box.getByLabel('Adresse').fill('1 rue A, 75011 Paris');
       await box.getByLabel('Apport en numéraire').fill(cash!);
     }
+    // lecture d'une pièce d'identité : bouton présent ; en démonstration, message clair et champs inchangés
+    const first = page.locator('fieldset.partner').first();
+    await first.getByRole('button', { name: 'Remplir depuis une pièce d’identité ou un justificatif de domicile' }).waitFor();
+    await first.getByLabel('Pièce à lire').setInputFiles({ name: 'cni.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
+    await first.getByText('Mode démonstration : pas de lecture automatique des documents').waitFor();
+    assert.equal(await first.getByLabel('Prénom').inputValue(), 'Jean');
     await page.getByLabel('Type d’associé').first().waitFor();
     // démembrement : question d'abord, champs et explications seulement si « Oui »
     await page.getByText('Souhaitez-vous démembrer des parts').waitFor();

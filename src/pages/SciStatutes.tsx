@@ -22,6 +22,9 @@ import { openDocument, useUpload } from './rental/Documents.tsx';
 import { AddressInput } from '../ui/AddressInput.tsx';
 import { CityInput } from '../ui/CityInput.tsx';
 import { searchCompanies, type CompanyHit } from '../domain/companyLookup.ts';
+import { companyPatch, identityPatch, pieceFound, type PieceData } from '../../supabase/functions/_shared/identityDoc.ts';
+import { RECEIPT_MAX_BYTES, type ReceiptMedia } from '../../supabase/functions/_shared/receipt.ts';
+import { base64, shrinkImage } from './rental/receiptRead.ts';
 
 /** Début d'activité proposé : délai habituel entre le questionnaire et l'immatriculation (signature, annonce, greffe). */
 const START_DELAY_DAYS = 21;
@@ -59,12 +62,53 @@ function Errors({ list }: { list?: string[] }) {
   return <div className="note note-warn"><p><strong>À compléter :</strong></p><ul>{list.map((e) => <li key={e}>{e}</li>)}</ul></div>;
 }
 
+/**
+ * Lecture automatique d'une pièce (photo ou PDF) : pièce d'identité ou justificatif de domicile pour une personne, Kbis pour
+ * une société. Le document est lu puis oublié (il n'est pas rangé : les pièces se déposent à l'étape « Envoi du dossier »).
+ */
+function PieceReader({ kbis, onRead }: { kbis?: boolean; onRead: (p: PieceData) => void }) {
+  const { repo } = useStore();
+  const ref = useRef<HTMLInputElement>(null);
+  const [state, setState] = useState<{ busy?: boolean; msg?: string; warn?: boolean }>({});
+  const read = async (f: File) => {
+    setState({ busy: true, msg: 'Lecture du document…' });
+    try {
+      const pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+      const file = pdf ? f : await shrinkImage(f);
+      if (!file) throw new Error('Format de photo non lu par ce navigateur (HEIC ?) : reprenez la photo en JPEG.');
+      if (file.size > RECEIPT_MAX_BYTES) throw new Error('Document trop lourd pour la lecture automatique (4 Mo au plus).');
+      const p = await repo.platform.readPiece({ data: await base64(file), media_type: pdf ? 'application/pdf' : (file.type || 'image/jpeg') as ReceiptMedia });
+      if (kbis && p.type !== 'kbis') { setState({ msg: 'Ce document ne ressemble pas à un extrait Kbis : rien n’a été rempli.', warn: true }); return; }
+      if (!kbis && p.type === 'kbis') { setState({ msg: 'C’est un Kbis : déposez-le dans la fiche de la société associée. Rien n’a été rempli.', warn: true }); return; }
+      const found = pieceFound(p);
+      if (!found.length) { setState({ msg: 'Aucune information lue sur ce document : remplissez les champs à la main.', warn: true }); return; }
+      onRead(p);
+      setState({ msg: `Rempli depuis le document : ${found.join(', ')}. Vérifiez chaque champ avant de continuer.` });
+    } catch (e) {
+      setState({ msg: describeError(e), warn: true });
+    }
+  };
+  return (
+    <div className="field-full piece-reader">
+      <Button size="sm" disabled={state.busy} onClick={() => ref.current?.click()}>
+        {kbis ? 'Remplir depuis le Kbis (photo ou PDF)' : 'Remplir depuis une pièce d’identité ou un justificatif de domicile'}
+      </Button>
+      <input ref={ref} type="file" hidden accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" aria-label={kbis ? 'Kbis à lire' : 'Pièce à lire'}
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void read(f); }} />
+      <p className={`small ${state.warn ? 'field-error' : 'muted'}`}>{state.msg ?? (kbis
+        ? 'Dénomination, forme, capital, siège, greffe, SIREN et représentant sont recopiés du Kbis.'
+        : 'Nom, prénoms, naissance et nationalité sont recopiés de la pièce d’identité ; l’adresse, du justificatif de domicile.')}</p>
+    </div>
+  );
+}
+
 function IdentityFields({ p, onChange, filiation, address = true }: {
   p: { civility: Partner['civility']; firstName: string; lastName: string; birthName?: string; birthDate: string; birthPlace: string; nationality: string; address: string; fatherName?: string; motherName?: string; hideAddress?: boolean };
   onChange: (patch: Partial<ThirdManager>) => void; filiation?: boolean; address?: boolean;
 }) {
   return (
     <div className="grid">
+      <PieceReader onRead={(x) => { const patch = identityPatch(x); if (!address) delete patch.address; onChange(patch); }} />
       <Select label="Civilité" value={p.civility} onChange={(v) => onChange({ civility: v ?? 'M.' })} options={[['M.', 'M.'], ['Mme', 'Mme']]} />
       <TextInput label="Prénom" value={p.firstName} onChange={(v) => onChange({ firstName: v })} maxLength={80} hint="Tous les prénoms, comme sur la pièce d’identité." />
       <TextInput label="Nom" value={p.lastName} onChange={(v) => onChange({ lastName: v })} maxLength={80} />
@@ -128,6 +172,7 @@ function PartnerFields({ p, k, onChange, onRemove }: { p: Partner; k: number; on
       {company ? (
         <div className="grid">
           <CompanySearch onPick={(h) => setC({ name: h.name, siren: h.siren, form: h.form || c.form, seat: h.seat || c.seat, representative: h.representative || c.representative, representativeRole: h.representativeRole || c.representativeRole })} />
+          <PieceReader kbis onRead={(x) => setC(companyPatch(x))} />
           <TextInput label="Dénomination de la société associée" value={c.name} onChange={(v) => setC({ name: v })} maxLength={120} />
           <TextInput label="Forme juridique" value={c.form} onChange={(v) => setC({ form: v })} maxLength={60} placeholder="Ex. SARL, SAS, SCI" />
           <NumberInput label="Capital de la société associée" suffix="€" value={c.capital} onChange={(v) => setC({ capital: v ?? 0 })} />
@@ -634,6 +679,12 @@ export function SciStatutesPage() {
                         onChange={(v) => { const x = known.find((y) => fullName(y) === v); if (x) setCtl({ name: fullName(x), birthDate: x.birthDate, birthPlace: x.birthPlace, nationality: x.nationality, address: x.address }); }}
                         options={known.map((x) => [fullName(x), fullName(x)] as [string, string])} hint="Si cette personne est déjà associée de la SCI, ses informations sont recopiées." />
                     )}
+                    <PieceReader onRead={(x) => {
+                      const id = identityPatch(x);
+                      const name = x.lastName ? `${x.civility ? x.civility + ' ' : ''}${x.firstName ?? ''} ${x.lastName.toUpperCase()}`.replace(/\s+/g, ' ').trim() : undefined;
+                      setCtl({ ...(name ? { name } : {}), ...(id.birthDate ? { birthDate: id.birthDate } : {}), ...(id.birthPlace ? { birthPlace: id.birthPlace } : {}),
+                        ...(id.nationality ? { nationality: id.nationality } : {}), ...(id.address ? { address: id.address } : {}) });
+                    }} />
                     <TextInput label="Nom et prénom" value={c.name} onChange={(v) => setCtl({ name: v })} maxLength={120} />
                     <NumberInput label="Part détenue dans cette société" suffix="%" value={c.pct} onChange={(v) => setCtl({ pct: v ?? 0 })} />
                     <TextInput label="Date de naissance" type="date" value={c.birthDate} onChange={(v) => setCtl({ birthDate: v })} />
