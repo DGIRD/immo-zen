@@ -5,6 +5,7 @@
 //   { action: 'devis', dossier, id_journal, id_annonce, contenu }           → prix HT, dates de parution et de bouclage
 //   { action: 'commander', dossier, id_journal, journal, id_annonce, type_label, contenu, date_publication? }
 //   { action: 'suivre', dossier }                                           → statut relu, attestation et justificatif rangés
+//   { action: 'kbis', dossier, pdf_b64 }                                    → Kbis rangé chez le client et dans le dossier
 //
 // Secrets : PAPPERS_SERVICES_MODE (« test » par défaut, « production » pour publier réellement),
 //   PAPPERS_SERVICES_API_KEY_TEST (clé de préproduction), PAPPERS_SERVICES_API_KEY (clé de production).
@@ -34,9 +35,6 @@ Deno.serve(async (req) => {
   const asUser = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), { auth: { persistSession: false }, global: { headers: { Authorization: authHeader } } });
   const { data: isAdmin } = await asUser.rpc('iz_is_admin');
   if (isAdmin !== true) return reply(403, { error: 'Réservé à l’administrateur.' });
-
-  const cfg = pappersConfig((k) => Deno.env.get(k));
-  if ('error' in cfg) return reply(503, { error: cfg.error });
 
   const store: Store = {
     async dossier(id) {
@@ -84,11 +82,33 @@ Deno.serve(async (req) => {
       if (error) throw new Error(`Étape du dossier : ${error.message}`);
     },
   };
-  const engine = annonceEngine({ client: pappersClient({ ...cfg, fetch: (u, i) => fetch(u, i) }), store, adminId: auth.user.id });
-
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
   const dossier = str(body.dossier);
   if (!/^[0-9a-f-]{36}$/i.test(dossier)) return reply(400, { error: 'Dossier manquant.' });
+
+  // Kbis reçu du greffe : rangé dans les documents du client et dans le dossier (sans Pappers)
+  if (body.action === 'kbis') {
+    try {
+      const d = await store.dossier(dossier);
+      if (!d) return reply(404, { error: 'Dossier introuvable.' });
+      const b64 = str(body.pdf_b64);
+      if (!b64 || b64.length > 14_000_000) return reply(400, { error: 'Kbis PDF manquant ou trop lourd (10 Mo au plus).' });
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      if (String.fromCharCode(...bytes.subarray(0, 5)) !== '%PDF-') return reply(400, { error: 'Le Kbis doit être un PDF.' });
+      const piece = await store.saveDocument(d.user_id, `${d.user_id}/sci/${d.id}/kbis.pdf`, bytes, `Kbis de ${d.name}`, 'Extrait Kbis de la SCI, transmis par Immo-Zen après l’immatriculation.');
+      await store.setPiece(d.id, 'kbis', piece);
+      return reply(200, { piece });
+    } catch (e) {
+      console.error('annonce-legale kbis', e);
+      return reply(500, { error: `Erreur interne : ${(e as Error).message}` });
+    }
+  }
+
+  const cfg = pappersConfig((k) => Deno.env.get(k));
+  if ('error' in cfg) return reply(503, { error: cfg.error });
+  const engine = annonceEngine({ client: pappersClient({ ...cfg, fetch: (u, i) => fetch(u, i) }), store, adminId: auth.user.id });
   try {
     switch (body.action) {
       case 'preparer': return reply(200, await engine.prepare(dossier));

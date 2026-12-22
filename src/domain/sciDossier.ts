@@ -41,6 +41,9 @@ export interface SciDossier extends SciStatutesInput {
   signerEmails?: Record<string, string>;
   /** Pièces déposées (clé → document). */
   pieceDocs?: Record<string, SciPiece>;
+  /** Empreinte du texte de chaque document Immo-Zen au moment où il a été signé (ou envoyé en signature) :
+   *  si le dossier change ensuite, le document signé ne correspond plus et doit être régénéré puis signé à nouveau. */
+  signPrints?: Record<string, string>;
   /** Dossier envoyé à Immo-Zen (création clé en main). */
   serverId?: string;
   siren?: string;
@@ -355,4 +358,11 @@ export function nonConvictionDeclaration(d: SciDossier, managerName: string, opt
     ],
     fileName: `declaration-non-condamnation-${managerName.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase()}.pdf`,
   };
+}
+
+/** Empreinte courte d'un texte (FNV-1a 32 bits) : détecte qu'un document généré a changé, sans valeur de preuve. */
+export function fingerprint(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(16).padStart(8, '0');
 }

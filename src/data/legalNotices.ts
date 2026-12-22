@@ -26,6 +26,13 @@ export interface LegalNoticesApi {
   quote(dossier: string, input: LegalNoticeInput): Promise<LegalNoticeQuote>;
   order(dossier: string, input: LegalNoticeInput): Promise<LegalNoticeOrder>;
   refresh(dossier: string): Promise<LegalNoticeOrder | null>;
+  /** Kbis reçu du greffe : rangé dans les documents du client et dans le dossier. */
+  kbis(dossier: string, pdf: Uint8Array): Promise<void>;
+}
+function b64(bytes: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
 }
 
 export function createSupabaseLegalNotices(sb: SupabaseClient): LegalNoticesApi {
@@ -45,6 +52,7 @@ export function createSupabaseLegalNotices(sb: SupabaseClient): LegalNoticesApi 
     async quote(dossier, input) { return (await invoke({ action: 'devis', dossier, ...input })).devis as LegalNoticeQuote; },
     async order(dossier, input) { return (await invoke({ action: 'commander', dossier, ...input })).order as LegalNoticeOrder; },
     async refresh(dossier) { return ((await invoke({ action: 'suivre', dossier })).order ?? null) as LegalNoticeOrder | null; },
+    async kbis(dossier, pdf) { await invoke({ action: 'kbis', dossier, pdf_b64: b64(pdf) }); },
   };
 }
 
@@ -68,6 +76,15 @@ export function createDemoLegalNotices(storage: Storage): LegalNoticesApi {
       };
       write([...rows, o]);
       return o;
+    },
+    async kbis(dossier) {
+      // démonstration : le Kbis est noté dans le dossier, sans fichier
+      const key = 'immozen:demo:dossiers-sci';
+      const rows = JSON.parse(storage.getItem(key) ?? '[]') as { id: string; name: string; pieces: Record<string, unknown> }[];
+      const d = rows.find((x) => x.id === dossier);
+      if (!d) throw new RepoError('Dossier introuvable.');
+      d.pieces = { ...(d.pieces ?? {}), kbis: { doc: 'demo-kbis', path: 'demo/kbis.pdf', title: `Kbis de ${d.name}` } };
+      storage.setItem(key, JSON.stringify(rows));
     },
     async refresh(dossier) {
       const rows = read();

@@ -4,6 +4,7 @@
  * En ligne : table sci_dossiers (RLS), paiement par la fonction « platform » (action envoi_sci), étapes par
  * iz_admin_sci_dossier. En démonstration, le même déroulé tourne dans le navigateur, sans paiement.
  */
+import type { PieceCheck } from '../domain/pieceCheck.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { RepoError } from './repo.ts';
 
@@ -13,13 +14,15 @@ export const SCI_STATUS_LABELS: Record<SciDossierStatus, string> = {
   regularisation: 'Complément demandé par le greffe', immatricule: 'Immatriculée', annule: 'Clos',
 };
 /** Pièce déposée ; esign : procédure de signature électronique dont elle est issue. */
-export interface SciPiece { doc: string; path: string; title: string; esign?: string }
+export interface SciPiece { doc: string; path: string; title: string; esign?: string; check?: PieceCheck }
 export interface SciDossierEvent { at: string; status: SciDossierStatus; note: string | null }
 export interface SciDossierRow {
   id: string; user_id: string; name: string; data: Record<string, unknown>; pieces: Record<string, SciPiece>;
   status: SciDossierStatus; events: SciDossierEvent[]; siren: string | null; submitted_at: string | null; updated_at: string;
   /** Frais légaux payés (à l'envoi, ou d'avance avec la création). */
   fees_paid_at?: string | null;
+  /** Pièces refusées par Immo-Zen (clé → motif) : le client en dépose une nouvelle version. */
+  refused?: Record<string, { reason: string; at: string }>;
   /** Administration : e-mail du compte. */
   email?: string | null;
 }
@@ -41,14 +44,18 @@ export interface SciDossiersApi {
   messages(id: string): Promise<SciMessage[]>;
   /** Message du client : contact@immo-zen.fr le reçoit par e-mail. */
   postMessage(id: string, body: string): Promise<void>;
+  /** Nouvelle version d'une pièce refusée (dossier envoyé). */
+  replacePiece(id: string, key: string, piece: SciPiece): Promise<SciDossierRow>;
   // administrateur
   list(): Promise<SciDossierRow[]>;
   /** Réponse d'Immo-Zen : le client est prévenu par e-mail. */
   reply(id: string, body: string): Promise<void>;
   step(id: string, status: SciDossierStatus, note: string | null, siren: string | null): Promise<void>;
+  /** Pièce refusée : le client est prévenu (message et e-mail) et peut en déposer une nouvelle. */
+  refuse(id: string, key: string, reason: string): Promise<void>;
 }
 
-const COLUMNS = 'id, user_id, name, data, pieces, status, events, siren, submitted_at, updated_at, fees_paid_at';
+const COLUMNS = 'id, user_id, name, data, pieces, status, events, siren, submitted_at, updated_at, fees_paid_at, refused';
 const missing = (e: { code?: string; message?: string } | null) => !!e && (e.code === '42P01' || e.code === 'PGRST205' || e.code === 'PGRST202' || /schema cache|does not exist/i.test(e.message ?? ''));
 function check<T>(r: { data: T; error: { message: string; code?: string } | null }): T {
   if (r.error) {
@@ -77,6 +84,8 @@ export function createSupabaseSciDossiers(sb: SupabaseClient, invoke: (body: Rec
     async messages(id) { return check(await sb.from('sci_messages').select('id, dossier_id, author, body, created_at').eq('dossier_id', id).order('created_at').limit(500)) as SciMessage[]; },
     async postMessage(id, body) { check(await sb.from('sci_messages').insert({ dossier_id: id, body: body.trim() })); },
     async reply(id, body) { check(await sb.rpc('iz_admin_sci_message', { p_dossier: id, p_body: body })); },
+    async replacePiece(id, key, piece) { return check(await sb.rpc('iz_sci_piece_replace', { p_dossier: id, p_key: key, p_piece: piece })) as SciDossierRow; },
+    async refuse(id, key, reason) { check(await sb.rpc('iz_admin_sci_piece_refuse', { p_dossier: id, p_key: key, p_reason: reason })); },
     async list() {
       const sent = check(await sb.from('sci_dossiers').select(COLUMNS).neq('status', 'brouillon').order('submitted_at', { ascending: false }).limit(200)) as SciDossierRow[];
       // brouillons dont le client a écrit à Immo-Zen (bouton « Contact »)
@@ -135,6 +144,20 @@ export function createDemoSciDossiers(storage: Storage, userId: () => string | n
     async messages(id) { return readMsg().filter((m) => m.dossier_id === id); },
     async postMessage(id, body) { addMsg(id, 'client', body); },
     async reply(id, body) { addMsg(id, 'immozen', body); },
+    async replacePiece(id, key, piece) {
+      const cur = read().find((r) => r.id === id);
+      if (!cur?.refused?.[key]) throw new RepoError('Cette pièce n’est pas à remplacer.');
+      const { [key]: _done, ...refused } = cur.refused;
+      const row = { ...cur, pieces: { ...cur.pieces, [key]: piece }, refused };
+      write(read().map((r) => (r.id === id ? row : r)));
+      return row;
+    },
+    async refuse(id, key, reason) {
+      if (reason.trim().length < 3) throw new RepoError('Indiquez le motif du refus.');
+      const row = read().find((r) => r.id === id);
+      write(read().map((r) => (r.id === id ? { ...r, refused: { ...(r.refused ?? {}), [key]: { reason: reason.trim(), at: new Date().toISOString() } } } : r)));
+      addMsg(id, 'immozen', `Pièce à remplacer : ${row?.pieces[key]?.title ?? key}\nMotif : ${reason.trim()}`);
+    },
     async list() { const asked = new Set(readMsg().map((m) => m.dossier_id)); return read().filter((r) => r.status !== 'brouillon' || asked.has(r.id)); },
     async step(id, status, note, siren) {
       if (status === 'immatricule' && !/^\d{9}$/.test((siren ?? '').replace(/\s/g, ''))) throw new RepoError('Indiquez le SIREN (9 chiffres).');

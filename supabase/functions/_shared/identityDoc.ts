@@ -34,10 +34,15 @@ export interface PieceData {
   nationality: string | null;
   address: string | null;
   company: PieceCompany | null;
+  /** Fin de validité d'une pièce d'identité (AAAA-MM-JJ). */
+  expiryDate?: string | null;
+  /** Date du document : facture ou avis (justificatif de domicile), date de l'extrait (Kbis). */
+  documentDate?: string | null;
 }
 
 export const emptyPiece = (): PieceData => ({
   type: 'autre', civility: null, firstName: null, lastName: null, birthName: null, birthDate: null, birthPlace: null, nationality: null, address: null, company: null,
+  expiryDate: null, documentDate: null,
 });
 
 const clean = (s: unknown, max: number) => { const t = typeof s === 'string' ? s.replace(/\s+/g, ' ').trim() : ''; return t ? t.slice(0, max) : null; };
@@ -101,6 +106,8 @@ export function sanitizePiece(raw: unknown): PieceData {
   r.birthPlace = placeOf(o.birth_place);
   r.nationality = nationalityOf(o.nationality);
   r.address = clean(o.address, 240);
+  r.expiryDate = ['carte_identite', 'passeport', 'titre_sejour'].includes(r.type) ? day(o.expiry_date) : null;
+  r.documentDate = ['justificatif_domicile', 'kbis'].includes(r.type) ? day(o.document_date) : null;
   if (r.type === 'kbis' && o.company && typeof o.company === 'object') {
     const c = o.company as Record<string, unknown>;
     const siren = typeof c.siren === 'string' ? c.siren.replace(/\D/g, '') : '';
@@ -116,7 +123,7 @@ export function sanitizePiece(raw: unknown): PieceData {
   }
   // un Kbis ou un justificatif de domicile ne dit rien de la personne : on n'en garde que ce qui le concerne
   if (r.type === 'justificatif_domicile') { r.civility = null; r.birthDate = null; r.birthPlace = null; r.nationality = null; r.birthName = null; }
-  if (r.type === 'kbis') return { ...emptyPiece(), type: 'kbis', company: r.company };
+  if (r.type === 'kbis') return { ...emptyPiece(), type: 'kbis', company: r.company, documentDate: r.documentDate };
   return r;
 }
 
@@ -145,6 +152,8 @@ sex (M ou F, d'après la mention « Sexe »), first_names (tous les prénoms, da
 birth_name (nom de naissance s'il est distinct, sinon null), birth_date (AAAA-MM-JJ),
 birth_place (commune de naissance, suivie du département entre parenthèses s'il est indiqué ; à l'étranger : « ville (pays) »),
 nationality (code à trois lettres ou nationalité en toutes lettres, tel qu'écrit),
+expiry_date (date de fin de validité d'une pièce d'identité, AAAA-MM-JJ, sinon null),
+document_date (justificatif de domicile : date de la facture ou de l'avis ; Kbis : date de l'extrait, « à jour au » ; AAAA-MM-JJ, sinon null),
 address (adresse postale complète de la personne en une ligne : numéro, voie, code postal, commune ; pour un justificatif de domicile : l'adresse du titulaire ou du lieu de consommation, jamais celle de l'émetteur),
 company (pour un Kbis seulement, sinon null ; chaque valeur en texte, chaîne vide si absente) : name (dénomination), form (forme juridique abrégée : SARL, SAS, SCI…), capital (capital social en euros, chiffres seuls),
 seat (adresse du siège), rcs_city (ville du greffe, sans « RCS »), siren (9 chiffres), representative (premier gérant ou président : « M. » ou « Mme », prénom, NOM), representative_role (gérant, président…).
@@ -155,12 +164,13 @@ const nullable = (type: 'string' | 'number') => ({ anyOf: [{ type }, { type: 'nu
 export const PIECE_AI_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['type', 'sex', 'first_names', 'last_name', 'birth_name', 'birth_date', 'birth_place', 'nationality', 'address', 'company'],
+  required: ['type', 'sex', 'first_names', 'last_name', 'birth_name', 'birth_date', 'birth_place', 'nationality', 'address', 'expiry_date', 'document_date', 'company'],
   properties: {
     type: { type: 'string', enum: [...PIECE_TYPES] },
     sex: { anyOf: [{ type: 'string', enum: ['M', 'F'] }, { type: 'null' }] },
     first_names: nullable('string'), last_name: nullable('string'), birth_name: nullable('string'), birth_date: nullable('string'),
     birth_place: nullable('string'), nationality: nullable('string'), address: nullable('string'),
+    expiry_date: nullable('string'), document_date: nullable('string'),
     company: {
       anyOf: [{
         type: 'object', additionalProperties: false,
