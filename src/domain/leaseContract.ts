@@ -19,7 +19,10 @@ export type Block =
   | { t: 'p'; text: string }
   | { t: 'kv'; rows: [string, string][] }
   | { t: 'list'; items: string[] }
-  | { t: 'sign'; parties: string[] };
+  /** mentions : texte imprimé en gras sous le cadre de chaque partie (« Bon pour acceptation… »). */
+  | { t: 'sign'; parties: string[]; mentions?: string[] }
+  /** « Fait à …, le » suivi de la date de la dernière signature, inscrite à la signature électronique. */
+  | { t: 'signdate'; text: string };
 export interface DocSection { title: string; blocks: Block[] }
 export interface ContractDoc {
   title: string;
@@ -565,6 +568,7 @@ export function contractText(doc: ContractDoc): string {
       if (b.t === 'p') out.push(b.text);
       else if (b.t === 'kv') for (const [k, v] of b.rows) out.push(`${k} : ${v}`);
       else if (b.t === 'list') for (const it of b.items) out.push(`- ${it}`);
+      else if (b.t === 'signdate') out.push(b.text);
       else out.push(b.parties.join(' / '));
     }
     out.push('');

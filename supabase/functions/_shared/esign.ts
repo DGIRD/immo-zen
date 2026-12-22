@@ -15,6 +15,15 @@
 import { stampSignedPdf, parisDateTime, type SignBox, type ProofSigner } from './esignPdf.ts';
 import type { MailMessage } from './outbox.ts';
 
+
+/** Cadre de signature reçu du navigateur : champs connus seulement (date après « Fait à », paraphe de 8 caractères au plus). */
+function cleanBox(b: SignBox): SignBox {
+  const d = b.date;
+  const date = d && [d.page, d.x, d.y, d.size].every((n) => Number.isFinite(n)) && d.size > 4 && d.size < 20 ? { page: d.page, x: d.x, y: d.y, size: d.size } : undefined;
+  const initials = typeof b.initials === 'string' && b.initials.trim() ? b.initials.trim().slice(0, 8) : undefined;
+  return { party: b.party, page: b.page, x: b.x, y: b.y, width: b.width, height: b.height, label: String(b.label ?? '').slice(0, 200), ...(date ? { date } : {}), ...(initials ? { initials } : {}) };
+}
+
 export type { SignBox };
 export type SignRequestStatus = 'en_cours' | 'signe' | 'annule' | 'expire';
 /** Document signé : bail, ou pièce d'un dossier de création de SCI. */
@@ -285,7 +294,7 @@ export function createEsign(deps: EsignDeps) {
         id, user_id: userId, lease_id: lease.id, property_id: lease.property_id, kind: 'bail', sci_dossier_id: null, doc_key: null, title, file_name: safeFile(input.file_name.replace(/\.pdf$/i, '')) + '.pdf', landlord_name: landlordName,
         status: 'en_cours', original_path: `${userId}/signatures/${id}/original.pdf`, original_sha256: await sha256Hex(pdf),
         signed_path: null, signed_sha256: null, document_id: null,
-        boxes: input.boxes.map((b) => ({ party: b.party, page: b.page, x: b.x, y: b.y, width: b.width, height: b.height, label: String(b.label ?? '').slice(0, 200) })),
+        boxes: input.boxes.map(cleanBox),
         created_at: created, expires_at: new Date(now().getTime() + VALIDITY_DAYS * 86400000).toISOString(), completed_at: null, cancelled_at: null,
       };
       await store.putFile(r.original_path, pdf, 'application/pdf');
@@ -352,7 +361,7 @@ export function createEsign(deps: EsignDeps) {
         file_name: safeFile(input.file_name.replace(/\.pdf$/i, '')) + '.pdf', landlord_name: ownerName,
         status: 'en_cours', original_path: `${userId}/signatures/${id}/original.pdf`, original_sha256: await sha256Hex(pdf),
         signed_path: null, signed_sha256: null, document_id: null,
-        boxes: input.boxes.map((b) => ({ party: b.party, page: b.page, x: b.x, y: b.y, width: b.width, height: b.height, label: String(b.label ?? '').slice(0, 200) })),
+        boxes: input.boxes.map(cleanBox),
         created_at: created, expires_at: new Date(now().getTime() + VALIDITY_DAYS * 86400000).toISOString(), completed_at: null, cancelled_at: null,
       };
       await store.putFile(r.original_path, pdf, 'application/pdf');

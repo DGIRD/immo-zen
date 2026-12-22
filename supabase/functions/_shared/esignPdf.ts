@@ -9,7 +9,13 @@
 import { pdfSafe } from './receiptPdf.ts';
 
 /** Cadre de signature dans le PDF (coordonnées PDF : origine en bas à gauche, en points). */
-export interface SignBox { party: number; page: number; x: number; y: number; width: number; height: number; label: string }
+export interface SignBox {
+  party: number; page: number; x: number; y: number; width: number; height: number; label: string;
+  /** Emplacement de la date après « Fait à …, le » : date de la dernière signature, inscrite à la finalisation. */
+  date?: { page: number; x: number; y: number; size: number };
+  /** Paraphe du signataire (initiales), apposé en bas de chaque page du document. */
+  initials?: string;
+}
 
 export interface ProofSigner {
   role: 'bailleur' | 'locataire' | 'signataire';
@@ -46,6 +52,11 @@ export const EVENT_LABELS: Record<string, string> = {
 };
 
 const PARIS = 'Europe/Paris';
+/** « 13/12/2026 » en heure de Paris. */
+export function parisDate(iso: string): string {
+  return new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
+}
+
 /** « 13/12/2026 à 11:42:05 » en heure de Paris. */
 export function parisDateTime(iso: string): string {
   const d = new Date(iso);
@@ -69,7 +80,7 @@ export function dataUrlBytes(dataUrl: string): Uint8Array {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type PdfLib = { PDFDocument: { load(b: Uint8Array): Promise<any> }; StandardFonts: { Helvetica: string; HelveticaBold: string }; rgb(r: number, g: number, b: number): unknown };
+type PdfLib = { PDFDocument: { load(b: Uint8Array): Promise<any> }; StandardFonts: { Helvetica: string; HelveticaBold: string; HelveticaOblique?: string }; rgb(r: number, g: number, b: number): unknown };
 
 const W = 595.28, H = 841.89, M = 50;
 
@@ -97,6 +108,19 @@ export async function stampSignedPdf(lib: PdfLib, input: { original: Uint8Array;
     let size = 6.5;
     while (size > 4.5 && font.widthOfTextAtSize(line, size) > box.width - 8) size -= 0.25;
     page.drawText(line, { x: box.x + 4, y: box.y + 5, size, font, color: blue });
+  }
+
+  // 2. date après « Fait à …, le » (dernière signature) et paraphes en bas de chaque page du document signé
+  const spot = input.boxes.find((b) => b.date)?.date;
+  if (spot && pages[spot.page]) pages[spot.page].drawText(pdfSafe(parisDate(input.request.completed_at)), { x: spot.x, y: spot.y, size: spot.size, font: bold, color: blue });
+  const initials = input.signers.map((s) => input.boxes[s.box]).filter((b): b is SignBox => !!b?.initials).sort((a, b) => a.party - b.party).map((b) => pdfSafe(b.initials!));
+  if (initials.length) {
+    const ital = await pdf.embedFont(lib.StandardFonts.HelveticaOblique ?? lib.StandardFonts.Helvetica);
+    const txt = initials.join('    ');
+    for (const p of pages) {
+      const { width } = p.getSize();
+      p.drawText(txt, { x: width - 56 - ital.widthOfTextAtSize(txt, 10), y: 42, size: 10, font: ital, color: blue });
+    }
   }
 
   // 2. dossier de preuve

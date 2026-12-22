@@ -27,8 +27,11 @@ test('statuts complets : capital, parts numérotées, clauses selon les options'
   assert.match(text, /librement cessibles entre associés/);
   assert.equal(doc.fileName, 'statuts-sci-les-tilleuls.pdf');
   const e = JSON.stringify(buildStatutes(i, { electronic: true }).sections);
-  assert.match(e, /signé électroniquement par chaque partie/);
-  assert.doesNotMatch(e, /mention manuscrite|Bon pour acceptation/);
+  // version électronique : « Fait à …, le » + date de la dernière signature, mentions imprimées sous les signatures
+  assert.match(e, /"t":"signdate","text":"Fait à Fontenay-sous-Bois, le"/);
+  assert.match(e, /Bon pour acceptation des présents statuts et des fonctions de gérant/);
+  assert.match(e, /"Bon pour acceptation des présents statuts"/);
+  assert.doesNotMatch(e, /mention manuscrite|originaux/);
   const others = (x: typeof doc) => JSON.stringify(x.sections.filter((t) => t.title !== 'Signatures'));
   assert.equal(others(buildStatutes(i, { electronic: true })), others(doc), 'seule la section « Signatures » change');
   const is = JSON.stringify(buildStatutes(input({ taxRegime: 'is', approval: 'tous', majority: 'unanimite', borrowLimit: 50_000 })).sections);
@@ -142,7 +145,8 @@ test('dossier : étapes jusqu’au Kbis, informations du guichet unique, bénéf
   assert.match(JSON.stringify(nonConvictionDeclaration(ok, 'M. Jean DUPONT').sections), /Paul Dupont/);
   // version pour la signature électronique : ni date ni mention manuscrite
   const ep = JSON.stringify(powerOfAttorney(ok, { electronic: true }).sections);
-  assert.match(ep, /Signé électroniquement/);
+  assert.match(ep, /"t":"signdate","text":"Fait à Fontenay-sous-Bois, le"/);
+  assert.match(ep, /"mentions":\["Bon pour pouvoir"\]/);
   assert.doesNotMatch(ep, /Mention manuscrite|\[date\]/);
   assert.doesNotMatch(JSON.stringify(nonConvictionDeclaration(ok, 'M. Jean DUPONT', { electronic: true }).sections), /le ………………/);
   // pièces demandées au fil des étapes : tout est réuni avant la signature, sauf les statuts signés

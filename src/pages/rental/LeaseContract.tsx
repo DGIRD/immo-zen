@@ -276,5 +276,6 @@ function PreviewBlock({ b }: { b: Block }) {
   if (b.t === 'p') return <p>{b.text}</p>;
   if (b.t === 'list') return <ul>{b.items.map((x) => <li key={x}>{x}</li>)}</ul>;
   if (b.t === 'kv') return <dl className="contract-kv">{b.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
+  if (b.t === 'signdate') return <p>{b.text}</p>;
   return <div className="contract-sign">{b.parties.map((p) => <div key={p}>{p}</div>)}</div>;
 }
