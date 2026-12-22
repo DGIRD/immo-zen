@@ -65,4 +65,28 @@ select tests.ok((select status = 'immatricule' and siren = '123456789' and jsonb
 commit;
 select tests.ok((select count(*) from public.email_outbox where kind = 'dossier_sci' and to_emails = array['sci-a@example.test']) = 2, 'client prévenu à chaque étape');
 
+-- ---------- tout payer d'avance (22/12/2026) : frais légaux payés à l'étape des statuts, envoi plus tard sans repayer
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"e1000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+insert into public.sci_dossiers (id, name, fees_paid_at) values ('e1d00000-0000-0000-0000-000000000002', 'SCI Avance', now());
+select tests.ok((select fees_paid_at is null from public.sci_dossiers where id = 'e1d00000-0000-0000-0000-000000000002'), 'paiement : non déclarable par le client');
+select tests.fails($q$ select public.iz_sci_submit('e1d00000-0000-0000-0000-000000000002') $q$, 'envoi sans frais payés : refusé');
+commit;
+select public.iz_sci_dossier_paid('e1000000-0000-0000-0000-000000000001', 'e1d00000-0000-0000-0000-000000000002', 'cs_avance', 46680, true, false);
+select tests.ok((select status = 'brouillon' and fees_paid_at is not null from public.sci_dossiers where id = 'e1d00000-0000-0000-0000-000000000002'), 'paiement d''avance : frais payés, dossier encore en brouillon');
+select tests.ok((select used_for = 'SCI Avance' from public.purchases where stripe_session_id = 'cs_avance' and kind = 'creation_sci'), 'paiement d''avance : statuts débloqués pour cette SCI');
+select tests.ok((select count(*) from public.email_outbox where dedupe_key = 'sci_avance:cs_avance') = 1, 'paiement d''avance : support prévenu');
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"e1000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+update public.sci_dossiers set fees_paid_at = null, data = '{"mode":"modele"}' where id = 'e1d00000-0000-0000-0000-000000000002';
+select tests.ok((select fees_paid_at is not null and data ->> 'mode' = 'modele' from public.sci_dossiers where id = 'e1d00000-0000-0000-0000-000000000002'), 'brouillon payé : réponses modifiables, paiement conservé');
+delete from public.sci_dossiers where id = 'e1d00000-0000-0000-0000-000000000002';
+select tests.ok((select count(*) from public.sci_dossiers where id = 'e1d00000-0000-0000-0000-000000000002') = 1, 'brouillon payé : non supprimable');
+select public.iz_sci_submit('e1d00000-0000-0000-0000-000000000002');
+select tests.ok((select status = 'envoye' and submitted_at is not null from public.sci_dossiers where id = 'e1d00000-0000-0000-0000-000000000002'), 'envoi sans nouveau paiement');
+commit;
+select tests.ok((select count(*) from public.email_outbox where dedupe_key = 'sci_envoi:e1d00000-0000-0000-0000-000000000002') = 1, 'envoi : support prévenu');
+
 select 'Tests SQL dossiers SCI passés' as fin;

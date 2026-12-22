@@ -17,6 +17,8 @@ export interface SciDossierEvent { at: string; status: SciDossierStatus; note: s
 export interface SciDossierRow {
   id: string; user_id: string; name: string; data: Record<string, unknown>; pieces: Record<string, SciPiece>;
   status: SciDossierStatus; events: SciDossierEvent[]; siren: string | null; submitted_at: string | null; updated_at: string;
+  /** Frais légaux payés (à l'envoi, ou d'avance avec la création). */
+  fees_paid_at?: string | null;
   /** Administration : e-mail du compte. */
   email?: string | null;
 }
@@ -27,12 +29,16 @@ export interface SciDossiersApi {
   save(id: string | null, name: string, data: Record<string, unknown>, pieces: Record<string, SciPiece>): Promise<SciDossierRow>;
   /** Paiement (frais légaux, et création si besoin) puis envoi : URL de paiement Stripe. */
   send(id: string): Promise<string>;
+  /** Tout payer d'avance (création + frais légaux) à l'étape des statuts : URL de paiement Stripe. */
+  prepay(id: string): Promise<string>;
+  /** Envoi d'un dossier dont les frais légaux sont déjà payés. */
+  submit(id: string): Promise<void>;
   // administrateur
   list(): Promise<SciDossierRow[]>;
   step(id: string, status: SciDossierStatus, note: string | null, siren: string | null): Promise<void>;
 }
 
-const COLUMNS = 'id, user_id, name, data, pieces, status, events, siren, submitted_at, updated_at';
+const COLUMNS = 'id, user_id, name, data, pieces, status, events, siren, submitted_at, updated_at, fees_paid_at';
 const missing = (e: { code?: string; message?: string } | null) => !!e && (e.code === '42P01' || e.code === 'PGRST205' || e.code === 'PGRST202' || /schema cache|does not exist/i.test(e.message ?? ''));
 function check<T>(r: { data: T; error: { message: string; code?: string } | null }): T {
   if (r.error) {
@@ -56,6 +62,8 @@ export function createSupabaseSciDossiers(sb: SupabaseClient, invoke: (body: Rec
       return check(await sb.from('sci_dossiers').insert({ name: name.trim(), data, pieces }).select(COLUMNS).single()) as SciDossierRow;
     },
     async send(id) { return String((await invoke({ action: 'envoi_sci', dossier: id })).url); },
+    async prepay(id) { return String((await invoke({ action: 'envoi_sci', dossier: id, etape: 'avance' })).url); },
+    async submit(id) { check(await sb.rpc('iz_sci_submit', { p_dossier: id })); },
     async list() {
       const rows = check(await sb.from('sci_dossiers').select(COLUMNS).neq('status', 'brouillon').order('submitted_at', { ascending: false }).limit(200)) as SciDossierRow[];
       // e-mail des comptes (liste des comptes de l'administration)
@@ -90,6 +98,15 @@ export function createDemoSciDossiers(storage: Storage, userId: () => string | n
       const now = new Date().toISOString();
       write(rows.map((r) => (r.id === id && r.status === 'brouillon' ? { ...r, status: 'envoye', submitted_at: now, events: [{ at: now, status: 'envoye', note: 'Dossier envoyé (démonstration, sans paiement)' }] } : r)));
       return '#/creer-sci?retour=envoye';
+    },
+    async prepay(id) {
+      const now = new Date().toISOString();
+      write(read().map((r) => (r.id === id && r.status === 'brouillon' ? { ...r, fees_paid_at: now } : r)));
+      return '#/creer-sci?retour=paye';
+    },
+    async submit(id) {
+      const now = new Date().toISOString();
+      write(read().map((r) => (r.id === id && r.status === 'brouillon' && r.fees_paid_at ? { ...r, status: 'envoye', submitted_at: now, events: [{ at: now, status: 'envoye', note: 'Dossier envoyé (frais légaux payés d’avance)' }] } : r)));
     },
     async list() { return read().filter((r) => r.status !== 'brouillon'); },
     async step(id, status, note, siren) {

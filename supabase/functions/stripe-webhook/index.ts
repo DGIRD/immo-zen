@@ -101,7 +101,7 @@ Deno.serve(async (req) => {
     if (ev.type.startsWith('checkout.session.') && o.mode === 'payment') {
       const dossier = sciDossierFromSession(ev);
       if (dossier) {
-        const { error } = await sb.rpc('iz_sci_dossier_paid', { p_user: dossier.userId, p_dossier: dossier.dossierId, p_session: dossier.sessionId, p_amount: dossier.amount, p_with_creation: dossier.withCreation });
+        const { error } = await sb.rpc('iz_sci_dossier_paid', { p_user: dossier.userId, p_dossier: dossier.dossierId, p_session: dossier.sessionId, p_amount: dossier.amount, p_with_creation: dossier.withCreation, p_submit: dossier.submit });
         if (error) throw new Error(error.message);
         await done('traite', { user_id: dossier.userId });
         return Response.json({ received: true });

@@ -99,12 +99,13 @@ export function purchaseFromSession(ev: StripeEvent): { userId: string; kind: Pu
 }
 
 /** Dossier de création de SCI clé en main payé (frais légaux, et création si elle n'était pas déjà payée). */
-export function sciDossierFromSession(ev: StripeEvent): { userId: string; dossierId: string; withCreation: boolean; sessionId: string; amount: number } | null {
+/** Dossier SCI payé ; submit = false pour un paiement d'avance à l'étape des statuts (metadata etape « avance »). */
+export function sciDossierFromSession(ev: StripeEvent): { userId: string; dossierId: string; withCreation: boolean; sessionId: string; amount: number; submit: boolean } | null {
   if (ev.type !== 'checkout.session.completed' && ev.type !== 'checkout.session.async_payment_succeeded') return null;
   const o = ev.data.object as { id?: string; mode?: string; payment_status?: string; client_reference_id?: string | null; metadata?: Record<string, string>; amount_total?: number | null };
   if (o.mode !== 'payment' || o.metadata?.addon !== 'dossier_sci' || o.payment_status !== 'paid' || !o.id || !o.metadata?.dossier_id) return null;
   const userId = o.client_reference_id ?? o.metadata?.user_id ?? null;
-  return userId ? { userId, dossierId: o.metadata.dossier_id, withCreation: o.metadata.with_creation === '1', sessionId: o.id, amount: Math.max(0, Math.round(o.amount_total ?? 0)) } : null;
+  return userId ? { userId, dossierId: o.metadata.dossier_id, withCreation: o.metadata.with_creation === '1', sessionId: o.id, amount: Math.max(0, Math.round(o.amount_total ?? 0)), submit: o.metadata.etape !== 'avance' } : null;
 }
 
 /** Identifiant d'abonnement concerné par un événement (ou null si l'événement est sans effet sur l'accès). */
