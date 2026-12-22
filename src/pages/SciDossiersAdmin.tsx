@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../data/store.tsx';
 import { describeError } from '../data/repo.ts';
-import { SCI_STATUS_LABELS, type SciDossierRow, type SciDossierStatus } from '../data/sciDossiers.ts';
+import { SCI_STATUS_LABELS, type SciDossierRow, type SciDossierStatus, type SciMessage } from '../data/sciDossiers.ts';
 import { buildDocPdf } from '../domain/docPdf.ts';
 import { downloadBlob } from '../domain/exporting.ts';
 import { dateTime } from '../domain/format.ts';
@@ -31,7 +31,7 @@ export function SciDossiersAdmin({ run }: { run: Run }) {
 
   if (!rows) return <p className="muted">Chargement…</p>;
   if (!rows.length) return <EmptyState title="Aucun dossier envoyé">Les créations de SCI clé en main payées apparaissent ici, avec leurs pièces.</EmptyState>;
-  const todo = rows.filter((r) => !['immatricule', 'annule'].includes(r.status)).length;
+  const todo = rows.filter((r) => !['immatricule', 'annule', 'brouillon'].includes(r.status)).length;
   return (
     <Section title={`Dossiers SCI (${todo} en cours)`}>
       <Help>Relisez le dossier, commandez l’annonce légale chez Pappers Services (texte prêt, attestation rangée chez le client), puis déposez sur formalites.entreprises.gouv.fr comme mandataire avec la fiche PDF et les pièces. Chaque étape enregistrée envoie un e-mail au client.</Help>
@@ -40,7 +40,7 @@ export function SciDossiersAdmin({ run }: { run: Run }) {
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
-              <td>{r.name}</td><td>{r.email ?? '—'}</td><td>{r.submitted_at ? dateTime(r.submitted_at) : '—'}</td>
+              <td>{r.name}</td><td>{r.email ?? '—'}</td><td>{r.submitted_at ? dateTime(r.submitted_at) : 'pas encore envoyé'}</td>
               <td><Pill tone={r.status === 'regularisation' ? 'warn' : r.status === 'immatricule' ? 'ok' : 'neutral'}>{SCI_STATUS_LABELS[r.status]}</Pill></td>
               <td><Button size="sm" onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? 'Fermer' : 'Ouvrir'}</Button></td>
             </tr>
@@ -58,6 +58,10 @@ function DossierDetail({ row, run, onSaved, notify }: { row: SciDossierRow; run:
   const [status, setStatus] = useState<SciDossierStatus>(row.status === 'envoye' ? 'annonce' : row.status === 'annonce' ? 'depose' : row.status === 'depose' ? 'immatricule' : row.status);
   const [note, setNote] = useState('');
   const [siren, setSiren] = useState(row.siren ?? '');
+  const [messages, setMessages] = useState<SciMessage[]>([]);
+  const [answer, setAnswer] = useState('');
+  const loadMessages = useCallback(() => { void repo.platform.sciDossiers.messages(row.id).then(setMessages).catch(() => setMessages([])); }, [repo, row.id]);
+  useEffect(loadMessages, [loadMessages]);
   const pieces = requiredPieces(d);
   const errs = Object.values(dossierErrors(d)).flat();
   const pending = pendingClauses(d);
@@ -85,6 +89,15 @@ function DossierDetail({ row, run, onSaved, notify }: { row: SciDossierRow; run:
           <LegalNoticeOrder dossierId={row.id} text={legalNotice(d)} run={run} onOrdered={onSaved} />
         </>
       )}
+      <h4>Messages du client</h4>
+      {messages.length ? (
+        <ol className="sci-chat">
+          {messages.map((m) => <li key={m.id} className={m.author === 'immozen' ? 'from-client' : ''}><small className="muted">{m.author === 'immozen' ? 'Immo-Zen' : 'Client'} · {dateTime(m.created_at)}</small><p>{m.body}</p></li>)}
+        </ol>
+      ) : <p className="muted small">Aucun message.</p>}
+      <TextArea label="Répondre au client (envoyé par e-mail)" value={answer} onChange={setAnswer} rows={3} />
+      <Button disabled={!answer.trim()} onClick={() => void run(() => repo.platform.sciDossiers.reply(row.id, answer.trim()), 'Réponse envoyée au client.').then((r) => { if (r !== null) { setAnswer(''); loadMessages(); } })}>Envoyer la réponse</Button>
+      {row.status === 'brouillon' ? <p className="note">Dossier pas encore envoyé : seule la messagerie est disponible.</p> : <>
       <h4>Pièces</h4>
       <ul>
         {pieces.map((p) => {
@@ -101,6 +114,7 @@ function DossierDetail({ row, run, onSaved, notify }: { row: SciDossierRow; run:
       </div>
       <TextArea label="Note pour le client (envoyée par e-mail)" value={note} onChange={setNote} rows={3} hint="Ex. numéro de dépôt, journal de l’annonce, pièce demandée par le greffe." />
       <Button variant="primary" onClick={() => void run(() => repo.platform.sciDossiers.step(row.id, status, note.trim() || null, status === 'immatricule' ? siren : null), 'Étape enregistrée, client prévenu.').then((r) => { if (r !== null) { setNote(''); onSaved(); } })}>Enregistrer l’étape</Button>
+      </>}
     </div>
   );
 }

@@ -63,3 +63,11 @@ Choix de David : Immo-Zen dépose le dossier pour le client, **au même prix** (
 - **Création (99 € HT, 79 € HT en Pro)** : payée avant le téléchargement des statuts, même pendant la phase de lancement (migration `20261222000100_paiement_sci.sql`, `iz_use_sci_credit` sans exception « lancement » ; seul l'administrateur télécharge sans payer). Les PDF ne portent plus la mention « modèle Immo-Zen … » en bas de page.
 - **Frais légaux (290 € HT)** : au choix, à l'envoi du dossier (« Payer et envoyer le dossier », création comprise si elle n'est pas réglée), ou d'avance à l'étape Statuts (« Tout payer maintenant » : `envoi_sci` avec `etape: 'avance'`, `sci_dossiers.fees_paid_at` renseigné par le webhook, dossier encore en brouillon). Le dossier part alors par « Envoyer le dossier à Immo-Zen » (`iz_sci_submit`), sans nouveau paiement ; un brouillon payé ne peut plus être supprimé. Chaque paiement et chaque envoi prévient le support par e-mail.
 - Mise en service : appliquer la migration, puis redéployer `platform` et `stripe-webhook`.
+
+## Contact, documents et traces (22/12/2026)
+
+- En haut de « Créer une SCI », deux boutons :
+  - **💬 Contact** : fil de messages du dossier (table `sci_messages`). Chaque message du client part par e-mail à `app_config.support_email` (contact@immo-zen.fr), avec `reply_to` = e-mail du client. Limite : 20 messages par heure. Immo-Zen répond dans Administration › Dossiers SCI (`iz_admin_sci_message`) et le client est prévenu par e-mail. Un brouillon qui a écrit apparaît dans l'administration, avec la messagerie seule.
+  - **📁 Documents** : statuts et version masquée, fiche du dossier, pouvoir, déclarations des gérants, pièces déposées, et documents reçus d'Immo-Zen (attestation de parution, Kbis : documents du compte qui portent le nom de la SCI).
+- **Traces** : chaque étape enregistrée par Immo-Zen (`iz_admin_sci_dossier`) envoie un e-mail « [Trace SCI] » au support (date, auteur, statut, note).
+- Migration : `20261222000200_messages_sci.sql`, à appliquer après `20261222000100_paiement_sci.sql`.

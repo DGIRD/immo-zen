@@ -1393,3 +1393,12 @@ fieldset.partner legend { font-weight: 600; display: flex; gap: .6rem; align-ite
 /* bandeau de démonstration : une ligne discrète */
 .demo-banner { padding: var(--space-1) var(--space-4); font-size: var(--text-xs); }
 @media (max-width: 760px) { .demo-banner .demo-detail { display: none; } }
+
+/* Créer une SCI : accès rapide (Contact, Documents), fil de messages, liste des documents */
+.sci-quick { justify-content: flex-end; margin: -.25rem 0 .75rem; }
+.sci-chat { list-style: none; padding: 0; margin: 0 0 1rem; display: flex; flex-direction: column; gap: .5rem; max-height: 50vh; overflow-y: auto; }
+.sci-chat li { padding: .5rem .75rem; border-radius: 10px; max-width: 85%; background: var(--surface-2, #f4f1ea); }
+.sci-chat li.from-client { align-self: flex-end; background: var(--ocre-tint, #f7eedc); }
+.sci-chat li p { margin: .2rem 0 0; white-space: pre-wrap; }
+.sci-docs { list-style: none; padding: 0; margin: 0 0 1rem; }
+.sci-docs li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .4rem 0; border-bottom: 1px solid var(--line, #e6e1d6); }

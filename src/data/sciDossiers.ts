@@ -23,6 +23,9 @@ export interface SciDossierRow {
   email?: string | null;
 }
 
+/** Message du fil « Contact » d'un dossier : le client écrit, Immo-Zen répond (e-mails des deux côtés). */
+export interface SciMessage { id: string; dossier_id: string; author: 'client' | 'immozen'; body: string; created_at: string }
+
 export interface SciDossiersApi {
   get(id: string): Promise<SciDossierRow | null>;
   /** Enregistre le brouillon (création ou mise à jour) ; renvoie la ligne. */
@@ -33,8 +36,14 @@ export interface SciDossiersApi {
   prepay(id: string): Promise<string>;
   /** Envoi d'un dossier dont les frais légaux sont déjà payés. */
   submit(id: string): Promise<void>;
+  /** Fil des messages d'un dossier. */
+  messages(id: string): Promise<SciMessage[]>;
+  /** Message du client : contact@immo-zen.fr le reçoit par e-mail. */
+  postMessage(id: string, body: string): Promise<void>;
   // administrateur
   list(): Promise<SciDossierRow[]>;
+  /** Réponse d'Immo-Zen : le client est prévenu par e-mail. */
+  reply(id: string, body: string): Promise<void>;
   step(id: string, status: SciDossierStatus, note: string | null, siren: string | null): Promise<void>;
 }
 
@@ -64,8 +73,16 @@ export function createSupabaseSciDossiers(sb: SupabaseClient, invoke: (body: Rec
     async send(id) { return String((await invoke({ action: 'envoi_sci', dossier: id })).url); },
     async prepay(id) { return String((await invoke({ action: 'envoi_sci', dossier: id, etape: 'avance' })).url); },
     async submit(id) { check(await sb.rpc('iz_sci_submit', { p_dossier: id })); },
+    async messages(id) { return check(await sb.from('sci_messages').select('id, dossier_id, author, body, created_at').eq('dossier_id', id).order('created_at').limit(500)) as SciMessage[]; },
+    async postMessage(id, body) { check(await sb.from('sci_messages').insert({ dossier_id: id, body: body.trim() })); },
+    async reply(id, body) { check(await sb.rpc('iz_admin_sci_message', { p_dossier: id, p_body: body })); },
     async list() {
-      const rows = check(await sb.from('sci_dossiers').select(COLUMNS).neq('status', 'brouillon').order('submitted_at', { ascending: false }).limit(200)) as SciDossierRow[];
+      const sent = check(await sb.from('sci_dossiers').select(COLUMNS).neq('status', 'brouillon').order('submitted_at', { ascending: false }).limit(200)) as SciDossierRow[];
+      // brouillons dont le client a écrit à Immo-Zen (bouton « Contact »)
+      const asked = check(await sb.from('sci_messages').select('dossier_id').eq('author', 'client').order('created_at', { ascending: false }).limit(500)) as { dossier_id: string }[];
+      const ids = [...new Set(asked.map((m) => m.dossier_id))].filter((id) => !sent.some((r) => r.id === id));
+      const drafts = ids.length ? check(await sb.from('sci_dossiers').select(COLUMNS).in('id', ids.slice(0, 100))) as SciDossierRow[] : [];
+      const rows = [...drafts, ...sent];
       // e-mail des comptes (liste des comptes de l'administration)
       const users = await sb.rpc('iz_admin_users');
       const emails = new Map(((users.data ?? []) as { user_id: string; email: string }[]).map((u) => [u.user_id, u.email]));
@@ -77,6 +94,12 @@ export function createSupabaseSciDossiers(sb: SupabaseClient, invoke: (body: Rec
 
 export function createDemoSciDossiers(storage: Storage, userId: () => string | null): SciDossiersApi {
   const KEY = 'immozen:demo:dossiers-sci';
+  const MSG = 'immozen:demo:messages-sci';
+  const readMsg = (): SciMessage[] => { try { return JSON.parse(storage.getItem(MSG) ?? '[]') as SciMessage[]; } catch { return []; } };
+  const addMsg = (dossier_id: string, author: SciMessage['author'], body: string) => {
+    if (!body.trim()) throw new RepoError('Message vide.');
+    try { storage.setItem(MSG, JSON.stringify([...readMsg(), { id: crypto.randomUUID(), dossier_id, author, body: body.trim().slice(0, 4000), created_at: new Date().toISOString() }])); } catch { /* stockage plein */ }
+  };
   const read = (): SciDossierRow[] => { try { return JSON.parse(storage.getItem(KEY) ?? '[]') as SciDossierRow[]; } catch { return []; } };
   const write = (rows: SciDossierRow[]) => { try { storage.setItem(KEY, JSON.stringify(rows)); } catch { /* stockage plein */ } };
   return {
@@ -108,7 +131,10 @@ export function createDemoSciDossiers(storage: Storage, userId: () => string | n
       const now = new Date().toISOString();
       write(read().map((r) => (r.id === id && r.status === 'brouillon' && r.fees_paid_at ? { ...r, status: 'envoye', submitted_at: now, events: [{ at: now, status: 'envoye', note: 'Dossier envoyé (frais légaux payés d’avance)' }] } : r)));
     },
-    async list() { return read().filter((r) => r.status !== 'brouillon'); },
+    async messages(id) { return readMsg().filter((m) => m.dossier_id === id); },
+    async postMessage(id, body) { addMsg(id, 'client', body); },
+    async reply(id, body) { addMsg(id, 'immozen', body); },
+    async list() { const asked = new Set(readMsg().map((m) => m.dossier_id)); return read().filter((r) => r.status !== 'brouillon' || asked.has(r.id)); },
     async step(id, status, note, siren) {
       if (status === 'immatricule' && !/^\d{9}$/.test((siren ?? '').replace(/\s/g, ''))) throw new RepoError('Indiquez le SIREN (9 chiffres).');
       const now = new Date().toISOString();

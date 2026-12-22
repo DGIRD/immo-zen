@@ -745,6 +745,18 @@ async function main() {
     const [sheet] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Fiche du dossier (PDF)' }).click()]);
     assert.equal(sheet.suggestedFilename(), 'dossier-immatriculation-sci-les-tilleuls.pdf');
     await page.screenshot({ path: join(out, '05c-creer-sci.png'), fullPage: true });
+    // accès rapide : messagerie avec Immo-Zen et documents de la SCI
+    await page.getByRole('button', { name: '💬 Contact' }).click();
+    const chat = page.getByRole('dialog', { name: 'Contacter Immo-Zen' });
+    await chat.getByLabel('Votre message').fill('Bonjour, le siège au domicile convient-il ?');
+    await chat.getByRole('button', { name: 'Envoyer', exact: true }).click();
+    await chat.getByText('Bonjour, le siège au domicile convient-il ?').waitFor();
+    await chat.getByRole('button', { name: 'Fermer' }).click();
+    await page.getByRole('button', { name: '📁 Documents' }).click();
+    const docs = page.getByRole('dialog', { name: 'Documents de SCI Les Tilleuls' });
+    await docs.getByText('Pouvoir à signer par le ou les gérants').waitFor();
+    assert.ok(await docs.getByText('Justificatif d’occupation du siège').count() > 0, 'pièces déposées listées');
+    await docs.getByRole('button', { name: 'Fermer' }).click();
     await next();
     await page.getByRole('button', { name: 'Apports déposés' }).click();
     await page.getByText(/Fait le/).waitFor();
@@ -770,6 +782,10 @@ async function main() {
     await page.getByRole('tab', { name: 'Dossiers SCI' }).click();
     await page.getByText('SCI Les Tilleuls').first().waitFor();
     await page.getByRole('button', { name: 'Ouvrir' }).first().click();
+    await page.getByText('Bonjour, le siège au domicile convient-il ?').waitFor();
+    await page.getByLabel('Répondre au client (envoyé par e-mail)').fill('Oui, c’est possible pour une SCI.');
+    await page.getByRole('button', { name: 'Envoyer la réponse' }).click();
+    await page.getByText('Réponse envoyée au client.').first().waitFor();
     await page.getByLabel('Nouveau statut').selectOption('immatricule');
     await page.getByLabel('SIREN').fill('123456789');
     await page.getByRole('button', { name: 'Enregistrer l’étape' }).click();
