@@ -12,7 +12,7 @@ import { pdfSafe } from './receiptPdf.ts';
 export interface SignBox { party: number; page: number; x: number; y: number; width: number; height: number; label: string }
 
 export interface ProofSigner {
-  role: 'bailleur' | 'locataire';
+  role: 'bailleur' | 'locataire' | 'signataire';
   name: string;
   email: string;
   box: number;
@@ -26,14 +26,14 @@ export interface ProofSigner {
   consent_text: string | null;
 }
 export interface ProofEvent { at: string; event: string; signer: string | null; ip: string | null }
-export interface ProofRequest { id: string; title: string; original_sha256: string; created_at: string; completed_at: string; landlord_name: string }
+export interface ProofRequest { id: string; title: string; original_sha256: string; created_at: string; completed_at: string; landlord_name: string; kind?: string }
 
 /** Libellés des événements du journal. */
 export const EVENT_LABELS: Record<string, string> = {
   creation: 'Procédure créée',
   envoi: 'Invitation à signer envoyée par e-mail',
-  lien: 'Lien de signature communiqué par le bailleur',
-  ouverture: 'Bail ouvert par le signataire',
+  lien: 'Lien de signature communiqué par l’expéditeur',
+  ouverture: 'Document ouvert par le signataire',
   code_envoye: 'Code à usage unique envoyé par e-mail',
   code_errone: 'Code erroné saisi',
   signature: 'Signature apposée',
@@ -150,7 +150,7 @@ export async function stampSignedPdf(lib: PdfLib, input: { original: Uint8Array;
   heading('Document');
   kv([
     ['Document signé', r.title],
-    ['Bailleur', r.landlord_name],
+    [!r.kind || r.kind === 'bail' ? 'Bailleur' : 'Expéditeur', r.landlord_name],
     ['Identifiant de la procédure', r.id],
     ['Empreinte SHA-256 du document soumis à la signature', r.original_sha256],
     ['Procédure créée le', `${parisDateTime(r.created_at)} (${r.created_at})`],
@@ -159,12 +159,12 @@ export async function stampSignedPdf(lib: PdfLib, input: { original: Uint8Array;
   heading('Signataires');
   for (const s of [...input.signers].sort((a, b) => a.signed_at.localeCompare(b.signed_at))) {
     need(80);
-    para(`${s.role === 'bailleur' ? 'Bailleur' : 'Locataire'} : ${s.name}`, 9.5, bold);
+    para(`${s.role === 'bailleur' ? 'Bailleur' : s.role === 'locataire' ? 'Locataire' : 'Signataire'} : ${s.name}`, 9.5, bold);
     y -= 2;
     kv([
       ['Adresse e-mail', s.email],
       ['Identification', s.method === 'compte'
-        ? 'Connexion authentifiée au compte Immo-Zen du bailleur ; signature enregistrée dans son compte'
+        ? `Connexion authentifiée au compte Immo-Zen ${s.role === 'bailleur' ? 'du bailleur' : 'du signataire'} ; signature enregistrée dans son compte`
         : `Lien personnel envoyé à ${s.email}, puis code à usage unique envoyé à la même adresse et saisi avant la signature`],
       ['Date et heure de signature', `${parisDateTime(s.signed_at)}, heure de Paris (${s.signed_at})`],
       ['Adresse IP', s.ip ?? 'non disponible'],

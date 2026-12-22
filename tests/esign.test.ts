@@ -190,3 +190,51 @@ test('sans service d’e-mail : lien à communiquer, code impossible (sauf démo
   const demo = createEsign({ store, pdfLib, appUrl: 'https://immo-zen.fr/app/', now: () => new Date(clock.t), demo: true });
   assert.match((await demo.sendCode(token, meta)).demoCode ?? '', /^\d{6}$/);
 });
+
+test('document de création de SCI : le titulaire signe avec sa signature, l’associé par lien et code, pièce rangée', async () => {
+  const clock = { t: Date.parse('2026-12-22T10:00:00Z') };
+  const { storage, store, mails, esign } = await setup(clock);
+  storage.setItem('immozen:demo:dossiers-sci', JSON.stringify([{ id: 'sci1', name: 'SCI Les Tilleuls' }]));
+  const boxes: SignBox[] = [];
+  const pdf = await buildDocPdf(pdfLib as never, { title: 'Statuts de la SCI Les Tilleuls', subtitle: 'Capital 1 000 €', sections: [{ title: 'Signatures', blocks: [{ t: 'p', text: 'Fait à Fontenay.' }, { t: 'sign', parties: ['M. Jean DUPONT', 'Mme Anne DUPONT'] }] }], signBoxes: boxes });
+  const input = { dossier_id: 'sci1', doc_key: 'statuts', kind: 'statuts' as const, title: 'Statuts de SCI Les Tilleuls', file_name: 'statuts.pdf', owner_name: 'SCI Les Tilleuls', pdf, boxes,
+    self: { email: 'paul@example.test', box: 0 }, signers: [{ name: 'Mme Anne DUPONT', email: 'anne@example.test', box: 1 }] };
+  await assert.rejects(esign.createDoc('u1', meta, { ...input, dossier_id: 'autre' }), /introuvable/);
+  await assert.rejects(esign.createDoc('u1', meta, { ...input, signers: [{ ...input.signers[0]!, email: 'paul@example.test' }] }), /même adresse/);
+  const c = await esign.createDoc('u1', meta, input);
+  assert.equal(c.finalized, false);
+  assert.equal(c.links.length, 1);
+  assert.match(mails[0]!.subject, /^Document à signer : Statuts de SCI Les Tilleuls/);
+  await assert.rejects(esign.createDoc('u1', meta, input), /déjà en cours/);
+  const token = c.links[0]!.url.split('jeton=')[1]!;
+  const view = await esign.view(token, meta);
+  assert.equal(view.request.kind, 'statuts');
+  assert.match(view.consent_text, /intégralité du document/);
+  await esign.sendCode(token, meta);
+  const code = mails.at(-1)!.subject.match(/(\d{6})/)![1]!;
+  clock.t += 60_000;
+  const s = await esign.sign(token, meta, { code, image: PNG, consent: true });
+  assert.ok(s.finalized);
+  const r = store.read().requests[0]!;
+  assert.equal(r.status, 'signe');
+  assert.equal(r.doc_key, 'statuts');
+  const doc = (JSON.parse(storage.getItem('immozen:demo:v1')!).documents as { category: string; shared_with_tenant: boolean; title: string }[]).at(-1)!;
+  assert.equal(doc.category, 'autre');
+  assert.equal(doc.shared_with_tenant, false);
+  assert.match(doc.title, /signé électroniquement/);
+  const signedMail = mails.filter((m) => /^Document signé/.test(m.subject));
+  assert.equal(signedMail.length, 2, 'titulaire et associée reçoivent le document signé');
+  const owner = store.read().signers.find((x) => x.box === 0)!;
+  assert.equal(owner.role, 'signataire');
+  assert.equal(owner.invited_at, null);
+});
+
+test('document signé par le seul titulaire du compte : scellé aussitôt', async () => {
+  const { storage, store, esign } = await setup({ t: Date.parse('2026-12-22T10:00:00Z') });
+  storage.setItem('immozen:demo:dossiers-sci', JSON.stringify([{ id: 'sci1', name: 'SCI Les Tilleuls' }]));
+  const boxes: SignBox[] = [];
+  const pdf = await buildDocPdf(pdfLib as never, { title: 'Déclaration', subtitle: 'Gérant', sections: [{ title: 'Signature', blocks: [{ t: 'sign', parties: ['M. Jean DUPONT'] }] }], signBoxes: boxes });
+  const c = await esign.createDoc('u1', meta, { dossier_id: 'sci1', doc_key: 'dnc-M. Jean DUPONT', kind: 'dnc', title: 'Déclaration de non-condamnation', file_name: 'dnc.pdf', owner_name: 'SCI Les Tilleuls', pdf, boxes, self: { email: 'paul@example.test', box: 0 }, signers: [] });
+  assert.equal(c.finalized, true);
+  assert.equal(store.read().requests[0]!.status, 'signe');
+});

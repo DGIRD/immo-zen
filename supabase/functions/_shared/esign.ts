@@ -1,5 +1,5 @@
 /**
- * Signature électronique des baux : déroulé de la procédure (module partagé sans dépendance à Deno).
+ * Signature électronique des baux et des documents de création de SCI (statuts, pouvoir, déclarations) : déroulé de la procédure (module partagé sans dépendance à Deno).
  *
  * Utilisé par la fonction serveur « signature » (base Supabase, rôle service) et par le mode démonstration
  * (stockage local), et testé sous Node avec un stockage en mémoire.
@@ -17,9 +17,14 @@ import type { MailMessage } from './outbox.ts';
 
 export type { SignBox };
 export type SignRequestStatus = 'en_cours' | 'signe' | 'annule' | 'expire';
+/** Document signé : bail, ou pièce d'un dossier de création de SCI. */
+export type SignDocKind = 'bail' | 'statuts' | 'pouvoir' | 'dnc';
+export type SignerRole = 'bailleur' | 'locataire' | 'signataire';
 
 export interface SignRequestRow {
   id: string; user_id: string; lease_id: string | null; property_id: string | null;
+  /** Absent sur les procédures enregistrées avant le 22/12/2026 (démonstration) : bail. */
+  kind?: SignDocKind; sci_dossier_id?: string | null; doc_key?: string | null;
   title: string; file_name: string; landlord_name: string;
   status: SignRequestStatus;
   original_path: string; original_sha256: string;
@@ -29,7 +34,7 @@ export interface SignRequestRow {
 }
 export interface SignerRow {
   id: string; request_id: string; user_id: string;
-  role: 'bailleur' | 'locataire'; tenant_id: string | null;
+  role: SignerRole; tenant_id: string | null;
   name: string; email: string; box: number;
   token_hash: string | null;
   otp_hash: string | null; otp_expires_at: string | null; otp_attempts: number; otp_sent_at: string | null;
@@ -55,6 +60,10 @@ export interface EsignStore {
   events(requestId: string): Promise<SignEventRow[]>;
   /** Procédure en cours pour un bail (une seule à la fois). */
   openRequestForLease(userId: string, leaseId: string): Promise<SignRequestRow | null>;
+  /** Procédure en cours pour une pièce d'un dossier de SCI (une seule à la fois). */
+  openRequestForDoc(userId: string, dossierId: string, docKey: string): Promise<SignRequestRow | null>;
+  /** Dossier de création de SCI du compte. */
+  sciDossier(userId: string, dossierId: string): Promise<{ id: string; name: string } | null>;
   putFile(path: string, bytes: Uint8Array, contentType: string): Promise<void>;
   getFile(path: string): Promise<Uint8Array>;
   /** Lien temporaire de lecture d'un fichier (pour le signataire, qui n'a pas de compte). */
@@ -62,8 +71,8 @@ export interface EsignStore {
   landlordSignature(userId: string): Promise<{ image: string; signer_name: string | null } | null>;
   landlordEmail(userId: string): Promise<string | null>;
   lease(userId: string, leaseId: string): Promise<{ id: string; property_id: string } | null>;
-  /** Enregistre le bail signé dans les documents du bailleur (partagé avec le locataire) ; renvoie l'identifiant. */
-  addDocument(d: { id: string; user_id: string; property_id: string | null; lease_id: string | null; title: string; storage_path: string; size_bytes: number }): Promise<string | null>;
+  /** Enregistre le document signé dans les documents du compte (bail : partagé avec le locataire) ; renvoie l'identifiant. */
+  addDocument(d: { id: string; user_id: string; property_id: string | null; lease_id: string | null; title: string; storage_path: string; size_bytes: number; kind: SignDocKind }): Promise<string | null>;
 }
 
 export interface EsignDeps {
@@ -96,6 +105,16 @@ export const OTP_MAX_PER_HOUR = 5;
 export const MAX_TENANTS = 6;
 export const LANDLORD_CONSENT = 'Le bailleur a relu le bail et le signe électroniquement avec la signature enregistrée dans son compte Immo-Zen.';
 export const TENANT_CONSENT = 'J’ai lu l’intégralité du bail et j’accepte de le signer électroniquement. Je reconnais que ma signature électronique a la même valeur que ma signature manuscrite.';
+export const SIGNER_CONSENT = 'J’ai lu l’intégralité du document et j’accepte de le signer électroniquement. Je reconnais que ma signature électronique a la même valeur que ma signature manuscrite.';
+export const OWNER_CONSENT = 'Le titulaire du compte a relu le document et le signe électroniquement avec la signature enregistrée dans son compte Immo-Zen.';
+export const MAX_SIGNERS = 10;
+const kindOf = (r: Pick<SignRequestRow, 'kind'>): SignDocKind => r.kind ?? 'bail';
+/** Mots des e-mails et messages selon le document : le bail garde ses formulations. */
+function words(r: Pick<SignRequestRow, 'kind'>) {
+  return kindOf(r) === 'bail'
+    ? { doc: 'le bail', Doc: 'Bail', this: 'ce bail', signed: 'signé', from: 'le bailleur', consent: TENANT_CONSENT }
+    : { doc: 'le document', Doc: 'Document', this: 'ce document', signed: 'signé', from: 'l’expéditeur', consent: SIGNER_CONSENT };
+}
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const PNG = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
 const FOOTER = '--\nMessage envoyé avec Immo-Zen. L’équipe Immo-Zen se tient à votre disposition pour toute question sur le service : contact@immo-zen.fr';
@@ -128,7 +147,7 @@ const safeFile = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').repla
 // ------------------------------------------------------------------ vues
 
 export interface PublicView {
-  request: { title: string; landlord_name: string; status: SignRequestStatus; created_at: string; expires_at: string; completed_at: string | null };
+  request: { title: string; landlord_name: string; status: SignRequestStatus; created_at: string; expires_at: string; completed_at: string | null; kind: SignDocKind };
   signer: { name: string; email: string; signed_at: string | null; role: SignerRow['role'] };
   signers: { name: string; role: SignerRow['role']; signed_at: string | null }[];
   /** Lien temporaire vers le bail à lire (original, ou signé une fois la procédure terminée). */
@@ -164,7 +183,7 @@ export function createEsign(deps: EsignDeps) {
   async function bySigner(token: string): Promise<{ s: SignerRow; r: SignRequestRow }> {
     if (!token || token.length < 20 || token.length > 100) throw new EsignError('Lien de signature invalide.', 404);
     const s = await store.signerByToken(await sha256Hex(token));
-    if (!s) throw new EsignError('Lien de signature invalide ou remplacé par un lien plus récent : utilisez le dernier e-mail reçu ou demandez un nouveau lien au bailleur.', 404);
+    if (!s) throw new EsignError('Lien de signature invalide ou remplacé par un lien plus récent : utilisez le dernier e-mail reçu ou demandez un nouveau lien à l’expéditeur.', 404);
     const r0 = await store.request(s.request_id);
     if (!r0) throw new EsignError('Procédure de signature introuvable.', 404);
     return { s, r: await refresh(r0) };
@@ -174,9 +193,10 @@ export function createEsign(deps: EsignDeps) {
     const token = randomToken();
     await store.updateSigner(s.id, { token_hash: await sha256Hex(token), invited_at: iso(), otp_hash: null, otp_expires_at: null, otp_attempts: 0 });
     const url = signUrl(deps.appUrl, token);
-    const emailed = await send(s.email, `${kind === 'relance' ? 'Rappel : bail' : 'Bail'} à signer : ${r.title}`,
-      `Bonjour ${s.name},\n\n${r.landlord_name} vous invite à signer électroniquement le bail « ${r.title} ».\n\n` +
-      `Ouvrez ce lien pour lire le bail puis le signer :\n${url}\n\n` +
+    const w = words(r);
+    const emailed = await send(s.email, `${kind === 'relance' ? `Rappel : ${w.doc.slice(3)}` : w.Doc} à signer : ${r.title}`,
+      `Bonjour ${s.name},\n\n${r.landlord_name} vous invite à signer électroniquement ${kindOf(r) === 'bail' ? 'le bail ' : ''}« ${r.title} ».\n\n` +
+      `Ouvrez ce lien pour lire ${w.doc} puis le signer :\n${url}\n\n` +
       `Au moment de signer, un code à usage unique vous sera envoyé à cette adresse e-mail. Ce lien vous est personnel : ne le transférez pas. Il est valable jusqu’au ${parisDateTime(r.expires_at).split(' à ')[0]}.\n\n` +
       'Si vous n’attendiez pas ce message, ignorez-le.');
     await event(r, emailed ? kind : 'lien', meta, s.id, { email: s.email });
@@ -199,8 +219,8 @@ export function createEsign(deps: EsignDeps) {
     const bytes = await stampSignedPdf(deps.pdfLib, {
       original, boxes: r.boxes,
       signers: signers.map((s): ProofSigner => ({ role: s.role, name: s.name, email: s.email, box: s.box, signed_at: s.signed_at!, image: s.signature_image!, ip: s.ip, user_agent: s.user_agent,
-        method: s.role === 'bailleur' ? 'compte' : 'code_email', consent_text: s.consent_text })),
-      request: { id: r.id, title: r.title, original_sha256: r.original_sha256, created_at: r.created_at, completed_at: completed, landlord_name: r.landlord_name },
+        method: s.invited_at ? 'code_email' : 'compte', consent_text: s.consent_text })),
+      request: { id: r.id, title: r.title, original_sha256: r.original_sha256, created_at: r.created_at, completed_at: completed, landlord_name: r.landlord_name, kind: kindOf(r) },
       events: [...events, { request_id: r.id, signer_id: null, user_id: r.user_id, at: iso(), event: 'finalisation', ip: null, user_agent: null, details: {} }]
         .map((e) => ({ at: e.at, event: e.event, signer: e.signer_id ? names.get(e.signer_id) ?? null : null, ip: e.ip })),
     });
@@ -209,20 +229,21 @@ export function createEsign(deps: EsignDeps) {
     const path = `${r.user_id}/${docId}/${fileName}`;
     await store.putFile(path, bytes, 'application/pdf');
     const signedSha = await sha256Hex(bytes);
-    const documentId = await store.addDocument({ id: docId, user_id: r.user_id, property_id: r.property_id, lease_id: r.lease_id, title: `${r.title} (signé électroniquement)`, storage_path: path, size_bytes: bytes.length });
+    const documentId = await store.addDocument({ id: docId, user_id: r.user_id, property_id: r.property_id, lease_id: r.lease_id, title: `${r.title} (signé électroniquement)`.slice(0, 200), storage_path: path, size_bytes: bytes.length, kind: kindOf(r) });
     await store.updateRequest(r.id, { status: 'signe', completed_at: completed, signed_path: path, signed_sha256: signedSha, document_id: documentId });
     await event(r, 'finalisation', null, null, { signed_sha256: signedSha });
-    const lines = signers.map((s) => `- ${s.name} (${s.role === 'bailleur' ? 'bailleur' : 'locataire'}) : le ${parisDateTime(s.signed_at!)}`).join('\n');
-    const body = (name: string) => `Bonjour ${name},\n\nLe bail « ${r.title} » est signé par toutes les parties :\n${lines}\n(heure de Paris)\n\n` +
-      `Vous trouverez en pièce jointe le bail signé, suivi du dossier de preuve de la signature électronique. Conservez-le.\n\n` +
+    const lease = kindOf(r) === 'bail';
+    const lines = signers.map((s) => `- ${s.name}${s.role === 'signataire' ? '' : ` (${s.role})`} : le ${parisDateTime(s.signed_at!)}`).join('\n');
+    const body = (name: string) => `Bonjour ${name},\n\n${lease ? 'Le bail' : 'Le document'} « ${r.title} » est signé par ${lease ? 'toutes les parties' : 'tous les signataires'} :\n${lines}\n(heure de Paris)\n\n` +
+      `Vous trouverez en pièce jointe ${lease ? 'le bail signé' : 'le document signé'}, suivi du dossier de preuve de la signature électronique. Conservez-le.\n\n` +
       `Empreinte SHA-256 du document signé : ${signedSha}`;
     const attach = [{ filename: fileName, content: bytes, contentType: 'application/pdf' }];
     const landlordEmail = (await store.landlordEmail(r.user_id)) ?? signers.find((s) => s.role === 'bailleur')?.email ?? null;
     const recipients = new Map<string, string>();
-    for (const s of signers) if (s.role === 'locataire') recipients.set(s.email, s.name);
+    for (const s of signers) if (s.role !== 'bailleur') recipients.set(s.email, s.name);
     if (landlordEmail) recipients.set(landlordEmail.toLowerCase(), r.landlord_name);
     for (const [email, name] of recipients) {
-      try { await send(email, `Bail signé : ${r.title}`, body(name), attach); } catch { /* le document reste disponible dans Immo-Zen */ }
+      try { await send(email, `${lease ? 'Bail' : 'Document'} signé : ${r.title}`, body(name), attach); } catch { /* le document reste disponible dans Immo-Zen */ }
     }
     return { signed_sha256: signedSha, document_id: documentId };
   }
@@ -261,7 +282,7 @@ export function createEsign(deps: EsignDeps) {
       const id = crypto.randomUUID();
       const created = iso();
       const r: SignRequestRow = {
-        id, user_id: userId, lease_id: lease.id, property_id: lease.property_id, title, file_name: safeFile(input.file_name.replace(/\.pdf$/i, '')) + '.pdf', landlord_name: landlordName,
+        id, user_id: userId, lease_id: lease.id, property_id: lease.property_id, kind: 'bail', sci_dossier_id: null, doc_key: null, title, file_name: safeFile(input.file_name.replace(/\.pdf$/i, '')) + '.pdf', landlord_name: landlordName,
         status: 'en_cours', original_path: `${userId}/signatures/${id}/original.pdf`, original_sha256: await sha256Hex(pdf),
         signed_path: null, signed_sha256: null, document_id: null,
         boxes: input.boxes.map((b) => ({ party: b.party, page: b.page, x: b.x, y: b.y, width: b.width, height: b.height, label: String(b.label ?? '').slice(0, 200) })),
@@ -284,6 +305,77 @@ export function createEsign(deps: EsignDeps) {
       const links = [];
       for (const t of tenants) links.push({ signer_id: t.id, name: t.name, email: t.email, ...(await invite(r, t, meta, 'envoi')) });
       return { id, links };
+    },
+
+    /**
+     * Document d'un dossier de création de SCI (statuts, pouvoir, déclaration du gérant). Le titulaire du compte, s'il
+     * fait partie des signataires (selfBox), signe tout de suite avec la signature enregistrée dans son compte ; les
+     * autres reçoivent un lien personnel puis un code par e-mail. Sans autre signataire, le document est scellé aussitôt.
+     */
+    async createDoc(userId: string, meta: Meta, input: {
+      dossier_id: string; doc_key: string; kind: Exclude<SignDocKind, 'bail'>; title: string; file_name: string; owner_name: string;
+      pdf: Uint8Array; boxes: SignBox[]; self: { email: string; box: number } | null;
+      signers: { name: string; email: string; box: number }[];
+    }) {
+      if (!['statuts', 'pouvoir', 'dnc'].includes(input.kind)) throw new EsignError('Type de document inconnu.');
+      const docKey = String(input.doc_key ?? '').trim().slice(0, 200);
+      if (!docKey) throw new EsignError('Pièce du dossier manquante.');
+      const dossier = await store.sciDossier(userId, input.dossier_id);
+      if (!dossier) throw new EsignError('Dossier de création de SCI introuvable : enregistrez-le d’abord.', 404);
+      const open = await store.openRequestForDoc(userId, dossier.id, docKey);
+      if (open && (await refresh(open)).status === 'en_cours') throw new EsignError('Une signature électronique est déjà en cours pour ce document : annulez-la avant d’en lancer une nouvelle.', 409);
+      const sig = input.self ? await store.landlordSignature(userId) : null;
+      if (input.self && !sig) throw new EsignError('Enregistrez d’abord votre signature (« Ma signature »).', 409);
+      const pdf = input.pdf;
+      if (!pdf.length || pdf.length > MAX_PDF_BYTES || String.fromCharCode(...pdf.subarray(0, 5)) !== '%PDF-') throw new EsignError('Document PDF invalide ou trop volumineux (5 Mo au plus).');
+      const count = input.signers.length + (input.self ? 1 : 0);
+      if (!count) throw new EsignError('Aucun signataire.');
+      if (count > MAX_SIGNERS) throw new EsignError(`${MAX_SIGNERS} signataires au plus.`);
+      const title = input.title.trim().slice(0, 200), ownerName = input.owner_name.trim().slice(0, 200);
+      if (!title || !ownerName) throw new EsignError('Titre du document et nom de l’expéditeur requis.');
+      const emails = new Set<string>(input.self ? [input.self.email.trim().toLowerCase()] : []);
+      for (const t of input.signers) {
+        const e = t.email.trim().toLowerCase();
+        if (!t.name.trim()) throw new EsignError('Nom du signataire requis.');
+        if (!EMAIL.test(e)) throw new EsignError(`Adresse e-mail invalide pour ${t.name}.`);
+        if (emails.has(e)) throw new EsignError('Deux signataires ont la même adresse e-mail : chaque signataire doit avoir la sienne.');
+        emails.add(e);
+      }
+      const used = [...(input.self ? [input.self.box] : []), ...input.signers.map((t) => t.box)];
+      if (new Set(used).size !== used.length || used.some((b) => !Number.isInteger(b) || !input.boxes[b]) || used.length !== input.boxes.length) throw new EsignError('Cadres de signature du document incohérents.');
+      if (input.boxes.length > 12 || input.boxes.some((b) => ![b.page, b.x, b.y, b.width, b.height].every((n) => Number.isFinite(n)) || b.width < 60 || b.height < 40)) throw new EsignError('Cadres de signature du document invalides.');
+
+      const id = crypto.randomUUID();
+      const created = iso();
+      const r: SignRequestRow = {
+        id, user_id: userId, lease_id: null, property_id: null, kind: input.kind, sci_dossier_id: dossier.id, doc_key: docKey, title,
+        file_name: safeFile(input.file_name.replace(/\.pdf$/i, '')) + '.pdf', landlord_name: ownerName,
+        status: 'en_cours', original_path: `${userId}/signatures/${id}/original.pdf`, original_sha256: await sha256Hex(pdf),
+        signed_path: null, signed_sha256: null, document_id: null,
+        boxes: input.boxes.map((b) => ({ party: b.party, page: b.page, x: b.x, y: b.y, width: b.width, height: b.height, label: String(b.label ?? '').slice(0, 200) })),
+        created_at: created, expires_at: new Date(now().getTime() + VALIDITY_DAYS * 86400000).toISOString(), completed_at: null, cancelled_at: null,
+      };
+      await store.putFile(r.original_path, pdf, 'application/pdf');
+      await store.insertRequest(r);
+      await event(r, 'creation', meta, null, { original_sha256: r.original_sha256, kind: input.kind, doc_key: docKey });
+      const base = { request_id: id, user_id: userId, role: 'signataire' as const, tenant_id: null, token_hash: null, otp_hash: null, otp_expires_at: null, otp_attempts: 0, otp_sent_at: null, invited_at: null, viewed_at: null };
+      const self: SignerRow | null = input.self && sig ? {
+        ...base, id: crypto.randomUUID(), name: sig.signer_name?.trim() || r.boxes[input.self.box]!.label || ownerName, email: input.self.email.trim().toLowerCase(), box: input.self.box,
+        signed_at: created, signature_image: sig.image, ip: meta.ip, user_agent: meta.userAgent?.slice(0, 400) ?? null, consent_text: OWNER_CONSENT,
+      } : null;
+      const others: SignerRow[] = input.signers.map((t) => ({
+        ...base, id: crypto.randomUUID(), name: t.name.trim().slice(0, 200), email: t.email.trim().toLowerCase(), box: t.box,
+        signed_at: null, signature_image: null, ip: null, user_agent: null, consent_text: null,
+      }));
+      await store.insertSigners([...(self ? [self] : []), ...others]);
+      if (self) await event(r, 'signature', meta, self.id, { role: 'titulaire du compte' });
+      const links = [];
+      for (const t of others) links.push({ signer_id: t.id, name: t.name, email: t.email, ...(await invite(r, t, meta, 'envoi')) });
+      let finalized = false;
+      if (!others.length) {
+        try { await finalize(r.id); finalized = true; } catch (e) { await event(r, 'erreur_finalisation', null, null, { erreur: e instanceof Error ? e.message : String(e) }); }
+      }
+      return { id, links, finalized };
     },
 
     /** Nouveau lien (et nouvel e-mail si l'envoi est actif) pour un locataire qui n'a pas signé. L'ancien lien ne fonctionne plus. */
@@ -325,12 +417,12 @@ export function createEsign(deps: EsignDeps) {
       const all = await store.signers(r.id);
       const path = r.status === 'signe' ? r.signed_path : r.status === 'en_cours' ? r.original_path : null;
       return {
-        request: { title: r.title, landlord_name: r.landlord_name, status: r.status, created_at: r.created_at, expires_at: r.expires_at, completed_at: r.completed_at },
+        request: { title: r.title, landlord_name: r.landlord_name, status: r.status, created_at: r.created_at, expires_at: r.expires_at, completed_at: r.completed_at, kind: kindOf(r) },
         signer: { name: s.name, email: maskEmail(s.email), signed_at: s.signed_at, role: s.role },
         signers: all.map((x) => ({ name: x.name, role: x.role, signed_at: x.signed_at })),
         pdf_url: path ? await store.fileUrl(path, 3600) : null,
         signed: !!s.signed_at,
-        consent_text: TENANT_CONSENT,
+        consent_text: words(r).consent,
       };
     },
 
@@ -338,7 +430,7 @@ export function createEsign(deps: EsignDeps) {
     async sendCode(token: string, meta: Meta): Promise<{ email: string; demoCode?: string }> {
       const { s, r } = await bySigner(token);
       if (r.status !== 'en_cours') throw new EsignError('La procédure de signature n’est plus en cours.', 409);
-      if (s.signed_at) throw new EsignError('Vous avez déjà signé ce bail.', 409);
+      if (s.signed_at) throw new EsignError(`Vous avez déjà signé ${words(r).this}.`, 409);
       if (s.otp_sent_at && now().getTime() - Date.parse(s.otp_sent_at) < 60_000) throw new EsignError('Un code vient de vous être envoyé : patientez une minute avant d’en demander un autre.', 429);
       const recent = (await store.events(r.id)).filter((e) => e.signer_id === s.id && e.event === 'code_envoye' && now().getTime() - Date.parse(e.at) < 3600_000).length;
       if (recent >= OTP_MAX_PER_HOUR) throw new EsignError('Trop de codes demandés : réessayez dans une heure.', 429);
@@ -347,7 +439,7 @@ export function createEsign(deps: EsignDeps) {
       await store.updateSigner(s.id, { otp_hash: await otpHash(s.id, code), otp_expires_at: new Date(now().getTime() + OTP_MINUTES * 60_000).toISOString(), otp_attempts: 0, otp_sent_at: iso() });
       if (deps.mail) {
         await send(s.email, `Code de signature : ${code}`,
-          `Bonjour ${s.name},\n\nVoici votre code pour signer le bail « ${r.title} » :\n\n${code}\n\nIl est valable ${OTP_MINUTES} minutes. Ne le communiquez à personne : il vaut accord pour signer.`);
+          `Bonjour ${s.name},\n\nVoici votre code pour signer ${kindOf(r) === 'bail' ? 'le bail ' : ''}« ${r.title} » :\n\n${code}\n\nIl est valable ${OTP_MINUTES} minutes. Ne le communiquez à personne : il vaut accord pour signer.`);
       }
       await event(r, 'code_envoye', meta, s.id, { email: s.email });
       return { email: maskEmail(s.email), ...(deps.demo ? { demoCode: code } : {}) };
@@ -357,7 +449,7 @@ export function createEsign(deps: EsignDeps) {
     async sign(token: string, meta: Meta, input: { code: string; image: string; consent: boolean }) {
       const { s, r } = await bySigner(token);
       if (r.status !== 'en_cours') throw new EsignError('La procédure de signature n’est plus en cours.', 409);
-      if (s.signed_at) throw new EsignError('Vous avez déjà signé ce bail.', 409);
+      if (s.signed_at) throw new EsignError(`Vous avez déjà signé ${words(r).this}.`, 409);
       if (!input.consent) throw new EsignError('Cochez la case d’acceptation pour signer.');
       if (typeof input.image !== 'string' || input.image.length > MAX_IMAGE_CHARS || !PNG.test(input.image)) throw new EsignError('Signature manquante ou image invalide : signez dans le cadre.');
       if (!s.otp_hash || !s.otp_expires_at) throw new EsignError('Demandez d’abord le code de signature.');
@@ -370,8 +462,8 @@ export function createEsign(deps: EsignDeps) {
         throw new EsignError(s.otp_attempts + 1 >= OTP_MAX_ATTEMPTS ? 'Code incorrect. Trop d’essais : demandez un nouveau code.' : 'Code incorrect.');
       }
       const at = iso();
-      await store.updateSigner(s.id, { signed_at: at, signature_image: input.image, ip: meta.ip, user_agent: meta.userAgent?.slice(0, 400) ?? null, consent_text: TENANT_CONSENT, otp_hash: null });
-      await event(r, 'signature', meta, s.id, { role: 'locataire' });
+      await store.updateSigner(s.id, { signed_at: at, signature_image: input.image, ip: meta.ip, user_agent: meta.userAgent?.slice(0, 400) ?? null, consent_text: words(r).consent, otp_hash: null });
+      await event(r, 'signature', meta, s.id, { role: s.role });
       const all = await store.signers(r.id);
       let finalized = false;
       if (all.every((x) => x.signed_at)) {

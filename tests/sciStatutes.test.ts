@@ -26,6 +26,11 @@ test('statuts complets : capital, parts numérotées, clauses selon les options'
   assert.match(text, /article 8 du Code général des impôts/);
   assert.match(text, /librement cessibles entre associés/);
   assert.equal(doc.fileName, 'statuts-sci-les-tilleuls.pdf');
+  const e = JSON.stringify(buildStatutes(i, { electronic: true }).sections);
+  assert.match(e, /signé électroniquement par chaque partie/);
+  assert.doesNotMatch(e, /mention manuscrite|Bon pour acceptation/);
+  const others = (x: typeof doc) => JSON.stringify(x.sections.filter((t) => t.title !== 'Signatures'));
+  assert.equal(others(buildStatutes(i, { electronic: true })), others(doc), 'seule la section « Signatures » change');
   const is = JSON.stringify(buildStatutes(input({ taxRegime: 'is', approval: 'tous', majority: 'unanimite', borrowLimit: 50_000 })).sections);
   assert.match(is, /206-3/);
   assert.doesNotMatch(is, /location nue/);
@@ -135,6 +140,11 @@ test('dossier : étapes jusqu’au Kbis, informations du guichet unique, bénéf
   assert.ok(requiredPieces(ok).find((p) => p.key === 'fonds')?.optional);
   assert.match(JSON.stringify(powerOfAttorney(ok).sections), /Immo-Zen, SASU au capital de 500 euros/);
   assert.match(JSON.stringify(nonConvictionDeclaration(ok, 'M. Jean DUPONT').sections), /Paul Dupont/);
+  // version pour la signature électronique : ni date ni mention manuscrite
+  const ep = JSON.stringify(powerOfAttorney(ok, { electronic: true }).sections);
+  assert.match(ep, /Signé électroniquement/);
+  assert.doesNotMatch(ep, /Mention manuscrite|\[date\]/);
+  assert.doesNotMatch(JSON.stringify(nonConvictionDeclaration(ok, 'M. Jean DUPONT', { electronic: true }).sections), /le ………………/);
   // pièces demandées au fil des étapes : tout est réuni avant la signature, sauf les statuts signés
   const all = requiredPieces(ok);
   assert.equal(all.find((p) => p.key === 'siege')?.step, 'siege');

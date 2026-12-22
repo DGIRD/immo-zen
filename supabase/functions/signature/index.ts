@@ -1,7 +1,9 @@
-// Immo-Zen – signature électronique des baux (Supabase Edge Function, Deno).
+// Immo-Zen – signature électronique des baux et des documents de création de SCI (Supabase Edge Function, Deno).
 //
 // Actions du bailleur (session de l'utilisateur dans l'en-tête Authorization) :
 //   { action: 'create', lease_id, title, file_name, landlord_name, pdf_b64, boxes, landlord, tenants }
+//   { action: 'create_doc', dossier_id, doc_key, kind, title, file_name, owner_name, pdf_b64, boxes, self, signers }
+//                                        statuts, pouvoir ou déclaration d'un dossier de création de SCI
 //   { action: 'remind', signer_id }      nouveau lien (et e-mail) pour un locataire qui n'a pas signé
 //   { action: 'cancel', request_id }
 //   { action: 'finalize', request_id }   scellement relancé si toutes les signatures sont recueillies
@@ -48,6 +50,12 @@ const store: EsignStore = {
   async openRequestForLease(userId, leaseId) {
     return must(await admin.from('sign_requests').select('*').eq('user_id', userId).eq('lease_id', leaseId).eq('status', 'en_cours').maybeSingle(), 'procédure') as SignRequestRow | null;
   },
+  async openRequestForDoc(userId, dossierId, docKey) {
+    return must(await admin.from('sign_requests').select('*').eq('user_id', userId).eq('sci_dossier_id', dossierId).eq('doc_key', docKey).eq('status', 'en_cours').maybeSingle(), 'procédure') as SignRequestRow | null;
+  },
+  async sciDossier(userId, dossierId) {
+    return must(await admin.from('sci_dossiers').select('id, name').eq('id', dossierId).eq('user_id', userId).maybeSingle(), 'dossier SCI') as { id: string; name: string } | null;
+  },
   async putFile(path, bytes, contentType) {
     const { error } = await admin.storage.from(BUCKET).upload(path, bytes, { contentType, upsert: false });
     if (error) throw new Error(`stockage : ${error.message}`);
@@ -72,9 +80,11 @@ const store: EsignStore = {
   async lease(userId, leaseId) {
     return must(await admin.from('leases').select('id, property_id').eq('id', leaseId).eq('user_id', userId).maybeSingle(), 'bail') as { id: string; property_id: string } | null;
   },
-  async addDocument(d) {
-    // espace de documents plein (formule) : le bail signé reste archivé et téléchargeable depuis le suivi des signatures
-    const { error } = await admin.from('documents').insert({ ...d, category: 'bail', mime_type: 'application/pdf', shared_with_tenant: true });
+  async addDocument({ kind, ...d }) {
+    // espace de documents plein (formule) : le document signé reste archivé et téléchargeable depuis le suivi des signatures
+    const lease = kind === 'bail';
+    const { error } = await admin.from('documents').insert({ ...d, category: lease ? 'bail' : 'autre', mime_type: 'application/pdf', shared_with_tenant: lease,
+      ...(lease ? {} : { notes: 'Document du dossier de création de SCI, signé électroniquement (dossier de preuve en fin de document).' }) });
     if (error) { console.error('signature : document', error.message); return null; }
     return d.id;
   },
@@ -124,6 +134,17 @@ Deno.serve(async (req) => {
         pdf: b64ToBytes(b.pdf_b64), boxes: Array.isArray(b.boxes) ? b.boxes : [],
         landlord: { email: String(b.landlord?.email || user.email || ''), box: Number(b.landlord?.box ?? 0) },
         tenants: Array.isArray(b.tenants) ? b.tenants.map((t: Record<string, unknown>) => ({ tenant_id: t.tenant_id ? String(t.tenant_id) : null, name: String(t.name ?? ''), email: String(t.email ?? ''), box: Number(t.box) })) : [],
+      }));
+    }
+    if (action === 'create_doc') {
+      const b = body as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+      if (typeof b.pdf_b64 !== 'string' || b.pdf_b64.length > 7_500_000) return reply(400, { error: 'Document PDF invalide ou trop volumineux (5 Mo au plus).' });
+      return reply(200, await esign.createDoc(user.id, meta, {
+        dossier_id: String(b.dossier_id ?? ''), doc_key: String(b.doc_key ?? ''), kind: String(b.kind ?? '') as 'statuts',
+        title: String(b.title ?? ''), file_name: String(b.file_name ?? 'document.pdf'), owner_name: String(b.owner_name ?? ''),
+        pdf: b64ToBytes(b.pdf_b64), boxes: Array.isArray(b.boxes) ? b.boxes : [],
+        self: b.self ? { email: String(b.self.email || user.email || ''), box: Number(b.self.box) } : null,
+        signers: Array.isArray(b.signers) ? b.signers.map((t: Record<string, unknown>) => ({ name: String(t.name ?? ''), email: String(t.email ?? ''), box: Number(t.box) })) : [],
       }));
     }
     if (action === 'remind') return reply(200, await esign.remind(user.id, meta, String(body.signer_id ?? '')));

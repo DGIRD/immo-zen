@@ -25,6 +25,8 @@ import { searchCompanies, type CompanyHit } from '../domain/companyLookup.ts';
 import { companyPatch, identityPatch, pieceFound, type PieceData } from '../../supabase/functions/_shared/identityDoc.ts';
 import { RECEIPT_MAX_BYTES, type ReceiptMedia } from '../../supabase/functions/_shared/receipt.ts';
 import { base64, shrinkImage } from './rental/receiptRead.ts';
+import { useSignRequests } from './esign/SignRequests.tsx';
+import { SciESign } from './SciESign.tsx';
 
 /** Début d'activité proposé : délai habituel entre le questionnaire et l'immatriculation (signature, annonce, greffe). */
 const START_DELAY_DAYS = 21;
@@ -381,7 +383,7 @@ function Tracking({ row }: { row: SciDossierRow }) {
 }
 
 export function SciStatutesPage() {
-  const { create, notify, data, repo, platform, saveSettings, session } = useStore();
+  const { create, notify, data, repo, platform, saveSettings, session, refresh } = useStore();
   const plan = usePlan();
   const upload = useUpload();
   const back = useRoute().query.get('retour');
@@ -414,6 +416,24 @@ export function SciStatutesPage() {
     return () => { live = false; };
   }, [d.serverId, api, back]); // eslint-disable-line react-hooks/exhaustive-deps
   const sent = !!row && row.status !== 'brouillon';
+
+  // signatures électroniques des documents du dossier ; un document signé par tous devient la pièce du dossier
+  const signs = useSignRequests();
+  // retour sur l'onglet (après une signature faite ailleurs) : suivi relu
+  useEffect(() => { const f = () => void signs.reload(); window.addEventListener('focus', f); return () => window.removeEventListener('focus', f); }, [signs.reload]); // eslint-disable-line react-hooks/exhaustive-deps
+  const signReqs = useMemo(() => (d.serverId ? (signs.list ?? []).filter((r) => r.sci_dossier_id === d.serverId) : []), [signs.list, d.serverId]);
+  useEffect(() => {
+    const done = signReqs.filter((r) => r.status === 'signe' && r.doc_key && r.signed_path && r.document_id);
+    const fresh = done.filter((r) => { const p = d.pieceDocs?.[r.doc_key!]; return !p || (p.esign && p.esign !== r.id && !done.some((o) => o.id === p.esign && o.completed_at! > r.completed_at!)); });
+    if (!fresh.length) return;
+    const pieceDocs = { ...(d.pieceDocs ?? {}) };
+    for (const r of fresh) pieceDocs[r.doc_key!] = { doc: r.document_id!, path: r.signed_path!, title: `${r.title} (signé électroniquement)`.slice(0, 200), esign: r.id };
+    const today = new Date().toISOString().slice(0, 10);
+    const statuts = fresh.some((r) => r.doc_key === 'statuts');
+    const x = { ...d, pieceDocs, ...(statuts ? { done: { ...(d.done ?? {}), signature: d.done?.signature ?? today, statuts: d.done?.statuts ?? today } } : {}), savedAt: Date.now() };
+    setD(x); sync(x); void refresh();
+    notify(statuts ? 'Statuts signés électroniquement par tous : ajoutés au dossier.' : 'Document signé électroniquement : ajouté au dossier.');
+  }, [signReqs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // reprise du dossier enregistré sur le compte s'il est plus récent (autre appareil)
   const prefs = (data.settings?.ui_prefs ?? {}) as Record<string, unknown>;
@@ -483,13 +503,19 @@ export function SciStatutesPage() {
     downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), doc.fileName);
   }
 
+  /** Création de SCI payée (ou crédit disponible) : condition pour obtenir les statuts, en PDF ou en signature électronique. */
+  async function statutesPaid(): Promise<boolean> {
+    const credit = await repo.platform.useSciCredit(d.name).catch((e) => { notify(describeError(e), 'error'); return null; });
+    if (!credit) return false;
+    if (!credit.ok) { setToPay(true); if (step !== 'statuts') { notify('Réglez d’abord la création de SCI (étape « Statuts »).', 'error'); } return false; }
+    setToPay(false);
+    return true;
+  }
+
   async function statutesPdf(occulted = false) {
     setBusy(true);
     try {
-      const credit = await repo.platform.useSciCredit(d.name).catch((e) => { notify(describeError(e), 'error'); return null; });
-      if (!credit) return;
-      if (!credit.ok) { setToPay(true); return; }
-      setToPay(false);
+      if (!(await statutesPaid())) return;
       await savePdf(buildStatutes(d, { occulted }), `${d.name.trim()} – statuts${occulted ? ' – version occultée pour le dépôt' : ''}`, true);
       if (occulted) return;
       if (!d.done?.statuts) { const x = { ...d, done: { ...(d.done ?? {}), statuts: new Date().toISOString().slice(0, 10) }, savedAt: Date.now() }; setD(x); sync(x); }
@@ -533,6 +559,20 @@ export function SciStatutesPage() {
     return null;
   }
 
+  /** Signature électronique d'un document fourni par Immo-Zen (statuts types, pouvoir, déclaration du gérant). */
+  function esign(key: string) {
+    const common = { ensureSaved, ownerName: d.name.trim() || 'SCI en formation', emails: d.signerEmails ?? {}, requests: signReqs, reload: () => void signs.reload(),
+      onEmails: (m: Record<string, string>) => setD((cur) => { const x = { ...cur, signerEmails: { ...(cur.signerEmails ?? {}), ...m }, savedAt: Date.now() }; sync(x); return x; }), disabled: busy || sent };
+    if (key === 'statuts') {
+      if (d.mode !== 'modele' || d.partners.some((p) => p.inKind)) return null;
+      return <SciESign {...common} docKey="statuts" kind="statuts" title={`Statuts de ${d.name.trim()}`} airy footer={`${d.name.trim()} – statuts`}
+        build={() => buildStatutes(d, { electronic: true })} beforeBuild={statutesPaid} disabled={common.disabled || allErrors.length > 0 || (pending.length > 0 && !isAdmin)} />;
+    }
+    if (key === 'pouvoir') return <SciESign {...common} docKey="pouvoir" kind="pouvoir" title={`Pouvoir pour les formalités de constitution – ${d.name.trim()}`} footer={`${d.name.trim()} – pouvoir – Immo-Zen`} build={() => powerOfAttorney(d, { electronic: true })} />;
+    if (key.startsWith('dnc-')) { const g = key.slice(4); return <SciESign {...common} docKey={key} kind="dnc" title={`Déclaration de non-condamnation de ${g} – ${d.name.trim()}`} footer={`${d.name.trim()} – déclaration du gérant`} build={() => nonConvictionDeclaration(d, g, { electronic: true })} />; }
+    return null;
+  }
+
   /** Pièces à déposer : celles d'une étape, ou toutes (filter). Le dossier est complet avant la signature des statuts. */
   function piecesBlock(filter: (x: Piece) => boolean, title = 'Pièces à déposer') {
     const pieces = requiredPieces(d).filter(filter);
@@ -551,6 +591,7 @@ export function SciStatutesPage() {
                 {have[x.key] && <><span className="pill pill-ok">Déposée</span><Button size="sm" variant="ghost" onClick={() => openPiece(have[x.key]!)}>Ouvrir</Button></>}
                 <Button size="sm" disabled={busy || sent} onClick={() => { setPieceKey(x.key); pieceRef.current?.click(); }}>{have[x.key] ? 'Remplacer' : 'Déposer'}</Button>
               </div>
+              {(!have[x.key] || have[x.key]!.esign) && x.key !== 'statuts' && esign(x.key)}
             </li>
           ))}
         </ul>
@@ -857,12 +898,15 @@ export function SciStatutesPage() {
     ); break;
     case 'signature': body = (
       <>
-        <p>Chaque associé paraphe chaque page et signe avec la mention « Bon pour acceptation des présents statuts ». Une société associée signe par son représentant. Un gérant non associé ajoute « Bon pour acceptation des fonctions de gérant ».</p>
-        <p className="small muted">Nombre d’originaux : un par associé, un pour le dépôt et un pour les archives de la société.</p>
+        <p><strong>Signature électronique</strong> (recommandée) : chaque associé signe en ligne depuis un lien personnel, après un code reçu par e-mail ; vous signez avec votre signature enregistrée. Les statuts signés sont ajoutés au dossier automatiquement.</p>
+        <p className="small muted">Ou sur papier : chaque associé paraphe chaque page et signe avec la mention « Bon pour acceptation des présents statuts » (une société associée signe par son représentant, un gérant non associé ajoute « Bon pour acceptation des fonctions de gérant »), en un original par associé, plus un pour le dépôt et un pour les archives. Déposez ensuite les statuts signés à l’étape « Envoi ».</p>
         {piecesBlock((x) => x.key !== 'statuts', 'Avant de signer : pièces du dossier')}
         {missingBeforeSigning(d).length > 0 && !d.done?.signature
           ? <p className="note note-warn">Déposez d’abord les {missingBeforeSigning(d).length} pièce(s) manquante(s) : le dossier doit être complet avant la signature, pour ne rien avoir à refaire ensuite.</p>
-          : <DoneToggle d={d} k="signature" set={set} label="Statuts signés" />}
+          : <>
+            {d.mode === 'modele' && !d.partners.some((p) => p.inKind) && (!d.pieceDocs?.statuts || d.pieceDocs.statuts.esign) && <div className="sci-esign-statuts"><h3>Statuts</h3>{esign('statuts')}</div>}
+            <DoneToggle d={d} k="signature" set={set} label="Statuts signés" />
+          </>}
       </>
     ); break;
     case 'envoi': {
