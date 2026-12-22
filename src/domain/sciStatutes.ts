@@ -405,7 +405,11 @@ export function checkStatutes(i: SciStatutesInput): StatutesCheck {
 const p = (text: string): Block => ({ t: 'p', text });
 
 /** Statuts complets, prêts à être relus puis signés par tous les associés (projet pour le notaire en cas d'apport d'immeuble). */
-export function buildStatutes(i: SciStatutesInput, opts: { occulted?: boolean } = {}): { title: string; subtitle: string; sections: DocSection[]; fileName: string } {
+/**
+ * opts.electronic : version pour la signature électronique (paragraphe « Signatures » adapté : ni date manuscrite ni
+ * mention manuscrite, la date et l'heure de chaque signature figurent sous celle-ci et au dossier de preuve).
+ */
+export function buildStatutes(i: SciStatutesInput, opts: { occulted?: boolean; electronic?: boolean } = {}): { title: string; subtitle: string; sections: DocSection[]; fileName: string } {
   /** Version destinée au dépôt public : adresses des personnes qui ont demandé la confidentialité masquées. */
   const home = (x: { address: string; hideAddress?: boolean }) => (opts.occulted && x.hideAddress ? '[adresse personnelle occultée – confidentialité demandée]' : x.address.trim());
   const capital = capitalOf(i);
@@ -565,8 +569,13 @@ export function buildStatutes(i: SciStatutesInput, opts: { occulted?: boolean } 
     art('Personnalité morale et actes antérieurs à l’immatriculation', [p(`La société jouit de la personnalité morale à compter de son immatriculation au registre du commerce et des sociétés. ${annexe.length ? 'Les actes accomplis pour son compte avant l’immatriculation figurent dans un état annexé aux présents statuts, dont la signature emporte reprise de ces engagements par la société dès son immatriculation (art. 1843 du Code civil).' : 'Aucun acte n’a été accompli pour son compte avant la signature des présentes.'} La gérance est en outre autorisée à prendre, pour le compte de la société en formation, les engagements nécessaires aux formalités de constitution ; ces engagements seront soumis à l’approbation des associés.`)]),
     art('Frais et formalités', [p('Les frais de constitution sont pris en charge par la société. Tous pouvoirs sont donnés au porteur d’un original des présentes, ainsi qu’à la gérance, pour accomplir les formalités de publicité, de dépôt et d’immatriculation, notamment auprès du guichet unique des formalités des entreprises, et pour déclarer les bénéficiaires effectifs de la société.')]),
     { title: 'Signatures', blocks: [
+      ...(opts.electronic ? [
+        p(`Fait à ${i.signPlace.trim()}, en un original électronique, signé électroniquement par chaque partie conformément aux articles 1366 et 1367 du Code civil. La date et l’heure de chaque signature figurent sous celle-ci et dans le dossier de preuve joint ; les présents statuts prennent date à la dernière signature. Chaque associé en reçoit un exemplaire ; un exemplaire est déposé au registre et un autre conservé aux archives de la société.`),
+        p(`Chaque associé signe les présents statuts après avoir déclaré les accepter.${third ? ' Le gérant non associé signe après avoir déclaré accepter ses fonctions de gérant.' : ''}${sp.length ? ' Le conjoint intervenant signe après avoir déclaré renoncer à la qualité d’associé.' : ''}`),
+      ] : [
       p(`Fait à ${i.signPlace.trim()}, le ${frDate(i.signDate)}, en ${i.partners.length + 2} originaux, dont un pour chaque associé, un pour le dépôt au registre et un pour les archives de la société.`),
       p(`Chaque associé fait précéder sa signature de la mention manuscrite « Bon pour acceptation des présents statuts ».${third ? ' Le gérant non associé fait précéder la sienne de la mention « Bon pour acceptation des fonctions de gérant ».' : ''}${sp.length ? ' Le conjoint intervenant fait précéder la sienne de la mention « Bon pour renonciation à la qualité d’associé ».' : ''}`),
+      ]),
       { t: 'sign', parties: [
         ...i.partners.map((x) => (isCompany(x) ? `${fullName(x)}, représentée par ${x.company!.representative.trim()}, ${x.company!.representativeRole.trim()}` : fullName(x))),
         ...sp.map((x) => `${x.spouseName!.trim()}, conjoint intervenant`),

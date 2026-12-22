@@ -29,3 +29,12 @@ Une signature simple est valable pour un bail d'habitation, mais seule la signat
 - `supabase/functions/signature/index.ts` : fonction serveur (rôle service).
 - `src/data/esign.ts`, `src/pages/esign/*`, `src/pages/SignLease.tsx`, `src/ui/SignaturePad.tsx` : écrans.
 - Tests : `tests/esign.test.ts`, `supabase/tests/99j_signature.test.sql`, étape « signature électronique du bail » de `tests/e2e/run.ts`.
+
+## Documents de création de SCI (22/12/2026)
+
+- Statuts types (hors apport d'immeuble, qui passe chez le notaire), pouvoir des gérants et déclarations de non-condamnation se signent électroniquement depuis « Créer une SCI » (bouton « Signer électroniquement » à côté de chaque pièce, et à l'étape « Signature des statuts »).
+- Le titulaire du compte choisit s'il est l'un des signataires : il signe alors tout de suite avec « Ma signature ». Les autres reçoivent un lien personnel, puis un code par e-mail. S'il est seul à signer, le document est scellé aussitôt.
+- Version « électronique » des documents : seul le paragraphe de signature change (pas de date ni de mention manuscrite, la date et l'heure figurent sous chaque signature). Pour les statuts, ce paragraphe est à faire valider par l'avocat.
+- Pour les statuts, la création de SCI doit être payée, comme pour le téléchargement.
+- Document signé : rangé dans les documents (catégorie « autre », non partagé), ajouté comme pièce du dossier, et e-mail « [Trace SCI] » à contact@immo-zen.fr (déclencheur `iz_sign_sci_trace`).
+- Fonction `signature` : action `create_doc`. Colonnes `sign_requests.kind`, `sci_dossier_id`, `doc_key` ; rôle `signataire`. Migration `20261222000300_signature_sci.sql`.

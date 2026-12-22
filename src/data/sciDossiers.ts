@@ -12,7 +12,8 @@ export const SCI_STATUS_LABELS: Record<SciDossierStatus, string> = {
   brouillon: 'Brouillon', envoye: 'Reçu, en relecture', annonce: 'Annonce légale commandée', depose: 'Déposé au guichet unique',
   regularisation: 'Complément demandé par le greffe', immatricule: 'Immatriculée', annule: 'Clos',
 };
-export interface SciPiece { doc: string; path: string; title: string }
+/** Pièce déposée ; esign : procédure de signature électronique dont elle est issue. */
+export interface SciPiece { doc: string; path: string; title: string; esign?: string }
 export interface SciDossierEvent { at: string; status: SciDossierStatus; note: string | null }
 export interface SciDossierRow {
   id: string; user_id: string; name: string; data: Record<string, unknown>; pieces: Record<string, SciPiece>;

@@ -7,7 +7,7 @@ import { Button, Checkbox, TextInput } from '../ui/components.tsx';
 import { SignaturePad } from '../ui/SignaturePad.tsx';
 import { openFile } from './esign/SignRequests.tsx';
 
-/** Page publique de signature d'un bail : le locataire n'a pas besoin de compte (lien personnel + code par e-mail). */
+/** Page publique de signature d'un bail ou d'un document de création de SCI : le locataire n'a pas besoin de compte (lien personnel + code par e-mail). */
 export function SignLeasePage({ token }: { token: string }) {
   const { repo } = useStore();
   const api = repo.platform.esign;
@@ -49,21 +49,25 @@ export function SignLeasePage({ token }: { token: string }) {
     </div>
   );
   if (loadError) return <main className="sign-page">{header}<h1>Lien de signature</h1><p className="form-error" role="alert">{loadError}</p></main>;
-  if (!view) return <main className="sign-page">{header}<p className="muted">Chargement du bail…</p></main>;
+  if (!view) return <main className="sign-page">{header}<p className="muted">Chargement du document…</p></main>;
   const r = view.request;
-  const others = view.signers.filter((s) => s.role === 'locataire');
+  const lease = (r.kind ?? 'bail') === 'bail';
+  const others = view.signers.filter((s) => s.role !== 'bailleur' && s.name !== view.signer.name);
+  const W = lease
+    ? { doc: 'le bail', Doc: 'Bail', from: 'Bailleur', by: 'le bailleur', others: 'les autres locataires', read: 'Lisez l’intégralité du contrat avant de le signer.' }
+    : { doc: 'le document', Doc: 'Document', from: 'Envoyé par', by: 'l’expéditeur', others: 'les autres signataires', read: 'Lisez l’intégralité du document avant de le signer.' };
 
   return (
     <main className="sign-page">
       {header}
       <h1>{r.title}</h1>
-      <p className="muted">Bailleur : {r.landlord_name} · Signataire : <strong>{view.signer.name}</strong></p>
+      <p className="muted">{W.from} : {r.landlord_name} · Signataire : <strong>{view.signer.name}</strong></p>
 
       <ul className="sign-signers">
         {view.signers.map((s, i) => (
           <li key={i}>
             <span className={s.signed_at ? 'sign-ok' : 'sign-wait'} aria-hidden="true">{s.signed_at ? '✓' : '…'}</span>
-            <span>{s.name} <span className="muted small">({s.role === 'bailleur' ? 'bailleur' : 'locataire'})</span><br />
+            <span>{s.name} <span className="muted small">{s.role === 'signataire' ? '' : `(${s.role})`}</span><br />
               <span className="small">{s.signed_at ? `Signé le ${parisDateTime(s.signed_at)} (heure de Paris)` : 'En attente de signature'}</span></span>
           </li>
         ))}
@@ -71,23 +75,23 @@ export function SignLeasePage({ token }: { token: string }) {
 
       {r.status === 'signe' ? (
         <div className="note" role="status">
-          <p><strong>Bail signé par toutes les parties</strong>{r.completed_at ? ` le ${parisDateTime(r.completed_at)} (heure de Paris)` : ''}. Un exemplaire vous a été envoyé par e-mail, avec le dossier de preuve.</p>
-          {view.pdf_url && <Button variant="primary" onClick={() => void openFile(view.pdf_url!)}>Télécharger le bail signé</Button>}
+          <p><strong>{W.Doc} signé par {lease ? 'toutes les parties' : 'tous les signataires'}</strong>{r.completed_at ? ` le ${parisDateTime(r.completed_at)} (heure de Paris)` : ''}. Un exemplaire vous a été envoyé par e-mail, avec le dossier de preuve.</p>
+          {view.pdf_url && <Button variant="primary" onClick={() => void openFile(view.pdf_url!)}>Télécharger {W.doc} signé</Button>}
         </div>
       ) : r.status === 'annule' ? (
-        <p className="form-error" role="alert">Le bailleur a annulé cette signature. Rapprochez-vous de lui si besoin.</p>
+        <p className="form-error" role="alert">{lease ? 'Le bailleur' : 'L’expéditeur'} a annulé cette signature. Rapprochez-vous de lui si besoin.</p>
       ) : r.status === 'expire' ? (
-        <p className="form-error" role="alert">Ce lien a expiré : demandez au bailleur de vous renvoyer le bail à signer.</p>
+        <p className="form-error" role="alert">Ce lien a expiré : demandez à {W.by} de vous renvoyer {W.doc} à signer.</p>
       ) : view.signed ? (
         <div className="note" role="status">
-          <p><strong>Vous avez signé le bail le {parisDateTime(view.signer.signed_at!)} (heure de Paris).</strong> {others.some((s) => !s.signed_at) ? 'Le bail sera complet quand les autres locataires auront signé : vous recevrez alors le bail signé par e-mail.' : ''}</p>
+          <p><strong>Vous avez signé {W.doc} le {parisDateTime(view.signer.signed_at!)} (heure de Paris).</strong> {others.some((s) => !s.signed_at) ? `${W.Doc} sera complet quand ${W.others} auront signé : vous recevrez alors ${W.doc} signé par e-mail.` : ''}</p>
         </div>
       ) : (
         <ol className="sign-steps">
           <li>
-            <h2>Lire le bail</h2>
-            <p className="small">Lisez l’intégralité du contrat avant de le signer. Il s’ouvre dans un nouvel onglet (PDF).</p>
-            <Button variant={opened ? 'secondary' : 'primary'} onClick={() => void read()} disabled={!view.pdf_url}>{opened ? 'Relire le bail' : 'Ouvrir le bail'}</Button>
+            <h2>Lire {W.doc}</h2>
+            <p className="small">{W.read} Il s’ouvre dans un nouvel onglet (PDF).</p>
+            <Button variant={opened ? 'secondary' : 'primary'} onClick={() => void read()} disabled={!view.pdf_url}>{opened ? `Relire ${W.doc}` : `Ouvrir ${W.doc}`}</Button>
           </li>
           <li>
             <h2>Recevoir votre code</h2>
@@ -98,19 +102,19 @@ export function SignLeasePage({ token }: { token: string }) {
                 <div className="grid"><TextInput label="Code reçu par e-mail" value={code} onChange={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))} autoComplete="one-time-code" /></div>
                 <Button size="sm" variant="ghost" onClick={() => void askCode()} disabled={busy}>Renvoyer un code</Button>
               </>
-            ) : <Button onClick={() => void askCode()} disabled={busy || !opened} title={!opened ? 'Ouvrez d’abord le bail' : undefined}>Recevoir mon code</Button>}
+            ) : <Button onClick={() => void askCode()} disabled={busy || !opened} title={!opened ? `Ouvrez d’abord ${W.doc}` : undefined}>Recevoir mon code</Button>}
           </li>
           <li>
             <h2>Signer</h2>
             <SignaturePad onChange={setPng} label="Signez dans le cadre avec le doigt ou la souris" />
             <Checkbox label={view.consent_text} checked={consent} onChange={setConsent} />
-            <Button variant="primary" onClick={() => void sign()} disabled={busy || !opened || !png || !consent || code.length !== 6}>{busy ? 'Signature…' : 'Signer le bail'}</Button>
-            <p className="muted small">La date et l’heure de votre signature sont enregistrées par le serveur Immo-Zen et figurent sur le bail signé, avec un dossier de preuve (signature électronique simple, règlement eIDAS et article 1367 du Code civil).</p>
+            <Button variant="primary" onClick={() => void sign()} disabled={busy || !opened || !png || !consent || code.length !== 6}>{busy ? 'Signature…' : `Signer ${W.doc}`}</Button>
+            <p className="muted small">La date et l’heure de votre signature sont enregistrées par le serveur Immo-Zen et figurent sur {W.doc} signé, avec un dossier de preuve (signature électronique simple, règlement eIDAS et article 1367 du Code civil).</p>
           </li>
         </ol>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
-      <p className="muted small">Une question sur le bail ? Contactez votre bailleur. Sur le service de signature : contact@immo-zen.fr</p>
+      <p className="muted small">{lease ? 'Une question sur le bail ? Contactez votre bailleur.' : 'Une question sur le document ? Contactez la personne qui vous l’a envoyé.'} Sur le service de signature : contact@immo-zen.fr</p>
     </main>
   );
 }

@@ -731,6 +731,36 @@ async function main() {
     await page.getByRole('heading', { name: /Pièces à déposer/ }).waitFor();
     await page.getByText('Pouvoir signé par le ou les gérants', { exact: true }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Modèle prérempli (PDF)' }).count(), 1);
+    // signature électronique du pouvoir : envoi au gérant, qui signe depuis son lien (code affiché en démonstration)
+    const pouvoirLi = page.locator('.sci-pieces li', { hasText: 'Pouvoir signé par le ou les gérants' });
+    await pouvoirLi.getByRole('button', { name: 'Signer électroniquement' }).click();
+    const es = page.getByRole('dialog', { name: /Signature électronique : Pouvoir/ });
+    await es.getByLabel('Vous signez en tant que').selectOption('');
+    await es.getByLabel('E-mail de M. Jean MARTIN').fill('jean.martin@example.test');
+    await es.getByLabel(/J’ai relu le document avant/).check();
+    await es.getByRole('button', { name: 'Envoyer pour signature' }).click();
+    const slink = await es.getByRole('textbox', { name: /Lien de signature de/ }).inputValue();
+    await es.getByRole('button', { name: 'Terminer' }).click();
+    await pouvoirLi.getByText('En cours').waitFor();
+    const sp = await ctx.newPage();
+    await sp.goto(slink);
+    const [spop] = await Promise.all([sp.waitForEvent('popup'), sp.getByRole('button', { name: 'Ouvrir le document' }).click()]);
+    await spop.close();
+    await sp.getByRole('button', { name: 'Recevoir mon code' }).click();
+    const scode = /(\d{6})/.exec(await sp.getByText(/Mode démonstration : votre code est \d{6}/).innerText())![1]!;
+    await sp.getByLabel('Code reçu par e-mail').fill(scode);
+    const pad = (await sp.locator('.sign-pad canvas').boundingBox())!;
+    await sp.mouse.move(pad.x + 30, pad.y + pad.height * 0.6);
+    await sp.mouse.down();
+    for (let k = 1; k <= 20; k++) await sp.mouse.move(pad.x + 30 + k * 12, pad.y + pad.height * (0.5 + 0.25 * Math.sin(k / 2)));
+    await sp.mouse.up();
+    await sp.getByLabel(/J’ai lu l’intégralité du document/).check();
+    await sp.getByRole('button', { name: 'Signer le document' }).click();
+    await sp.getByText(/Document signé par tous les signataires/).waitFor();
+    await sp.close();
+    await page.reload();
+    await pouvoirLi.getByText('Déposée', { exact: true }).waitFor();
+    await pouvoirLi.getByText('Signé par tous').waitFor();
     await depositRequired();
     await next();
     await next();
@@ -2591,7 +2621,7 @@ async function main() {
     // suivi : signé par tous, bail signé rangé dans les documents, PDF scellé avec dossier de preuve
     await page.goto(url + '#/signatures');
     await page.getByRole('heading', { name: 'Signatures électroniques' }).waitFor();
-    const card = page.locator('.sign-request').first();
+    const card = page.locator('.sign-request').filter({ hasNotText: 'Pouvoir pour les formalités' }).first();
     await card.getByText('Signé par tous').waitFor();
     assert.equal(await card.getByText(/^Signé le \d{2}\/\d{2}\/\d{4} à \d{2}:\d{2}:\d{2} \(heure de Paris\)$/).count(), await card.locator('.sign-signers li').count(), 'date et heure pour chaque signataire');
     await card.getByRole('button', { name: /Journal horodaté/ }).click();

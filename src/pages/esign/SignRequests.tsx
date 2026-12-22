@@ -35,7 +35,7 @@ function signerState(s: SignerView, r: SignRequestView): string {
   if (s.signed_at) return `Signé le ${parisDateTime(s.signed_at)}`;
   if (r.status !== 'en_cours') return 'Non signé';
   if (s.otp_sent_at) return `Code demandé le ${parisDateTime(s.otp_sent_at)}`;
-  if (s.viewed_at) return `Bail ouvert le ${parisDateTime(s.viewed_at)}`;
+  if (s.viewed_at) return `${(r.kind ?? 'bail') === 'bail' ? 'Bail' : 'Document'} ouvert le ${parisDateTime(s.viewed_at)}`;
   return s.invited_at ? `Invitation envoyée le ${parisDateTime(s.invited_at)}` : 'En attente';
 }
 
@@ -53,6 +53,8 @@ export function SignRequestCard({ r, onChange, showLease }: { r: SignRequestView
     try { await fn(); } catch (e) { notify(describeError(e), 'error'); } finally { setBusy(false); onChange(); }
   };
   const allSigned = r.signers.every((s) => s.signed_at);
+  const isLease = (r.kind ?? 'bail') === 'bail';
+  const docWord = isLease ? 'le bail' : 'le document';
   const names = new Map(r.signers.map((s) => [s.id, s.name]));
 
   return (
@@ -69,10 +71,10 @@ export function SignRequestCard({ r, onChange, showLease }: { r: SignRequestView
           </div>
         </div>
         <div className="row-actions">
-          {r.status === 'signe' && r.signed_path && <Button size="sm" variant="primary" disabled={busy} onClick={() => void run(async () => openFile(await api.fileUrl(r.signed_path!)))}>Ouvrir le bail signé</Button>}
-          {r.status === 'en_cours' && allSigned && <Button size="sm" variant="primary" disabled={busy} onClick={() => void run(async () => { await api.retryFinalize(r.id); notify('Bail signé scellé et envoyé à chacun.'); void refresh(); })}>Finaliser le bail signé</Button>}
+          {r.status === 'signe' && r.signed_path && <Button size="sm" variant="primary" disabled={busy} onClick={() => void run(async () => openFile(await api.fileUrl(r.signed_path!)))}>Ouvrir {docWord} signé</Button>}
+          {r.status === 'en_cours' && allSigned && <Button size="sm" variant="primary" disabled={busy} onClick={() => void run(async () => { await api.retryFinalize(r.id); notify(`${isLease ? 'Bail' : 'Document'} signé scellé et envoyé à chacun.`); void refresh(); })}>Finaliser {docWord} signé</Button>}
           {r.status === 'en_cours' && <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(async () => {
-            if (!(await ask('Annuler la signature ?', 'Les liens envoyés aux locataires ne fonctionneront plus. Les signatures déjà apposées restent au journal mais le bail ne sera pas signé. Vous pourrez relancer une nouvelle signature.', 'Annuler la signature'))) return;
+            if (!(await ask('Annuler la signature ?', `Les liens envoyés aux ${isLease ? 'locataires' : 'signataires'} ne fonctionneront plus. Les signatures déjà apposées restent au journal mais ${docWord} ne sera pas signé. Vous pourrez relancer une nouvelle signature.`, 'Annuler la signature'))) return;
             await api.cancel(r.id); notify('Signature annulée.');
           })}>Annuler</Button>}
         </div>
@@ -81,7 +83,7 @@ export function SignRequestCard({ r, onChange, showLease }: { r: SignRequestView
         {r.signers.map((s) => (
           <li key={s.id}>
             <span className={s.signed_at ? 'sign-ok' : 'sign-wait'} aria-hidden="true">{s.signed_at ? '✓' : '…'}</span>
-            <span><strong>{s.name}</strong> <span className="muted small">({s.role === 'bailleur' ? 'bailleur' : 'locataire'}, {s.email})</span><br />
+            <span><strong>{s.name}</strong> <span className="muted small">({s.role === 'signataire' ? '' : `${s.role}, `}{s.email})</span><br />
               <span className="small">{signerState(s, r)}{s.signed_at ? ' (heure de Paris)' : ''}</span>
               {links[s.id] && <><br /><span className="small sign-link"><input readOnly value={links[s.id]} aria-label={`Lien de signature de ${s.name}`} onFocus={(e) => e.currentTarget.select()} /></span></>}
             </span>
@@ -91,7 +93,7 @@ export function SignRequestCard({ r, onChange, showLease }: { r: SignRequestView
                   const res = await api.remind(s.id);
                   setLinks((l) => ({ ...l, [s.id]: res.url }));
                   try { await navigator.clipboard.writeText(res.url); } catch { /* presse-papiers indisponible */ }
-                  notify(res.emailed ? `Nouveau lien envoyé à ${s.email} (et copié). L’ancien lien ne fonctionne plus.` : 'Nouveau lien copié : transmettez-le au locataire (SMS, messagerie). L’ancien lien ne fonctionne plus.');
+                  notify(res.emailed ? `Nouveau lien envoyé à ${s.email} (et copié). L’ancien lien ne fonctionne plus.` : `Nouveau lien copié : transmettez-le ${isLease ? 'au locataire' : 'au signataire'} (SMS, messagerie). L’ancien lien ne fonctionne plus.`);
                 })}>Relancer</Button>
               </span>
             )}
@@ -105,7 +107,7 @@ export function SignRequestCard({ r, onChange, showLease }: { r: SignRequestView
           <tbody>{r.events.map((e, i) => <tr key={i}><td>{parisDateTime(e.at)}</td><td>{EVENT_LABELS[e.event] ?? e.event}</td><td>{e.signer_id ? names.get(e.signer_id) ?? '' : ''}</td><td>{e.ip ?? ''}</td></tr>)}</tbody>
         </table></div>
       )}
-      {r.signed_sha256 && <p className="muted small">Empreinte SHA-256 du bail signé : <code>{r.signed_sha256}</code></p>}
+      {r.signed_sha256 && <p className="muted small">Empreinte SHA-256 {isLease ? 'du bail' : 'du document'} signé : <code>{r.signed_sha256}</code></p>}
       {dialog}
     </div>
   );
@@ -118,7 +120,7 @@ export function SignaturesPage() {
   const done = list?.filter((r) => r.status !== 'en_cours') ?? [];
   return (
     <>
-      <PageHeader title="Signatures électroniques" subtitle="Baux envoyés en signature : qui a signé, quand, et ce qui reste à faire."
+      <PageHeader title="Signatures électroniques" subtitle="Baux et documents de création de SCI envoyés en signature : qui a signé, quand, et ce qui reste à faire."
         actions={<Button onClick={() => void reload()}>Actualiser</Button>} />
       {error && <p className="form-error" role="alert">{error}</p>}
       {list === null ? <p className="muted">Chargement…</p> : !list.length ? (

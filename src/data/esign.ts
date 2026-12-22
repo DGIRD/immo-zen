@@ -20,6 +20,14 @@ export interface CreateSignInput {
   tenants: { tenant_id: string | null; name: string; email: string; box: number }[];
 }
 export interface SignLink { signer_id: string; name: string; email: string; url: string; emailed: boolean }
+/** Document d'un dossier de création de SCI à signer (statuts, pouvoir, déclaration du gérant). */
+export interface CreateDocSignInput {
+  dossier_id: string; doc_key: string; kind: 'statuts' | 'pouvoir' | 'dnc'; title: string; file_name: string; owner_name: string;
+  pdf: Uint8Array; boxes: SignBox[];
+  /** Le titulaire du compte signe tout de suite avec « Ma signature » (cadre box). */
+  self: { email: string; box: number } | null;
+  signers: { name: string; email: string; box: number }[];
+}
 
 export const SIGN_STATUS_LABELS: Record<SignRequestRow['status'], string> = {
   en_cours: 'En cours', signe: 'Signé par tous', annule: 'Annulé', expire: 'Expiré',
@@ -34,6 +42,7 @@ export interface EsignApi {
   /** Procédures du bailleur, les plus récentes d'abord. */
   list(): Promise<SignRequestView[]>;
   create(input: CreateSignInput): Promise<{ id: string; links: SignLink[] }>;
+  createDoc(input: CreateDocSignInput): Promise<{ id: string; links: SignLink[]; finalized: boolean }>;
   remind(signerId: string): Promise<{ url: string; emailed: boolean }>;
   cancel(requestId: string): Promise<void>;
   retryFinalize(requestId: string): Promise<void>;
@@ -58,7 +67,7 @@ function unb64(s: string): Uint8Array {
 }
 
 const SIGNER_COLUMNS = 'id, request_id, user_id, role, tenant_id, name, email, box, otp_expires_at, otp_attempts, otp_sent_at, invited_at, viewed_at, signed_at, ip, user_agent, consent_text';
-const REQUEST_COLUMNS = 'id, user_id, lease_id, property_id, title, file_name, landlord_name, status, original_path, original_sha256, signed_path, signed_sha256, document_id, created_at, expires_at, completed_at, cancelled_at';
+const REQUEST_COLUMNS = 'id, user_id, lease_id, property_id, kind, sci_dossier_id, doc_key, title, file_name, landlord_name, status, original_path, original_sha256, signed_path, signed_sha256, document_id, created_at, expires_at, completed_at, cancelled_at';
 
 function assemble(requests: Omit<SignRequestRow, 'boxes'>[], signers: SignerView[], events: SignEventRow[]): SignRequestView[] {
   return requests
@@ -115,6 +124,10 @@ export function createSupabaseEsign(sb: SupabaseClient): EsignApi {
       const { pdf, ...rest } = input;
       return invoke({ action: 'create', ...rest, pdf_b64: b64(pdf) });
     },
+    async createDoc(input) {
+      const { pdf, ...rest } = input;
+      return invoke({ action: 'create_doc', ...rest, pdf_b64: b64(pdf) });
+    },
     async remind(signerId) { return invoke({ action: 'remind', signer_id: signerId }); },
     async cancel(requestId) { await invoke({ action: 'cancel', request_id: requestId }); },
     async retryFinalize(requestId) { await invoke({ action: 'finalize', request_id: requestId }); },
@@ -159,6 +172,14 @@ export function localEsignStore(storage: Storage, opts: { userEmail: () => strin
     async addEvent(e) { const d = read(); d.events.push(e); write(d); },
     async events(requestId) { return read().events.filter((e) => e.request_id === requestId); },
     async openRequestForLease(userId, leaseId) { return read().requests.find((r) => r.user_id === userId && r.lease_id === leaseId && r.status === 'en_cours') ?? null; },
+    async openRequestForDoc(userId, dossierId, docKey) { return read().requests.find((r) => r.user_id === userId && r.sci_dossier_id === dossierId && r.doc_key === docKey && r.status === 'en_cours') ?? null; },
+    async sciDossier(_userId, dossierId) {
+      try {
+        const rows = JSON.parse(storage.getItem('immozen:demo:dossiers-sci') ?? '[]') as { id: string; name: string }[];
+        const d = rows.find((x) => x.id === dossierId);
+        return d ? { id: d.id, name: d.name } : null;
+      } catch { return null; }
+    },
     async putFile(path, bytes, type) {
       try { storage.setItem(DEMO_FILES + path, `data:${type};base64,${b64(bytes)}`); } catch { throw new EsignError('Espace de stockage du navigateur insuffisant.'); }
     },
@@ -178,12 +199,13 @@ export function localEsignStore(storage: Storage, opts: { userEmail: () => strin
       const l = demoDb().leases?.find((x) => x.id === leaseId && x.user_id === userId);
       return l ? { id: l.id, property_id: l.property_id } : null;
     },
-    async addDocument(doc) {
-      // bail signé ajouté aux documents de la démonstration
+    async addDocument({ kind, ...doc }) {
+      // document signé ajouté aux documents de la démonstration
       const db = demoDb();
       if (!db.documents) return null;
       const at = (opts.now?.() ?? new Date()).toISOString();
-      db.documents.push({ ...doc, tenant_id: null, category: 'bail', mime_type: 'application/pdf', notes: null, shared_with_tenant: true, version: 1, created_at: at, updated_at: at });
+      const lease = kind === 'bail';
+      db.documents.push({ ...doc, tenant_id: null, category: lease ? 'bail' : 'autre', mime_type: 'application/pdf', notes: null, shared_with_tenant: lease, version: 1, created_at: at, updated_at: at });
       storage.setItem(DEMO_DB, JSON.stringify(db));
       return doc.id;
     },
@@ -214,6 +236,8 @@ export function createDemoEsign(storage: Storage, userId: () => string | null, e
       return assemble(d.requests.filter((r) => r.user_id === u).map(({ boxes: _b, ...r }) => r), d.signers.map(strip), d.events);
     },
     create: (input) => wrap(() => engine().create(uid(), meta(), input)),
+    // pdf-lib chargé : sans autre signataire, le document est scellé aussitôt
+    createDoc: (input) => wrap(async () => (await withPdf()).createDoc(uid(), meta(), input)),
     remind: (signerId) => wrap(() => engine().remind(uid(), meta(), signerId)),
     cancel: (requestId) => wrap(() => engine().cancel(uid(), meta(), requestId)),
     retryFinalize: (requestId) => wrap(async () => { await (await withPdf()).retryFinalize(uid(), requestId); }),
