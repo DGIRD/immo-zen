@@ -102,6 +102,11 @@ export function dossierErrors(d: SciDossier): Partial<Record<StepKey, string[]>>
   });
   if (d.partners.some((p) => isCompany(p) && !(p.controllers ?? []).length)) add('beneficiaires', 'Indiquez les personnes physiques qui détiennent plus de 25 % de chaque société associée (ou son dirigeant si personne ne dépasse 25 %).');
   if (d.mode === 'propres' && !d.ownStatutes) add('statuts', 'Déposez vos statuts (PDF) pour les joindre au dossier.');
+  // pièces obligatoires : à déposer à leur étape, avant la génération des statuts (choix de David, 21/12/2026)
+  for (const x of requiredPieces(d)) {
+    if (x.optional || x.key === 'statuts' || d.pieceDocs?.[x.key]) continue;
+    add(x.step, `Pièce à déposer : ${x.label}.`);
+  }
   return out;
 }
 
