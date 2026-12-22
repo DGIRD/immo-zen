@@ -7,7 +7,7 @@ import { downloadBlob } from '../domain/exporting.ts';
 import { money2 } from '../domain/format.ts';
 import {
   baremeSplit, buildStatutes, capitalOf, checkStatutes, controlWarnings, emptyPartner, firstClosing, fullName, isCompany, lotParts, MARITAL_LABELS, pendingClauses, personName, rightsOf, votingPower,
-  STATUTES_DEFAULTS, STATUTES_MODEL_VERSION, totalParts,
+  STATUTES_DEFAULTS, totalParts,
   type Approval, type CompanyPartner, type Controller, type DismemberedLot, type Majority, type MaritalStatus, type Partner, type ThirdManager,
 } from '../domain/sciStatutes.ts';
 import {
@@ -487,7 +487,7 @@ export function SciStatutesPage() {
       if (!credit) return;
       if (!credit.ok) { setToPay(true); return; }
       setToPay(false);
-      await savePdf(buildStatutes(d, { occulted }), `${d.name.trim()} – statuts${occulted ? ' – version occultée pour le dépôt' : ''} – modèle Immo-Zen ${STATUTES_MODEL_VERSION}`, true);
+      await savePdf(buildStatutes(d, { occulted }), `${d.name.trim()} – statuts${occulted ? ' – version occultée pour le dépôt' : ''}`, true);
       if (occulted) return;
       if (!d.done?.statuts) { const x = { ...d, done: { ...(d.done ?? {}), statuts: new Date().toISOString().slice(0, 10) }, savedAt: Date.now() }; setD(x); sync(x); }
     } finally { setBusy(false); }
@@ -563,6 +563,28 @@ export function SciStatutesPage() {
       setD(x); sync(x); setRow(saved);
       if (saved.status !== 'brouillon') return;
       location.assign(await api.send(saved.id));
+    } catch (e) { notify(describeError(e), 'error'); } finally { setBusy(false); }
+  }
+
+  /** Tout payer d'avance (création + frais légaux) : le dossier part plus tard, sans nouveau paiement. */
+  async function prepay() {
+    setBusy(true);
+    try {
+      const saved = await api.save(d.serverId ?? null, d.name, d as unknown as Record<string, unknown>, d.pieceDocs ?? {});
+      const x = { ...d, serverId: saved.id, savedAt: Date.now() };
+      setD(x); sync(x); setRow(saved);
+      location.assign(await api.prepay(saved.id));
+    } catch (e) { notify(describeError(e), 'error'); setBusy(false); }
+  }
+
+  /** Envoi d'un dossier dont les frais légaux sont déjà payés. */
+  async function submitPaid() {
+    setBusy(true);
+    try {
+      const saved = await api.save(d.serverId ?? null, d.name, d as unknown as Record<string, unknown>, d.pieceDocs ?? {});
+      await api.submit(saved.id);
+      setRow(await api.get(saved.id));
+      notify('Dossier envoyé à Immo-Zen : vous serez prévenu par e-mail à chaque étape.');
     } catch (e) { notify(describeError(e), 'error'); } finally { setBusy(false); }
   }
 
@@ -769,11 +791,16 @@ export function SciStatutesPage() {
           <div className="note note-warn"><p><strong>Clauses en cours de validation par notre avocat : {pending.join(', ')}.</strong> {isAdmin ? 'Administrateur : vous pouvez générer ces statuts pour les lui soumettre.' : 'Les statuts avec ces options seront disponibles dès leur validation. En attendant, vous pouvez préparer le reste du dossier, ou faire rédiger vos statuts et choisir « J’ai déjà mes statuts ».'}</p></div>
         )}
         {paidBack && <p className="note" role="status">Paiement transmis : les statuts se téléchargent dès que Stripe confirme le paiement (quelques secondes par carte). Cliquez à nouveau sur « Télécharger les statuts ».</p>}
+        {row?.fees_paid_at && <p className="note"><span className="pill pill-ok">Création et frais légaux réglés</span> Le dossier partira sans nouveau paiement à l’étape « Envoi du dossier ».</p>}
         {toPay && (
           <div className="note note-warn">
-            <p><strong>Création de SCI : {proPrice ? SOCIETY_OFFER.sciCreationProHt : SOCIETY_OFFER.sciCreationHt} € HT</strong>{proPrice ? ' (tarif formule Pro)' : ` (${SOCIETY_OFFER.sciCreationProHt} € HT avec la formule Pro)`}, hors frais légaux. Une fois payés, les statuts de cette SCI se téléchargent autant de fois que nécessaire. Un bilan de structuration payé comprend la création de SCI.</p>
+            <p><strong>Création de SCI : {proPrice ? SOCIETY_OFFER.sciCreationProHt : SOCIETY_OFFER.sciCreationHt} € HT</strong>{proPrice ? ' (tarif formule Pro)' : ` (${SOCIETY_OFFER.sciCreationProHt} € HT avec la formule Pro)`}, à régler avant le téléchargement des statuts. Une fois payée, les statuts de cette SCI se téléchargent autant de fois que nécessaire. Un bilan de structuration payé comprend la création de SCI.</p>
+            <p>Les <strong>frais légaux ({SOCIETY_OFFER.sciLegalFeesHt} € HT, {SOCIETY_OFFER.sciLegalFeesTtc} € TTC)</strong> : annonce légale, greffe et bénéficiaires effectifs, se règlent à l’envoi du dossier, ou dès maintenant avec la création.</p>
             {isAndroidApp() ? <p className="muted small">Le paiement se fait depuis le site immo-zen.fr.</p>
-              : <Button variant="primary" disabled={busy || repo.mode === 'demo'} onClick={() => void pay()}>{busy ? 'Redirection…' : 'Payer la création de SCI'}</Button>}
+              : <div className="actions-row">
+                <Button variant="primary" disabled={busy || repo.mode === 'demo'} onClick={() => void pay()}>{busy ? 'Redirection…' : 'Payer la création de SCI'}</Button>
+                <Button disabled={busy || repo.mode === 'demo' || !!row?.fees_paid_at} onClick={() => void prepay()}>Tout payer maintenant (création + frais légaux)</Button>
+              </div>}
           </div>
         )}
         <div className="actions-row">
@@ -820,8 +847,12 @@ export function SciStatutesPage() {
           {!statutesReady && <p className="note note-warn">Générez d’abord vos statuts (étape « Statuts »), puis déposez-les signés.</p>}
           <Errors list={allErrors} />
           <div className="note">
-            <p><strong>Création clé en main : {proPrice ? SOCIETY_OFFER.sciCreationProHt : SOCIETY_OFFER.sciCreationHt} € HT</strong> (si elle n’est pas déjà réglée) <strong>+ frais légaux {SOCIETY_OFFER.sciLegalFeesHt} € HT ({SOCIETY_OFFER.sciLegalFeesTtc} € TTC)</strong> : annonce légale, greffe et dépôt des bénéficiaires effectifs.</p>
-            {isAndroidApp() ? <p className="muted small">Le paiement se fait depuis le site immo-zen.fr.</p>
+            {row?.fees_paid_at
+              ? <p><span className="pill pill-ok">Création et frais légaux réglés</span> Il ne reste qu’à envoyer le dossier.</p>
+              : <p><strong>Création clé en main : {proPrice ? SOCIETY_OFFER.sciCreationProHt : SOCIETY_OFFER.sciCreationHt} € HT</strong> (si elle n’est pas déjà réglée) <strong>+ frais légaux {SOCIETY_OFFER.sciLegalFeesHt} € HT ({SOCIETY_OFFER.sciLegalFeesTtc} € TTC)</strong> : annonce légale, greffe et dépôt des bénéficiaires effectifs.</p>}
+            {row?.fees_paid_at
+              ? <Button variant="primary" disabled={busy || blocked} onClick={() => void submitPaid()}>{busy ? 'Envoi…' : 'Envoyer le dossier à Immo-Zen'}</Button>
+              : isAndroidApp() ? <p className="muted small">Le paiement se fait depuis le site immo-zen.fr.</p>
               : <Button variant="primary" disabled={busy || blocked} onClick={() => void send()}>{busy ? 'Envoi…' : 'Payer et envoyer le dossier'}</Button>}
             {blocked && <p className="small muted">{missing.length ? `Pièces manquantes : ${missing.length}.` : ''} {pending.length > 0 && !isAdmin && d.mode === 'modele' ? 'Clauses en cours de validation : envoi possible dès leur validation.' : ''}</p>}
           </div>

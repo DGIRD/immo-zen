@@ -169,20 +169,23 @@ Deno.serve(async (req) => {
     }
 
     if (body.action === 'envoi_sci') {
-      // création de SCI clé en main : forfait de frais légaux, plus la création si elle n'est pas déjà payée
+      // création de SCI clé en main : forfait de frais légaux, plus la création si elle n'est pas déjà payée.
+      // etape « avance » : tout payé à l'étape des statuts, le dossier part plus tard sans nouveau paiement.
       const id = String(body.dossier ?? '');
-      const { data: dossier } = await admin.from('sci_dossiers').select('id, user_id, name, status').eq('id', id).maybeSingle();
+      const early = body.etape === 'avance';
+      const { data: dossier } = await admin.from('sci_dossiers').select('id, user_id, name, status, fees_paid_at').eq('id', id).maybeSingle();
       if (!dossier || dossier.user_id !== user.id) return reply(404, { error: 'Dossier introuvable.' });
       if (dossier.status !== 'brouillon') return reply(409, { error: 'Ce dossier est déjà envoyé.' });
+      if (dossier.fees_paid_at) return reply(409, { error: 'Les frais légaux de ce dossier sont déjà payés : envoyez-le directement.' });
       const { data: fees } = await admin.from('plans').select('*').eq('code', 'frais_legaux_sci').eq('active', true).maybeSingle();
       if (!fees?.stripe_price_id) return reply(400, { error: 'La création clé en main n’est pas encore proposée en ligne.' });
       const name = String(dossier.name).trim();
-      const { data: cfg } = await admin.from('app_config').select('enforce_subscription').limit(1).maybeSingle();
+      // la création de SCI se paie même pendant la phase de lancement (22/12/2026)
       const { data: isAdmin } = await admin.from('admins').select('user_id').eq('user_id', user.id).maybeSingle();
       const { data: owned } = await admin.from('purchases').select('id, used_for, used_at').eq('user_id', user.id).eq('kind', 'creation_sci');
       const paidFor = (owned ?? []).some((p) => String(p.used_for ?? '').trim().toLowerCase() === name.toLowerCase());
       let withCreation = false;
-      if (cfg?.enforce_subscription && !isAdmin && !paidFor) {
+      if (!isAdmin && !paidFor) {
         const credit = (owned ?? []).find((p) => !p.used_at);
         if (credit) await admin.from('purchases').update({ used_at: new Date().toISOString(), used_for: name }).eq('id', credit.id).is('used_at', null);
         else withCreation = true;
@@ -204,11 +207,12 @@ Deno.serve(async (req) => {
         mode: 'payment', customer, client_reference_id: user.id, ...lines, ...taxRateParams(env('STRIPE_TAX_RATE_ID')),
         ...(withCreation ? Object.fromEntries(Object.entries(taxRateParams(env('STRIPE_TAX_RATE_ID'))).map(([k, v]) => [k.replace('[0]', '[1]'), v])) : {}),
         'metadata[addon]': 'dossier_sci', 'metadata[dossier_id]': dossier.id, 'metadata[with_creation]': withCreation ? '1' : '0', 'metadata[user_id]': user.id,
+        'metadata[etape]': early ? 'avance' : 'envoi',
         'payment_intent_data[metadata][addon]': 'dossier_sci',
         'invoice_creation[enabled]': true, 'invoice_creation[invoice_data][metadata][user_id]': user.id,
         'invoice_creation[invoice_data][description]': `Création de ${name} clé en main : annonce légale, dépôt au guichet unique et suivi jusqu’au Kbis`,
         allow_promotion_codes: true, locale: 'fr',
-        success_url: `${appUrl}#/creer-sci?retour=envoye`, cancel_url: `${appUrl}#/creer-sci`,
+        success_url: `${appUrl}#/creer-sci?retour=${early ? 'paye' : 'envoye'}`, cancel_url: `${appUrl}#/creer-sci`,
       });
       return reply(200, { url: s.url });
     }

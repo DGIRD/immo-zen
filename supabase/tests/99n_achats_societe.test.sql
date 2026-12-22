@@ -57,7 +57,8 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"fe000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 insert into public.entities (name, kind) values ('SCI D', 'sci_is'), ('SCI E', 'holding');
 select tests.ok((public.iz_my_societe_offer() ->> 'allowance') is null, 'lancement : sociétés illimitées');
-select tests.ok((select (public.iz_use_sci_credit('SCI Gratuite') ->> 'ok')::boolean), 'lancement : statuts gratuits');
+select tests.ok((select public.iz_use_sci_credit('SCI Gratuite') ->> 'reason') = 'credit_utilise', 'lancement : statuts de SCI payés (crédit du bilan utilisé), pas offerts (22/12/2026)');
+select tests.ok((select (public.iz_use_sci_credit('SCI Seconde') ->> 'ok')::boolean) = false, 'lancement : seconde SCI à payer');
 commit;
 
 select 'Tests SQL offre société passés' as fin;

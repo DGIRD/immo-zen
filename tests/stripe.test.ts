@@ -155,8 +155,9 @@ test('achats de l’offre société : enregistrés une fois payés', () => {
 test('création de SCI clé en main : dossier payé reconnu', () => {
   const ev = (type: string, object: Record<string, unknown>) => ({ id: 'e', type, created: 1, data: { object } });
   const paid = { id: 'cs_9', mode: 'payment', payment_status: 'paid', client_reference_id: 'u1', metadata: { addon: 'dossier_sci', dossier_id: 'd1', with_creation: '1', user_id: 'u1' }, amount_total: 46680 };
-  assert.deepEqual(sciDossierFromSession(ev('checkout.session.completed', paid)), { userId: 'u1', dossierId: 'd1', withCreation: true, sessionId: 'cs_9', amount: 46680 });
+  assert.deepEqual(sciDossierFromSession(ev('checkout.session.completed', paid)), { userId: 'u1', dossierId: 'd1', withCreation: true, sessionId: 'cs_9', amount: 46680, submit: true });
   assert.equal(sciDossierFromSession(ev('checkout.session.completed', { ...paid, metadata: { ...paid.metadata, with_creation: '0' } }))?.withCreation, false);
   assert.equal(sciDossierFromSession(ev('checkout.session.completed', { ...paid, payment_status: 'unpaid' })), null);
+  assert.equal(sciDossierFromSession(ev('checkout.session.completed', { ...paid, metadata: { ...paid.metadata, etape: 'avance' } }))?.submit, false, 'tout payé d’avance : dossier pas encore envoyé');
   assert.equal(purchaseFromSession(ev('checkout.session.completed', paid)), null, 'pas pris pour un autre achat');
 });
