@@ -14,9 +14,9 @@ import {
   beneficialOwners, confidentialAddresses, doneFromServer, dossierErrors, dossierProgress, dossierSheet, dossierSteps, managerPeople, migratePieceKeys, missingBeforeSigning, nonConvictionDeclaration, powerOfAttorney, requiredPieces, SEAT_LABELS,
   type Piece, type SciDossier, type SeatType, type StepKey,
 } from '../domain/sciDossier.ts';
-import { SCI_STATUS_LABELS, type SciDossierRow, type SciPiece } from '../data/sciDossiers.ts';
+import { SCI_STATUS_LABELS, type SciDossierRow, type SciMessage, type SciPiece } from '../data/sciDossiers.ts';
 import { SOCIETY_OFFER } from '../domain/plans.ts';
-import { Button, Checkbox, Help, NumberInput, PageHeader, Select, TextArea, TextInput } from '../ui/components.tsx';
+import { Button, Checkbox, Help, Modal, NumberInput, PageHeader, Select, TextArea, TextInput } from '../ui/components.tsx';
 import { href, navigate, useRoute } from '../ui/router.ts';
 import { openDocument, useUpload } from './rental/Documents.tsx';
 import { AddressInput } from '../ui/AddressInput.tsx';
@@ -397,6 +397,9 @@ export function SciStatutesPage() {
   const pieceRef = useRef<HTMLInputElement>(null);
   const [pieceKey, setPieceKey] = useState<string | null>(null);
   const [row, setRow] = useState<SciDossierRow | null>(null);
+  const [panel, setPanel] = useState<'contact' | 'documents' | null>(null);
+  const [messages, setMessages] = useState<SciMessage[] | null>(null);
+  const [draft, setDraft] = useState('');
   const api = repo.platform.sciDossiers;
   // dossier envoyé : étapes faites par Immo-Zen reprises du serveur
   useEffect(() => {
@@ -563,6 +566,32 @@ export function SciStatutesPage() {
       setD(x); sync(x); setRow(saved);
       if (saved.status !== 'brouillon') return;
       location.assign(await api.send(saved.id));
+    } catch (e) { notify(describeError(e), 'error'); } finally { setBusy(false); }
+  }
+
+  /** Dossier enregistré côté serveur (création au besoin) : nécessaire pour écrire à Immo-Zen. */
+  async function ensureSaved(): Promise<string> {
+    if (d.serverId) return d.serverId;
+    const saved = await api.save(null, d.name.trim() || 'SCI en création', d as unknown as Record<string, unknown>, d.pieceDocs ?? {});
+    const x = { ...d, serverId: saved.id, savedAt: Date.now() };
+    setD(x); sync(x); setRow(saved);
+    return saved.id;
+  }
+
+  async function openContact() {
+    setPanel('contact');
+    setMessages(d.serverId ? await api.messages(d.serverId).catch(() => []) : []);
+  }
+
+  async function sendMessage() {
+    if (!draft.trim()) return;
+    setBusy(true);
+    try {
+      const id = await ensureSaved();
+      await api.postMessage(id, draft);
+      setDraft('');
+      setMessages(await api.messages(id));
+      notify('Message envoyé à Immo-Zen : la réponse arrive ici et par e-mail.');
     } catch (e) { notify(describeError(e), 'error'); } finally { setBusy(false); }
   }
 
@@ -885,6 +914,47 @@ export function SciStatutesPage() {
   return (
     <>
       <PageHeader title="Créer une SCI" subtitle="Un dossier guidé de la saisie jusqu’au Kbis : statuts, informations du guichet unique, pièces et formalités." />
+      <div className="sci-quick actions-row" role="toolbar" aria-label="Accès rapide au dossier">
+        <Button onClick={() => void openContact()}>💬 Contact</Button>
+        <Button onClick={() => setPanel('documents')}>📁 Documents</Button>
+      </div>
+      <Modal open={panel === 'contact'} title="Contacter Immo-Zen" onClose={() => setPanel(null)}>
+        <p className="small muted">Une question sur votre dossier ? Votre message est transmis à contact@immo-zen.fr ; la réponse s’affiche ici et vous est envoyée par e-mail.</p>
+        <ol className="sci-chat" aria-label="Messages">
+          {messages === null ? <li className="muted">Chargement…</li> : messages.length ? messages.map((m) => (
+            <li key={m.id} className={m.author === 'immozen' ? 'from-immozen' : 'from-client'}>
+              <small className="muted">{m.author === 'immozen' ? 'Immo-Zen' : 'Vous'} · {new Date(m.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</small>
+              <p>{m.body}</p>
+            </li>
+          )) : <li className="muted">Aucun message pour l’instant.</li>}
+        </ol>
+        <TextArea label="Votre message" value={draft} onChange={(v) => setDraft(v.slice(0, 4000))} rows={4} full />
+        <Button variant="primary" disabled={busy || !draft.trim()} onClick={() => void sendMessage()}>Envoyer</Button>
+      </Modal>
+      <Modal open={panel === 'documents'} title={`Documents de ${d.name.trim() || 'la SCI'}`} onClose={() => setPanel(null)} wide>
+        <h3>À télécharger</h3>
+        <ul className="sci-docs">
+          <li><span>Statuts{d.done?.statuts ? '' : ' (après paiement de la création)'}</span><Button size="sm" disabled={busy || allErrors.length > 0 || d.mode === 'propres'} onClick={() => void statutesPdf()}>PDF</Button></li>
+          {confidentialAddresses(d).length > 0 && <li><span>Statuts, version à adresses masquées</span><Button size="sm" disabled={busy || allErrors.length > 0 || d.mode === 'propres'} onClick={() => void statutesPdf(true)}>PDF</Button></li>}
+          <li><span>Fiche du dossier d’immatriculation</span><Button size="sm" onClick={() => void savePdf(dossierSheet(d), `${d.name.trim()} – dossier d’immatriculation – Immo-Zen`)}>PDF</Button></li>
+          <li><span>Pouvoir à signer par le ou les gérants</span><Button size="sm" onClick={() => void savePdf(powerOfAttorney(d), `${d.name.trim()} – pouvoir – Immo-Zen`)}>PDF</Button></li>
+          {managerPeople(d).map((g) => <li key={g.name}><span>Déclaration de non-condamnation de {g.name}</span><Button size="sm" onClick={() => void savePdf(nonConvictionDeclaration(d, g.name), `${d.name.trim()} – déclaration du gérant`)}>PDF</Button></li>)}
+        </ul>
+        <h3>Pièces déposées</h3>
+        {Object.keys(d.pieceDocs ?? {}).length ? (
+          <ul className="sci-docs">
+            {requiredPieces(d).filter((x) => d.pieceDocs?.[x.key]).map((x) => <li key={x.key}><span>{x.label}</span><Button size="sm" variant="ghost" onClick={() => openPiece(d.pieceDocs![x.key]!)}>Ouvrir</Button></li>)}
+          </ul>
+        ) : <p className="muted small">Aucune pièce déposée : elles se déposent au fil des étapes.</p>}
+        <h3>Reçus d’Immo-Zen</h3>
+        {(() => {
+          const name = d.name.trim().toLowerCase();
+          const used = new Set(Object.values(d.pieceDocs ?? {}).map((x) => x.doc));
+          const docs = name ? (data.documents ?? []).filter((x) => !used.has(x.id) && x.title.toLowerCase().includes(name)) : [];
+          return docs.length ? <ul className="sci-docs">{docs.map((x) => <li key={x.id}><span>{x.title}</span><Button size="sm" variant="ghost" onClick={() => void openDocument(repo, x).catch((e) => notify(describeError(e), 'error'))}>Ouvrir</Button></li>)}</ul>
+            : <p className="muted small">L’attestation de parution de l’annonce légale et le Kbis apparaîtront ici.</p>;
+        })()}
+      </Modal>
       <div className="sci-wizard">
         <Timeline d={d} current={cur.key} errors={errors} onGo={go} />
         <section className="section sci-step" aria-labelledby="sci-step-title">

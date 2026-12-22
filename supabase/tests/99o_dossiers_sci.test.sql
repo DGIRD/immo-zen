@@ -89,4 +89,29 @@ select tests.ok((select status = 'envoye' and submitted_at is not null from publ
 commit;
 select tests.ok((select count(*) from public.email_outbox where dedupe_key = 'sci_envoi:e1d00000-0000-0000-0000-000000000002') = 1, 'envoi : support prévenu');
 
+-- ---------- messagerie du dossier et traces (22/12/2026)
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"e1000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select tests.fails($q$ insert into public.sci_messages (dossier_id, body, author) values ('e1d00000-0000-0000-0000-000000000001', 'Faux message', 'immozen') $q$, 'message : le client n''écrit pas au nom d''Immo-Zen');
+insert into public.sci_messages (dossier_id, body) values ('e1d00000-0000-0000-0000-000000000001', 'Bonjour, une question sur le siège.');
+select tests.fails($q$ select public.iz_admin_sci_message('e1d00000-0000-0000-0000-000000000001', 'Réponse') $q$, 'réponse : réservée à l''administrateur');
+commit;
+select tests.ok((select count(*) from public.email_outbox where kind = 'alerte_exploitation' and subject like '%message du client' and reply_to = 'sci-a@example.test') = 1, 'message : contact prévenu, réponse directe au client');
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"e1000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
+select tests.ok((select count(*) from public.sci_messages) = 0, 'messages : chacun ne voit que les siens');
+select tests.fails($q$ insert into public.sci_messages (dossier_id, body) values ('e1d00000-0000-0000-0000-000000000001', 'Intrus') $q$, 'message : seulement sur ses propres dossiers');
+commit;
+begin;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', true);
+select public.iz_admin_sci_message('e1d00000-0000-0000-0000-000000000001', 'Le siège au domicile convient.');
+select tests.ok((select count(*) from public.sci_messages where dossier_id = 'e1d00000-0000-0000-0000-000000000001') = 2, 'administrateur : fil complet, réponse enregistrée');
+select public.iz_admin_sci_dossier('e1d00000-0000-0000-0000-000000000002', 'annonce', 'Annonce commandée');
+commit;
+select tests.ok((select count(*) from public.email_outbox where subject like '%réponse d''Immo-Zen' and to_emails = array['sci-a@example.test']) = 1, 'réponse : client prévenu');
+select tests.ok((select count(*) from public.email_outbox where subject = '[Trace SCI] SCI Avance : annonce') = 1, 'trace : chaque action d''Immo-Zen envoyée au support');
+
 select 'Tests SQL dossiers SCI passés' as fin;
