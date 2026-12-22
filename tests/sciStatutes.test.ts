@@ -235,3 +235,23 @@ test('confidentialité de l’adresse : statuts signés complets, version occult
   assert.match(sheet, /Confidentialité des adresses personnelles/);
   assert.match(sheet, /2024-537/);
 });
+
+test('ajouts du 22/12 inspirés des statuts Legalstart (9 clauses)', () => {
+  const t = JSON.stringify(buildStatutes(input()).sections);
+  assert.match(t, /M\. Jean DUPONT déclare accepter les fonctions de gérant et n’être frappé d’aucune incompatibilité/); // 1
+  assert.doesNotMatch(t, /Les associés donnent mandat/, 'pas de mandat sans projet déclaré'); // 2
+  assert.match(t, /Si la société se trouve dépourvue de gérant, tout associé peut réunir les associés/); // 3
+  assert.match(t, /droit de préférence à la souscription des parts nouvelles/); // 4
+  assert.match(t, /ou tenu sous forme électronique/); // 5
+  assert.match(t, /certifiés conformes par un gérant/); // 5
+  assert.match(t, /convocation verbale et sans délai si tous les associés/); // 6
+  assert.match(t, /déléguer par écrit une partie de ses pouvoirs/); // 7
+  assert.match(t, /habilitée à modifier les statuts en conséquence/); // 8
+  assert.match(t, /première mise à jour des statuts suivant l’immatriculation/); // 9
+  assert.match(t, /complétée pour l’associé gérant par « et des fonctions de gérant »/);
+  // 2. mandat déterminé : seulement si adresse et prix sont donnés
+  const m = JSON.stringify(buildStatutes(input({ preMandate: { address: '3 rue B, 94300 Vincennes', maxPrice: 320000, loanAmount: 280000, loanYears: 25, loanRate: 3.9 } })).sections);
+  assert.match(m, /Les associés donnent mandat à M\. Jean DUPONT/);
+  assert.match(m, /3 rue B, 94300 Vincennes, au prix maximum de 320 000 euros ; demander et accepter un prêt d’un montant maximum de 280 000 euros, sur une durée maximale de 25 ans et à un taux maximal de 3,9 % hors assurance/);
+  assert.doesNotMatch(JSON.stringify(buildStatutes(input({ preMandate: { address: '3 rue B', maxPrice: null } })).sections), /donnent mandat/);
+});

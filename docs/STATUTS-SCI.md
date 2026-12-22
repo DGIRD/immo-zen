@@ -84,3 +84,18 @@ Choix de David : Immo-Zen dépose le dossier pour le client, **au même prix** (
 - **Pièce d'identité lue** pour remplir un associé ou le gérant non associé : rangée aussi comme pièce du dossier (pas de second dépôt).
 
 Mise en ligne : appliquer la migration `20261222000400_automatisations_sci` AVANT la fusion, puis redéployer les fonctions (`annonce-legale`, `justificatif`).
+
+## Ajouts inspirés des statuts Legalstart (22/12/2026, validés par l'avocat selon David)
+
+Neuf clauses ajoutées au modèle (comparaison avec les statuts de la SASU Immo-Zen rédigés par Legalstart) :
+1. acceptation des fonctions par le gérant associé (Gérance) et mention « … et des fonctions de gérant » à la signature ;
+2. mandat déterminé pour les engagements avant le Kbis (compromis, prêt, assurance), seulement si le client décrit le projet (`preMandate` : adresse, prix maximum, prêt facultatif) — décret 78-704, art. 6 ;
+3. fin des fonctions et société sans gérant (Gérance) ;
+4. droit de préférence en cas d'augmentation de capital en numéraire (Capital social) ;
+5. registre des procès-verbaux électronique possible et copies certifiées par un gérant (Décisions collectives). La signature simple d'Immo-Zen ne sert pas à signer des procès-verbaux ;
+6. assemblée sans délai si tous les associés sont présents ou représentés ;
+7. délégation de pouvoirs du gérant, écrite et limitée ;
+8. mise à jour des statuts après transfert du siège ;
+9. retrait des clauses de constitution à la première mise à jour.
+
+STATUTES_MODEL_VERSION passe au 22/12/2026. Exemple : /mnt/project-files/statuts/exemple-statuts-ajouts-2026-12-22.pdf (hors dépôt).

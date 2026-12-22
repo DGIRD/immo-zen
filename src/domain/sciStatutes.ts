@@ -9,7 +9,7 @@
  */
 import type { Block, DocSection } from './leaseContract.ts';
 
-export const STATUTES_MODEL_VERSION = '2026-12-21 (validé par l’avocat après audit)';
+export const STATUTES_MODEL_VERSION = '2026-12-22 (ajouts inspirés des statuts Legalstart, validés par l’avocat)';
 /**
  * Clauses ajoutées le 21/12/2026 (associé personne morale, parts démembrées, droit de vote en cas de démembrement) :
  * pas encore validées par l'avocat. Tant que ce drapeau est vrai, des statuts qui les utilisent ne sont générés
@@ -148,6 +148,8 @@ export interface SciStatutesInput {
   cashPaid?: 'creation' | 'appel';
   /** Actes déjà accomplis pour la société en formation (un par ligne), en plus du dépôt des fonds. */
   preActs?: string;
+  /** Projet précis à engager avant l'immatriculation (compromis, prêt, assurance) : mandat déterminé donné au gérant. */
+  preMandate?: PreMandate | null;
   approval: Approval;
   majority: Majority;
   /** Préavis de remboursement des comptes courants, en mois. */
@@ -155,6 +157,21 @@ export interface SciStatutesInput {
   signPlace: string;
   signDate: string;
 }
+
+/** Mandat pour les engagements pris entre la signature des statuts et l'immatriculation (décret 78-704, art. 6). */
+export interface PreMandate {
+  /** Adresse du bien visé par l'avant-contrat. */
+  address: string;
+  /** Prix maximum de l'acquisition, en euros. */
+  maxPrice: number | null;
+  /** Prêt : montant maximum (euros), durée maximale (années), taux maximal (%, hors assurance). Vide : pas de prêt. */
+  loanAmount?: number | null;
+  loanYears?: number | null;
+  loanRate?: number | null;
+}
+
+/** Mandat utilisable : adresse et prix renseignés. */
+export const hasPreMandate = (m: PreMandate | null | undefined): m is PreMandate => !!m && m.address.trim().length > 3 && (m.maxPrice ?? 0) > 0;
 
 export const STATUTES_DEFAULTS: SciStatutesInput = {
   name: '', seat: '', duration: 99, taxRegime: 'ir', yearEnd: '12-31', partners: [], nominal: 10, managers: [], managerPaid: false,
@@ -440,6 +457,8 @@ export function buildStatutes(i: SciStatutesInput, opts: { occulted?: boolean; e
   const thirdIdentity = (t: ThirdManager) => `${personName(t)}, ${agree(t.civility, 'né', 'née')} le ${frDate(t.birthDate)} à ${t.birthPlace.trim()}, de nationalité ${t.nationality.trim() || 'française'}, demeurant ${home(t)}`;
   const third = i.thirdManager && managers.includes(personName(i.thirdManager)) ? i.thirdManager : null;
   const companyManagers = i.partners.filter((x) => isCompany(x) && managers.includes(fullName(x)));
+  const partnerManagers = i.partners.filter((x) => managers.includes(fullName(x)));
+  const mandate = hasPreMandate(i.preMandate) ? i.preMandate : null;
   const sp = spouses(i);
   const borrow = i.borrowLimit > 0
     ? (i.borrowBasis === 'encours'
@@ -478,7 +497,7 @@ export function buildStatutes(i: SciStatutesInput, opts: { occulted?: boolean; e
       ] },
     ]),
     art('Dénomination', [p(`La dénomination de la société est « ${name} ». Dans tous les actes et documents émanant de la société, la dénomination est précédée ou suivie des mots « société civile immobilière » ou des initiales « SCI » et de l’indication du capital social.`)]),
-    art('Siège social', [p(`Le siège social est fixé au ${i.seat.trim()}. Il peut être transféré en tout autre lieu par décision de la gérance, sous réserve de ratification par la plus prochaine décision collective ordinaire des associés.`)]),
+    art('Siège social', [p(`Le siège social est fixé au ${i.seat.trim()}. Il peut être transféré en tout autre lieu par décision de la gérance, sous réserve de ratification par la plus prochaine décision collective ordinaire des associés. La gérance est habilitée à modifier les statuts en conséquence, sous réserve de la même ratification.`)]),
     art('Durée', [p(`La durée de la société est fixée à ${i.duration} années à compter de son immatriculation au registre du commerce et des sociétés, sauf dissolution anticipée ou prorogation.`)]),
     art('Apports', [
       ...(cashFull > 0 ? [p(`Les associés apportent à la société, en pleine propriété, les sommes en numéraire suivantes, soit au total ${eur(cashFull)} :`),
@@ -509,6 +528,7 @@ export function buildStatutes(i: SciStatutesInput, opts: { occulted?: boolean; e
         projet ? 'Les parts rémunérant l’apport en nature seront libérées à la signature de l’acte authentique d’apport.' : '',
       ].filter(Boolean).join(' ')),
       p('Le capital peut être augmenté ou réduit par décision collective extraordinaire des associés.'),
+      p('En cas d’augmentation de capital en numéraire, chaque associé a un droit de préférence à la souscription des parts nouvelles, à proportion de ses parts. Il dispose de trente jours à compter de la notification de l’augmentation pour l’exercer et peut y renoncer par écrit. Les parts non souscrites sont proposées aux autres associés, puis à des tiers agréés dans les conditions prévues à l’article « Cession et transmission des parts ».'),
     ]),
     art('Droits et obligations attachés aux parts', [
       p('Chaque part sociale donne droit à une fraction des bénéfices et de l’actif social proportionnelle au nombre de parts existantes ; elle donne droit à une voix dans les décisions collectives.'),
@@ -534,6 +554,7 @@ export function buildStatutes(i: SciStatutesInput, opts: { occulted?: boolean; e
     art('Retrait d’un associé', [p('Un associé peut se retirer totalement ou partiellement de la société avec l’autorisation des autres associés donnée par décision collective extraordinaire, ou pour justes motifs par décision de justice (art. 1869 du Code civil). Il a droit au remboursement de la valeur de ses parts, fixée à défaut d’accord conformément à l’article 1843-4.')]),
     art('Gérance', [
       p(`La société est administrée par un ou plusieurs gérants, associés ou non, personnes physiques ou morales. Les gérants sont nommés et révoqués par décision des associés représentant plus de la moitié des parts sociales, quelle que soit la majorité prévue pour les décisions extraordinaires (art. 1846 et 1851 du Code civil). ${managers.length > 1 ? 'Les premiers gérants sont' : 'Le premier gérant est'} : ${managers.join(', ')}, ${managers.length > 1 ? 'nommés' : third ? agree(third.civility, 'nommé', 'nommée') : 'nommé'} pour une durée indéterminée.`),
+      ...(partnerManagers.length ? [p(`${partnerManagers.map((x) => (isCompany(x) ? `${fullName(x)}, par son représentant,` : fullName(x))).join(', ')} ${partnerManagers.length > 1 ? 'déclarent' : 'déclare'} accepter les fonctions de gérant et n’être ${partnerManagers.length > 1 ? 'frappés' : agree(partnerManagers[0]!.civility, 'frappé', 'frappée')} d’aucune incompatibilité ni interdiction de les exercer.`)] : []),
       ...(third ? [p(`${thirdIdentity(third)}, gérant non associé, ${agree(third.civility, 'fils', 'fille')} de ${third.fatherName.trim()} et ${/^[aeiouyhâéèêîïôûAEIOUYHÂÉÈÊÎÏÔÛ]/.test(third.motherName.trim()) ? 'd’' : 'de '}${third.motherName.trim()}, déclare accepter ces fonctions et n’être ${agree(third.civility, 'frappé', 'frappée')} d’aucune incompatibilité ni interdiction de les exercer.`)] : []),
       p('Lorsque le gérant est une personne morale, ses dirigeants sont soumis aux mêmes conditions et obligations et encourent les mêmes responsabilités civile et pénale que s’ils étaient gérants en leur nom propre (art. 1847 du Code civil). Tout changement de son représentant légal est notifié sans délai à la société et aux associés. Le gérant personne morale ne peut prendre les décisions réservées à la collectivité des associés.'),
       ...(companyManagers.length ? [p(`${companyManagers.map((x) => `${fullName(x)} est représentée dans ses fonctions de gérant par ${x.company!.representative.trim()}, ${x.company!.representativeRole.trim()}`).join(' ; ')}.`)] : []),
@@ -541,14 +562,16 @@ export function buildStatutes(i: SciStatutesInput, opts: { occulted?: boolean; e
       ...(managers.length > 1 ? [p('En cas de pluralité de gérants, chacun peut accomplir seul les actes de gestion courante. Les actes énumérés à l’alinéa suivant sont signés conjointement par tous les gérants. L’opposition formée par un gérant aux actes d’un autre gérant est sans effet à l’égard des tiers, sauf s’il est établi qu’ils en ont eu connaissance (art. 1849) ; en cas de désaccord entre les gérants, la question est soumise aux associés, qui statuent par décision collective ordinaire.')] : []),
       p(`À titre de mesure d’ordre interne, inopposable aux tiers, le gérant ne peut, sans y avoir été autorisé par une décision collective extraordinaire : acquérir, vendre, échanger ou apporter un immeuble ; ${borrow} ; se porter caution au nom de la société.`),
       p(i.managerPaid ? 'Le gérant peut recevoir une rémunération, dont le montant et les modalités sont fixés par une décision collective ordinaire distincte. Il a droit en outre au remboursement de ses frais sur justificatifs.' : 'Les fonctions de gérant sont exercées à titre gratuit ; le gérant a droit au remboursement de ses frais sur justificatifs.'),
+      p('Le gérant peut, sous sa responsabilité, déléguer par écrit une partie de ses pouvoirs à toute personne de son choix, pour une ou plusieurs opérations déterminées et une durée limitée. La délégation ne peut porter sur une décision réservée aux associés.'),
       p('Si la révocation du gérant est décidée sans juste motif, elle peut donner lieu à des dommages et intérêts (art. 1851 du Code civil). Le gérant peut démissionner en prévenant les associés au moins trois mois à l’avance.'),
+      p('Les fonctions de gérant prennent fin par le décès, l’incapacité, la démission ou la révocation et, pour une personne morale, par sa dissolution. Si la société se trouve dépourvue de gérant, tout associé peut réunir les associés afin d’en nommer un nouveau ou, à défaut, demander au président du tribunal, statuant sur requête, la désignation d’un mandataire chargé de les réunir. La nomination est décidée par les associés représentant plus de la moitié des parts sociales.'),
     ]),
     art('Décisions collectives', [
-      p('Les décisions collectives sont prises en assemblée, par consultation écrite ou par un acte signé de tous les associés. L’assemblée est convoquée par la gérance quinze jours au moins avant sa réunion, par lettre recommandée avec demande d’avis de réception, avec l’ordre du jour et le texte des résolutions. La convocation peut être faite par courrier électronique aux associés qui l’ont accepté au préalable par écrit, avec demande d’accusé de réception. Les associés peuvent participer par visioconférence. Tout associé peut se faire représenter par un autre associé ou par son conjoint.'),
+      p('Les décisions collectives sont prises en assemblée, par consultation écrite ou par un acte signé de tous les associés. L’assemblée est convoquée par la gérance quinze jours au moins avant sa réunion, par lettre recommandée avec demande d’avis de réception, avec l’ordre du jour et le texte des résolutions. La convocation peut être faite par courrier électronique aux associés qui l’ont accepté au préalable par écrit, avec demande d’accusé de réception. Les associés peuvent participer par visioconférence. Tout associé peut se faire représenter par un autre associé ou par son conjoint. L’assemblée peut toutefois se réunir sur convocation verbale et sans délai si tous les associés, ainsi que les usufruitiers et nus-propriétaires, sont présents ou représentés et acceptent de délibérer.'),
       p('En cas de consultation écrite, la gérance adresse à chaque associé, dans les mêmes formes, le texte des résolutions et les documents utiles. Les associés disposent de quinze jours à compter de la réception pour émettre leur vote par écrit ; l’associé qui n’a pas répondu dans ce délai est considéré comme s’étant abstenu.'),
       p('Sont qualifiées d’ordinaires les décisions relatives à l’approbation des comptes, à l’affectation des résultats, à la nomination, la révocation et la rémunération des gérants, et toutes celles qui ne modifient pas les statuts. Elles sont adoptées par un ou plusieurs associés représentant plus de la moitié des parts sociales.'),
       p(`Sont qualifiées d’extraordinaires les décisions modifiant les statuts, l’agrément des cessions, les opérations soumises à autorisation au titre de l’article « Gérance », la dissolution anticipée et la prorogation. Elles sont adoptées ${majorityText}. L’augmentation des engagements d’un associé exige son consentement (art. 1836 du Code civil).`),
-      p('Les décisions sont constatées par des procès-verbaux signés par la gérance et établis sur un registre spécial, coté et paraphé.'),
+      p('Les décisions sont constatées par des procès-verbaux signés par la gérance et établis sur un registre spécial, coté et paraphé, ou tenu sous forme électronique. Dans ce dernier cas, ils sont datés de façon électronique et signés au moyen d’une signature électronique répondant aux exigences réglementaires. Les copies et extraits sont valablement certifiés conformes par un gérant ou, pendant la liquidation, par un liquidateur.'),
     ]),
     art('Information des associés', [p('Les associés ont le droit d’obtenir, au moins une fois par an, communication des livres et documents sociaux et de poser par écrit des questions sur la gestion sociale, auxquelles il doit être répondu par écrit dans le délai d’un mois (art. 1855 du Code civil).')]),
     art('Exercice social et comptes', [
@@ -566,8 +589,13 @@ export function buildStatutes(i: SciStatutesInput, opts: { occulted?: boolean; e
     art('Comptes courants d’associés', [p(`Avec l’accord de la gérance, les associés peuvent mettre à la disposition de la société les sommes dont celle-ci a besoin, en compte courant. Sauf convention particulière, ces sommes ne portent pas intérêt et sont remboursables à tout moment, sous réserve d’un préavis de ${i.currentAccountNotice} mois adressé à la gérance et dans la limite de la trésorerie disponible. La trésorerie disponible s’entend des sommes figurant sur les comptes de la société, déduction faite des dettes exigibles et des échéances d’emprunt et charges à payer dans les trois mois qui suivent.`)]),
     art('Dissolution et liquidation', [p('La société est dissoute à l’arrivée de son terme, sauf prorogation, par décision collective extraordinaire ou pour toute autre cause prévue par la loi. La dissolution n’intervient pas par le décès, l’incapacité ou la faillite personnelle d’un associé. La liquidation est faite par un ou plusieurs liquidateurs nommés par décision collective ordinaire. Après remboursement du nominal des parts, le boni de liquidation est réparti entre les associés à proportion de leurs parts. Pour les parts démembrées, le remboursement du nominal et le boni sont versés dans les conditions prévues à l’article « Droits et obligations attachés aux parts ».')]),
     art('Contestations', [p('Les contestations entre les associés, ou entre la société et les associés, relatives aux affaires sociales pendant la durée de la société ou de sa liquidation, font d’abord l’objet d’une tentative de règlement amiable, au besoin par la désignation d’un médiateur choisi d’un commun accord. À défaut d’accord dans un délai de deux mois à compter de la demande de l’une des parties, elles sont soumises aux tribunaux compétents du ressort du siège social.')]),
-    art('Personnalité morale et actes antérieurs à l’immatriculation', [p(`La société jouit de la personnalité morale à compter de son immatriculation au registre du commerce et des sociétés. ${annexe.length ? 'Les actes accomplis pour son compte avant l’immatriculation figurent dans un état annexé aux présents statuts, dont la signature emporte reprise de ces engagements par la société dès son immatriculation (art. 1843 du Code civil).' : 'Aucun acte n’a été accompli pour son compte avant la signature des présentes.'} La gérance est en outre autorisée à prendre, pour le compte de la société en formation, les engagements nécessaires aux formalités de constitution ; ces engagements seront soumis à l’approbation des associés.`)]),
-    art('Frais et formalités', [p('Les frais de constitution sont pris en charge par la société. Tous pouvoirs sont donnés au porteur d’un original des présentes, ainsi qu’à la gérance, pour accomplir les formalités de publicité, de dépôt et d’immatriculation, notamment auprès du guichet unique des formalités des entreprises, et pour déclarer les bénéficiaires effectifs de la société.')]),
+    art('Personnalité morale et actes antérieurs à l’immatriculation', [p(`La société jouit de la personnalité morale à compter de son immatriculation au registre du commerce et des sociétés. ${annexe.length ? 'Les actes accomplis pour son compte avant l’immatriculation figurent dans un état annexé aux présents statuts, dont la signature emporte reprise de ces engagements par la société dès son immatriculation (art. 1843 du Code civil).' : 'Aucun acte n’a été accompli pour son compte avant la signature des présentes.'} La gérance est en outre autorisée à prendre, pour le compte de la société en formation, les engagements nécessaires aux formalités de constitution ; ces engagements seront soumis à l’approbation des associés.`),
+      ...(mandate ? [p(`Les associés donnent mandat à ${managers.join(' et ')} de prendre, au nom et pour le compte de la société en formation, entre la signature des présents statuts et l’immatriculation, les engagements suivants : signer l’avant-contrat portant sur le bien situé ${mandate.address.trim()}, au prix maximum de ${eur(mandate.maxPrice!)}${(mandate.loanAmount ?? 0) > 0 ? ` ; demander et accepter un prêt d’un montant maximum de ${eur(mandate.loanAmount!)}${(mandate.loanYears ?? 0) > 0 ? `, sur une durée maximale de ${fr(mandate.loanYears!)} ans` : ''}${(mandate.loanRate ?? 0) > 0 ? ` et à un taux maximal de ${String(mandate.loanRate).replace('.', ',')} % hors assurance` : ''}` : ''} ; souscrire l’assurance de ce bien. L’immatriculation de la société emporte reprise de ces engagements par la société (art. 1843 du Code civil et art. 6 du décret n° 78-704 du 3 juillet 1978).`)] : []),
+    ]),
+    art('Frais et formalités', [
+      p('Les frais de constitution sont pris en charge par la société. Tous pouvoirs sont donnés au porteur d’un original des présentes, ainsi qu’à la gérance, pour accomplir les formalités de publicité, de dépôt et d’immatriculation, notamment auprès du guichet unique des formalités des entreprises, et pour déclarer les bénéficiaires effectifs de la société.'),
+      p('Lors de la première mise à jour des statuts suivant l’immatriculation, la gérance peut supprimer les mentions relatives au premier gérant, aux actes antérieurs à l’immatriculation et aux formalités de constitution, sans décision particulière des associés.'),
+    ]),
     { title: 'Signatures', blocks: [
       // version électronique, sur le modèle des actes signés en ligne : date de la dernière signature inscrite après
       // « Fait à …, le », mentions imprimées sous chaque signature, paraphe de chaque signataire sur chaque page
@@ -575,7 +603,7 @@ export function buildStatutes(i: SciStatutesInput, opts: { occulted?: boolean; e
         { t: 'signdate' as const, text: `Fait à ${i.signPlace.trim()}, le` },
       ] : [
       p(`Fait à ${i.signPlace.trim()}, le ${frDate(i.signDate)}, en ${i.partners.length + 2} originaux, dont un pour chaque associé, un pour le dépôt au registre et un pour les archives de la société.`),
-      p(`Chaque associé fait précéder sa signature de la mention manuscrite « Bon pour acceptation des présents statuts ».${third ? ' Le gérant non associé fait précéder la sienne de la mention « Bon pour acceptation des fonctions de gérant ».' : ''}${sp.length ? ' Le conjoint intervenant fait précéder la sienne de la mention « Bon pour renonciation à la qualité d’associé ».' : ''}`),
+      p(`Chaque associé fait précéder sa signature de la mention manuscrite « Bon pour acceptation des présents statuts »${partnerManagers.length ? ', complétée pour l’associé gérant par « et des fonctions de gérant »' : ''}.${third ? ' Le gérant non associé fait précéder la sienne de la mention « Bon pour acceptation des fonctions de gérant ».' : ''}${sp.length ? ' Le conjoint intervenant fait précéder la sienne de la mention « Bon pour renonciation à la qualité d’associé ».' : ''}`),
       ]),
       { t: 'sign', parties: [
         ...i.partners.map((x) => (isCompany(x) ? `${fullName(x)}, représentée par ${x.company!.representative.trim()}, ${x.company!.representativeRole.trim()}` : fullName(x))),
