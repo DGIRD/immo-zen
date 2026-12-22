@@ -813,6 +813,34 @@ async function main() {
     await page.getByText('SCI Les Tilleuls').first().waitFor();
     await page.getByRole('button', { name: 'Ouvrir' }).first().click();
     await page.getByText('Bonjour, le siège au domicile convient-il ?').waitFor();
+    // lien des e-mails au support : le dossier s'ouvre directement, sur l'annonce légale
+    const dossierId = (await page.locator('.sci-admin-detail').getAttribute('id'))!.replace('dossier-', '');
+    await page.goto(url + '#/tableau-de-bord');
+    await page.goto(url + `#/admin?onglet=dossiers&dossier=${dossierId}`);
+    await page.getByRole('heading', { name: 'Annonce légale' }).waitFor();
+    await page.getByText('Bonjour, le siège au domicile convient-il ?').waitFor();
+    // dossier pour le guichet unique : fiche, annonce et pièces en un zip
+    const [zipDl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Dossier INPI (zip)' }).click()]);
+    assert.match(zipDl.suggestedFilename(), /^dossier-inpi-sci-les-tilleuls\.zip$/);
+    const zipBytes = await readFile((await zipDl.path())!);
+    assert.equal(zipBytes.subarray(0, 2).toString(), 'PK', 'archive zip');
+    // pièce refusée : motif envoyé au client, qui en dépose une nouvelle version sur le dossier envoyé
+    const siegeLi = page.locator('.sci-admin-detail li', { hasText: 'Justificatif d’occupation du siège' });
+    await siegeLi.getByRole('button', { name: 'Refuser' }).click();
+    await page.getByLabel('Motif du refus (envoyé au client)').fill('Facture de plus de 3 mois.');
+    await page.getByRole('button', { name: 'Refuser la pièce' }).click();
+    await page.getByText('Pièce refusée : client prévenu, nouveau dépôt possible.').first().waitFor();
+    await siegeLi.getByText(/refusée : Facture de plus de 3 mois/).waitFor();
+    await page.goto(url + '#/creer-sci');
+    await frise.getByRole('button', { name: /Envoi du dossier à Immo-Zen/ }).click();
+    const siegeClient = page.locator('.sci-pieces li', { hasText: 'Justificatif d’occupation du siège' });
+    await siegeClient.getByText(/Pièce refusée par Immo-Zen : Facture de plus de 3 mois/).waitFor();
+    const [redepot] = await Promise.all([page.waitForEvent('filechooser'), siegeClient.getByRole('button', { name: 'Remplacer' }).click()]);
+    await redepot.setFiles({ name: 'facture-recente.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
+    await page.getByText('Nouvelle pièce transmise à Immo-Zen.').first().waitFor();
+    await siegeClient.getByText(/Pièce refusée par Immo-Zen/).waitFor({ state: 'detached' });
+    await page.goto(url + `#/admin?onglet=dossiers&dossier=${dossierId}`);
+    await page.getByRole('heading', { name: 'Annonce légale' }).waitFor();
     await page.getByLabel('Répondre au client (envoyé par e-mail)').fill('Oui, c’est possible pour une SCI.');
     await page.getByRole('button', { name: 'Envoyer la réponse' }).click();
     await page.getByText('Réponse envoyée au client.').first().waitFor();

@@ -25,4 +25,6 @@ select tests.ok((select count(*) = 1 from public.email_outbox where dedupe_key =
   and subject like '[Trace SCI] SCI Signée : Statuts de SCI Signée signé%' and to_emails = array[(select support_email from public.app_config limit 1)]), 'document signé : trace envoyée au support');
 select tests.ok((select kind = 'bail' from public.sign_requests where sci_dossier_id is null limit 1) is not false, 'procédures existantes : baux par défaut');
 
+select tests.ok((select bool_and(body_text like '%#/admin?onglet=dossiers&dossier=%') from public.email_outbox where dedupe_key like 'sci_message:%' and reply_to is not null), 'message du client : lien direct vers le dossier');
+
 select 'Tests SQL signature des documents de SCI passés' as fin;

@@ -9,6 +9,7 @@ import { planPrice } from './Subscription.tsx';
 import { TIERS, tierDef, type TierCode } from '../domain/plans.ts';
 import { MarketAdmin } from './MarketAdmin.tsx';
 import { SciDossiersAdmin } from './SciDossiersAdmin.tsx';
+import { useRoute } from '../ui/router.ts';
 
 const TIER_OPTIONS = TIERS.map((t) => [t.code, t.label] as const);
 
@@ -17,7 +18,9 @@ const LEAD_STATUS: [Lead['status'], string][] = [['nouveau', 'Nouveau'], ['conta
 
 export function AdminPage() {
   const { platform, refreshPlatform, repo, notify } = useStore();
-  const [tab, setTab] = useState<Tab>('comptes');
+  // lien direct (e-mails au support) : #/admin?onglet=dossiers&dossier=<id>
+  const query = useRoute().query;
+  const [tab, setTab] = useState<Tab>(() => (query.get('onglet') === 'dossiers' ? 'dossiers' : 'comptes'));
   const run = useCallback(async <T,>(fn: () => Promise<T>, ok?: string): Promise<T | null> => {
     try { const r = await fn(); if (ok) notify(ok); return r; } catch (e) { notify(describeError(e), 'error'); return null; }
   }, [notify]);

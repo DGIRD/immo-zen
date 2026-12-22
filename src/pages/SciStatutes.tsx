@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePlan, useStore } from '../data/store.tsx';
 import { describeError } from '../data/repo.ts';
 import { isAndroidApp } from '../domain/androidApp.ts';
@@ -11,7 +11,7 @@ import {
   type Approval, type CompanyPartner, type Controller, type DismemberedLot, type Majority, type MaritalStatus, type Partner, type ThirdManager,
 } from '../domain/sciStatutes.ts';
 import {
-  beneficialOwners, confidentialAddresses, doneFromServer, dossierErrors, dossierProgress, dossierSheet, dossierSteps, managerPeople, migratePieceKeys, missingBeforeSigning, nonConvictionDeclaration, powerOfAttorney, requiredPieces, SEAT_LABELS,
+  beneficialOwners, confidentialAddresses, doneFromServer, dossierErrors, dossierProgress, dossierSheet, dossierSteps, managerPeople, migratePieceKeys, fingerprint, missingBeforeSigning, nonConvictionDeclaration, powerOfAttorney, requiredPieces, SEAT_LABELS,
   type Piece, type SciDossier, type SeatType, type StepKey,
 } from '../domain/sciDossier.ts';
 import { SCI_STATUS_LABELS, type SciDossierRow, type SciMessage, type SciPiece } from '../data/sciDossiers.ts';
@@ -27,6 +27,7 @@ import { RECEIPT_MAX_BYTES, type ReceiptMedia } from '../../supabase/functions/_
 import { base64, shrinkImage } from './rental/receiptRead.ts';
 import { useSignRequests } from './esign/SignRequests.tsx';
 import { SciESign } from './SciESign.tsx';
+import { checkablePiece, checkPiece, checkSummary, type PieceCheck } from '../domain/pieceCheck.ts';
 
 /** Début d'activité proposé : délai habituel entre le questionnaire et l'immatriculation (signature, annonce, greffe). */
 const START_DELAY_DAYS = 21;
@@ -67,9 +68,14 @@ function Errors({ list }: { list?: string[] }) {
 
 /**
  * Lecture automatique d'une pièce (photo ou PDF) : pièce d'identité ou justificatif de domicile pour une personne, Kbis pour
- * une société. Le document est lu puis oublié (il n'est pas rangé : les pièces se déposent à l'étape « Envoi du dossier »).
+ * une société. Une pièce d'identité lue pour un associé ou le gérant est aussi rangée comme pièce du dossier (KeepIdentity) ;
+ * les autres documents sont lus puis oubliés.
  */
-function PieceReader({ kbis, onRead }: { kbis?: boolean; onRead: (p: PieceData) => void }) {
+/** Pièce d'identité lue pour remplir le formulaire : gardée comme pièce du dossier (clé id-<nom>), sans second dépôt. */
+const KeepIdentity = createContext<((key: string, file: File) => void) | null>(null);
+const IDENTITY_TYPES = ['carte_identite', 'passeport', 'titre_sejour'];
+
+function PieceReader({ kbis, onRead }: { kbis?: boolean; onRead: (p: PieceData, file: File) => void }) {
   const { repo } = useStore();
   const ref = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<{ busy?: boolean; msg?: string; warn?: boolean }>({});
@@ -85,7 +91,7 @@ function PieceReader({ kbis, onRead }: { kbis?: boolean; onRead: (p: PieceData) 
       if (!kbis && p.type === 'kbis') { setState({ msg: 'C’est un Kbis : déposez-le dans la fiche de la société associée. Rien n’a été rempli.', warn: true }); return; }
       const found = pieceFound(p);
       if (!found.length) { setState({ msg: 'Aucune information lue sur ce document : remplissez les champs à la main.', warn: true }); return; }
-      onRead(p);
+      onRead(p, f);
       setState({ msg: `Rempli depuis le document : ${found.join(', ')}. Vérifiez chaque champ avant de continuer.` });
     } catch (e) {
       setState({ msg: describeError(e), warn: true });
@@ -105,13 +111,20 @@ function PieceReader({ kbis, onRead }: { kbis?: boolean; onRead: (p: PieceData) 
   );
 }
 
-function IdentityFields({ p, onChange, filiation, address = true }: {
+function IdentityFields({ p, onChange, filiation, address = true, nameOf }: {
   p: { civility: Partner['civility']; firstName: string; lastName: string; birthName?: string; birthDate: string; birthPlace: string; nationality: string; address: string; fatherName?: string; motherName?: string; hideAddress?: boolean };
   onChange: (patch: Partial<ThirdManager>) => void; filiation?: boolean; address?: boolean;
+  /** Nom de la personne une fois la pièce lue (clé de sa pièce d'identité dans le dossier). */
+  nameOf?: (patch: Partial<ThirdManager>) => string;
 }) {
+  const keep = useContext(KeepIdentity);
   return (
     <div className="grid">
-      <PieceReader onRead={(x) => { const patch = identityPatch(x); if (!address) delete patch.address; onChange(patch); }} />
+      <PieceReader onRead={(x, file) => {
+        const patch = identityPatch(x); if (!address) delete patch.address; onChange(patch);
+        const name = nameOf?.(patch).trim();
+        if (keep && name && IDENTITY_TYPES.includes(x.type)) keep(`id-${name}`, file);
+      }} />
       <Select label="Civilité" value={p.civility} onChange={(v) => onChange({ civility: v ?? 'M.' })} options={[['M.', 'M.'], ['Mme', 'Mme']]} />
       <TextInput label="Prénom" value={p.firstName} onChange={(v) => onChange({ firstName: v })} maxLength={80} hint="Tous les prénoms, comme sur la pièce d’identité." />
       <TextInput label="Nom" value={p.lastName} onChange={(v) => onChange({ lastName: v })} maxLength={80} />
@@ -187,7 +200,7 @@ function PartnerFields({ p, k, onChange, onRemove }: { p: Partner; k: number; on
         </div>
       ) : (
         <>
-          <IdentityFields p={p} onChange={(patch) => onChange(patch as Partial<Partner>)} />
+          <IdentityFields p={p} onChange={(patch) => onChange(patch as Partial<Partner>)} nameOf={(patch) => fullName({ ...p, ...(patch as Partial<Partner>) })} />
           <div className="grid">
             <Select label="Situation familiale" value={p.marital} onChange={(v) => onChange({ marital: (v ?? 'celibataire') as MaritalStatus })} options={Object.entries(MARITAL_LABELS) as [MaritalStatus, string][]} />
             {(p.marital === 'marie_communaute' || p.marital === 'marie_separation' || p.marital === 'pacse') && (
@@ -416,6 +429,7 @@ export function SciStatutesPage() {
     return () => { live = false; };
   }, [d.serverId, api, back]); // eslint-disable-line react-hooks/exhaustive-deps
   const sent = !!row && row.status !== 'brouillon';
+  const refusedKeys = sent ? Object.keys(row?.refused ?? {}) : [];
 
   // signatures électroniques des documents du dossier ; un document signé par tous devient la pièce du dossier
   const signs = useSignRequests();
@@ -541,9 +555,54 @@ export function SciStatutesPage() {
     try {
       const doc = await upload(file, { title: `${d.name.trim() || 'SCI'} – ${label}`.slice(0, 200), category: key.startsWith('id-') ? 'identite' : 'autre', notes: 'Pièce du dossier de création de SCI.' });
       if (!doc) return;
-      const x = { ...d, pieceDocs: { ...(d.pieceDocs ?? {}), [key]: { doc: doc.id, path: doc.storage_path, title: doc.title } }, savedAt: Date.now() };
+      const print = docPrint(key);
+      const x = { ...d, pieceDocs: { ...(d.pieceDocs ?? {}), [key]: { doc: doc.id, path: doc.storage_path, title: doc.title } }, ...(print ? { signPrints: { ...(d.signPrints ?? {}), [key]: print } } : {}), savedAt: Date.now() };
       setD(x); sync(x);
+      if (sent && row?.refused?.[key]) {
+        // pièce refusée par Immo-Zen : nouvelle version transmise au dossier envoyé (support prévenu)
+        const check = checkablePiece(key) ? await autoCheck(key, doc.id, file) : undefined;
+        setRow(await api.replacePiece(row.id, key, { doc: doc.id, path: doc.storage_path, title: doc.title, ...(check ? { check } : {}) }));
+        notify('Nouvelle pièce transmise à Immo-Zen.');
+      } else if (checkablePiece(key)) void autoCheck(key, doc.id, file);
+    } catch (e) { notify(describeError(e), 'error');
     } finally { setBusy(false); setPieceKey(null); if (pieceRef.current) pieceRef.current.value = ''; }
+  }
+
+  /** Pièce d'identité lue pour remplir le formulaire : rangée aussi comme pièce du dossier, si aucune n'est encore déposée pour cette personne. */
+  async function keepIdentity(key: string, file: File) {
+    if (sent || d.pieceDocs?.[key]) return;
+    try {
+      const doc = await upload(file, { title: `${d.name.trim() || 'SCI'} – Pièce d’identité de ${key.slice(3)}`.slice(0, 200), category: 'identite', notes: 'Pièce du dossier de création de SCI.' });
+      if (!doc) return;
+      setD((cur) => {
+        if (cur.pieceDocs?.[key]) return cur;
+        const x = { ...cur, pieceDocs: { ...(cur.pieceDocs ?? {}), [key]: { doc: doc.id, path: doc.storage_path, title: doc.title } }, savedAt: Date.now() };
+        sync(x); return x;
+      });
+      notify('Pièce d’identité ajoutée au dossier : inutile de la déposer de nouveau.');
+      void autoCheck(key, doc.id, file);
+    } catch (e) { notify(describeError(e), 'error'); }
+  }
+
+  /** Contrôle automatique de la pièce déposée (lecture assistée) : résultat gardé avec la pièce, relu par Immo-Zen. */
+  async function autoCheck(key: string, docId: string, f: File): Promise<PieceCheck> {
+    const today = new Date().toISOString().slice(0, 10);
+    let check: PieceCheck;
+    try {
+      const pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+      const file = pdf ? f : await shrinkImage(f);
+      if (!file || file.size > RECEIPT_MAX_BYTES) throw new Error('illisible');
+      const p = await repo.platform.readPiece({ data: await base64(file), media_type: pdf ? 'application/pdf' : (file.type || 'image/jpeg') as ReceiptMedia });
+      check = checkPiece(key, p, { today, seatType: d.seatType, managers: managerPeople(d).map((g) => g.name) });
+    } catch { check = { ok: null, notes: ['Lecture automatique impossible : pièce à relire à la main.'], at: today }; }
+    setD((cur) => {
+      const piece = cur.pieceDocs?.[key];
+      if (!piece || piece.doc !== docId) return cur;
+      const x = { ...cur, pieceDocs: { ...(cur.pieceDocs ?? {}), [key]: { ...piece, check } }, savedAt: Date.now() };
+      sync(x); return x;
+    });
+    if (check.ok === false) notify(`Pièce à vérifier : ${check.notes.join(' ')}`, 'error');
+    return check;
   }
 
   function openPiece(p: SciPiece) {
@@ -559,9 +618,21 @@ export function SciStatutesPage() {
     return null;
   }
 
+  /** Empreinte du texte d'un document Immo-Zen (version papier) : change dès qu'une information du dossier qu'il reprend change. */
+  function docPrint(key: string): string | null {
+    const doc = key === 'statuts' ? (d.mode === 'modele' ? buildStatutes(d) : null)
+      // pouvoir et déclaration : demandés dès la gérance, avant le lieu de signature, qui ne les rend pas périmés
+      : key === 'pouvoir' ? powerOfAttorney({ ...d, signPlace: '' })
+      : key.startsWith('dnc-') ? nonConvictionDeclaration({ ...d, signPlace: '' }, key.slice(4)) : null;
+    return doc ? fingerprint(JSON.stringify([doc.title, doc.subtitle, doc.sections])) : null;
+  }
+  /** Document signé (ou en signature) dont le texte ne correspond plus au dossier. */
+  const outdated = (key: string) => !sent && !!d.signPrints?.[key] && d.signPrints[key] !== docPrint(key);
+  const markSigned = (key: string) => setD((cur) => { const p = docPrint(key); if (!p) return cur; const x = { ...cur, signPrints: { ...(cur.signPrints ?? {}), [key]: p }, savedAt: Date.now() }; sync(x); return x; });
+
   /** Signature électronique d'un document fourni par Immo-Zen (statuts types, pouvoir, déclaration du gérant). */
   function esign(key: string) {
-    const common = { ensureSaved, ownerName: d.name.trim() || 'SCI en formation', emails: d.signerEmails ?? {}, requests: signReqs, reload: () => void signs.reload(),
+    const common = { outdated: outdated(key), onCreated: () => markSigned(key), ensureSaved, ownerName: d.name.trim() || 'SCI en formation', emails: d.signerEmails ?? {}, requests: signReqs, reload: () => void signs.reload(),
       onEmails: (m: Record<string, string>) => setD((cur) => { const x = { ...cur, signerEmails: { ...(cur.signerEmails ?? {}), ...m }, savedAt: Date.now() }; sync(x); return x; }), disabled: busy || sent };
     if (key === 'statuts') {
       if (d.mode !== 'modele' || d.partners.some((p) => p.inKind)) return null;
@@ -585,11 +656,14 @@ export function SciStatutesPage() {
         <ul className="sci-pieces">
           {pieces.map((x) => (
             <li key={x.key} className={have[x.key] ? 'ok' : ''}>
-              <div><strong>{x.label}</strong>{x.optional ? <span className="muted small"> (facultatif)</span> : !have[x.key] && <span className="field-error small"> (obligatoire)</span>}{x.detail && <p className="small muted">{x.detail}</p>}</div>
+              <div><strong>{x.label}</strong>{x.optional ? <span className="muted small"> (facultatif)</span> : !have[x.key] && <span className="field-error small"> (obligatoire)</span>}{x.detail && <p className="small muted">{x.detail}</p>}
+                {have[x.key] && !have[x.key]!.esign && outdated(x.key) && <p className="field-error small" role="alert">Le dossier a été modifié depuis la signature de ce document : il ne correspond plus. Téléchargez la version à jour, faites-la signer et déposez-la à la place.</p>}
+                {row?.refused?.[x.key] && <p className="field-error small" role="alert">Pièce refusée par Immo-Zen : {row.refused[x.key]!.reason} Déposez une nouvelle version.</p>}
+                {have[x.key]?.check && <p className={`small ${have[x.key]!.check!.ok === false ? 'field-error' : 'muted'}`}>{have[x.key]!.check!.ok ? '✓ Contrôle automatique : conforme' : checkSummary(have[x.key]!.check)}</p>}</div>
               <div className="row">
                 {template(x)}
                 {have[x.key] && <><span className="pill pill-ok">Déposée</span><Button size="sm" variant="ghost" onClick={() => openPiece(have[x.key]!)}>Ouvrir</Button></>}
-                <Button size="sm" disabled={busy || sent} onClick={() => { setPieceKey(x.key); pieceRef.current?.click(); }}>{have[x.key] ? 'Remplacer' : 'Déposer'}</Button>
+                <Button size="sm" disabled={busy || (sent && !row?.refused?.[x.key])} onClick={() => { setPieceKey(x.key); pieceRef.current?.click(); }}>{have[x.key] ? 'Remplacer' : 'Déposer'}</Button>
               </div>
               {(!have[x.key] || have[x.key]!.esign) && x.key !== 'statuts' && esign(x.key)}
             </li>
@@ -752,7 +826,7 @@ export function SciStatutesPage() {
         {d.thirdManager && (
           <fieldset className="partner">
             <legend>Gérant non associé</legend>
-            <IdentityFields p={d.thirdManager} filiation onChange={(patch) => {
+            <IdentityFields p={d.thirdManager} filiation nameOf={(patch) => personName({ ...d.thirdManager!, ...patch })} onChange={(patch) => {
               const t = { ...d.thirdManager!, ...patch };
               const old = personName(d.thirdManager!);
               set({ thirdManager: t, managers: [...d.managers.filter((m) => m !== old), personName(t)] });
@@ -912,8 +986,9 @@ export function SciStatutesPage() {
     case 'envoi': {
       const missing = requiredPieces(d).filter((x) => !x.optional && !d.pieceDocs?.[x.key]);
       const statutesReady = !!d.done?.statuts;
-      const blocked = allErrors.length > 0 || missing.length > 0 || !statutesReady || (pending.length > 0 && !isAdmin && d.mode === 'modele');
-      body = sent ? <Tracking row={row!} /> : (
+      const stale = requiredPieces(d).filter((x) => d.pieceDocs?.[x.key] && outdated(x.key));
+      const blocked = allErrors.length > 0 || missing.length > 0 || stale.length > 0 || !statutesReady || (pending.length > 0 && !isAdmin && d.mode === 'modele');
+      body = sent ? <><Tracking row={row!} />{refusedKeys.length > 0 && piecesBlock((x) => refusedKeys.includes(x.key), 'Pièces à remplacer')}</> : (
         <>
           <p>Immo-Zen s’occupe du reste : relecture, publication de l’annonce légale, dépôt au guichet unique en votre nom, réponses au greffe et suivi jusqu’au Kbis. Il ne reste en principe qu’à déposer les statuts signés : les autres pièces ont été demandées au fil des étapes.</p>
           {piecesBlock(() => true, 'Pièces du dossier')}
@@ -927,7 +1002,7 @@ export function SciStatutesPage() {
               ? <Button variant="primary" disabled={busy || blocked} onClick={() => void submitPaid()}>{busy ? 'Envoi…' : 'Envoyer le dossier à Immo-Zen'}</Button>
               : isAndroidApp() ? <p className="muted small">Le paiement se fait depuis le site immo-zen.fr.</p>
               : <Button variant="primary" disabled={busy || blocked} onClick={() => void send()}>{busy ? 'Envoi…' : 'Payer et envoyer le dossier'}</Button>}
-            {blocked && <p className="small muted">{missing.length ? `Pièces manquantes : ${missing.length}.` : ''} {pending.length > 0 && !isAdmin && d.mode === 'modele' ? 'Clauses en cours de validation : envoi possible dès leur validation.' : ''}</p>}
+            {blocked && <p className="small muted">{missing.length ? `Pièces manquantes : ${missing.length}.` : ''} {stale.length ? `Documents à faire signer de nouveau (dossier modifié depuis) : ${stale.map((x) => x.label).join(', ')}.` : ''} {pending.length > 0 && !isAdmin && d.mode === 'modele' ? 'Clauses en cours de validation : envoi possible dès leur validation.' : ''}</p>}
           </div>
         </>
       );
@@ -949,6 +1024,7 @@ export function SciStatutesPage() {
         {d.siren && <p>SIREN : <strong>{d.siren.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')}</strong></p>}
         {d.done?.kbis && <p className="note">🎉 Votre SCI est immatriculée. Ajoutez-la à vos sociétés pour y rattacher vos biens et préparer ses déclarations.</p>}
         <div className="actions-row">
+          {row?.pieces.kbis && <Button onClick={() => openPiece(row.pieces.kbis!)}>Ouvrir le Kbis</Button>}
           <Button variant={d.done?.kbis ? 'primary' : 'secondary'} disabled={!d.name.trim() || already} onClick={() => void addEntity()}>{already ? 'SCI déjà dans vos sociétés' : 'Ajouter la SCI à mes sociétés'}</Button>
         </div>
       </>
@@ -956,7 +1032,7 @@ export function SciStatutesPage() {
   }
 
   return (
-    <>
+    <KeepIdentity.Provider value={(key, file) => void keepIdentity(key, file)}>
       <PageHeader title="Créer une SCI" subtitle="Un dossier guidé de la saisie jusqu’au Kbis : statuts, informations du guichet unique, pièces et formalités." />
       <div className="sci-quick actions-row" role="toolbar" aria-label="Accès rapide au dossier">
         <Button onClick={() => void openContact()}>💬 Contact</Button>
@@ -990,10 +1066,11 @@ export function SciStatutesPage() {
             {requiredPieces(d).filter((x) => d.pieceDocs?.[x.key]).map((x) => <li key={x.key}><span>{x.label}</span><Button size="sm" variant="ghost" onClick={() => openPiece(d.pieceDocs![x.key]!)}>Ouvrir</Button></li>)}
           </ul>
         ) : <p className="muted small">Aucune pièce déposée : elles se déposent au fil des étapes.</p>}
+        {row?.pieces.kbis && <ul className="sci-docs"><li><span>Extrait Kbis de la SCI</span><Button size="sm" variant="ghost" onClick={() => openPiece(row.pieces.kbis!)}>Ouvrir</Button></li></ul>}
         <h3>Reçus d’Immo-Zen</h3>
         {(() => {
           const name = d.name.trim().toLowerCase();
-          const used = new Set(Object.values(d.pieceDocs ?? {}).map((x) => x.doc));
+          const used = new Set([...Object.values(d.pieceDocs ?? {}).map((x) => x.doc), row?.pieces.kbis?.doc]);
           const docs = name ? (data.documents ?? []).filter((x) => !used.has(x.id) && x.title.toLowerCase().includes(name)) : [];
           return docs.length ? <ul className="sci-docs">{docs.map((x) => <li key={x.id}><span>{x.title}</span><Button size="sm" variant="ghost" onClick={() => void openDocument(repo, x).catch((e) => notify(describeError(e), 'error'))}>Ouvrir</Button></li>)}</ul>
             : <p className="muted small">L’attestation de parution de l’annonce légale et le Kbis apparaîtront ici.</p>;
@@ -1006,6 +1083,7 @@ export function SciStatutesPage() {
             {d.savedAt ? <span className="sci-autosave" role="status"> · {savedTo === 'compte' || repo.mode === 'demo' ? 'Enregistré automatiquement' : 'Enregistré sur cet appareil'} à {new Date(d.savedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span> : null}</p>
           <h2 id="sci-step-title">{cur.label}</h2>
           {cur.key !== 'statuts' && cur.phase === 'saisie' && <Errors list={errors[cur.key]} />}
+          {refusedKeys.length > 0 && cur.key !== 'envoi' && <div className="note note-warn" role="alert"><p>Immo-Zen vous demande de remplacer {refusedKeys.length > 1 ? `${refusedKeys.length} pièces` : 'une pièce'} du dossier.</p><Button size="sm" variant="primary" onClick={() => go('envoi')}>Voir et remplacer</Button></div>}
           {sentBack && cur.key === 'envoi' && <p className="note" role="status">Paiement transmis : le dossier part chez Immo-Zen dès que Stripe confirme le paiement (quelques secondes par carte). Vous recevrez un e-mail à chaque étape.</p>}
           {sent && cur.phase === 'saisie' && <p className="note">Dossier envoyé à Immo-Zen : pour corriger une information, écrivez à contact@immo-zen.fr.</p>}
           {body}
@@ -1019,7 +1097,6 @@ export function SciStatutesPage() {
           )}
         </section>
       </div>
-    </>
+    </KeepIdentity.Provider>
   );
 }
-

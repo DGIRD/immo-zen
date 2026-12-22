@@ -45,6 +45,7 @@ select tests.ok((select status = 'envoye' and submitted_at is not null and jsonb
 select tests.ok((select count(*) from public.purchases where user_id = 'e1000000-0000-0000-0000-000000000001') = 2, 'paiement : frais légaux et création enregistrés');
 select tests.ok((select used_for = 'SCI Les Tilleuls' from public.purchases where stripe_session_id = 'cs_sci' and kind = 'creation_sci'), 'création : rattachée à la SCI du dossier');
 select tests.ok((select count(*) from public.email_outbox where dedupe_key = 'sci_dossier:cs_sci') = 1, 'support prévenu');
+select tests.ok((select body_text like '%https://immo-zen.fr/app/#/admin?onglet=dossiers&dossier=e1d00000-0000-0000-0000-000000000001%' from public.email_outbox where dedupe_key = 'sci_dossier:cs_sci'), 'e-mail au support : lien direct vers le dossier');
 
 begin;
 set local role authenticated;

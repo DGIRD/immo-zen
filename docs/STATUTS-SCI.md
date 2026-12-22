@@ -71,3 +71,16 @@ Choix de David : Immo-Zen dépose le dossier pour le client, **au même prix** (
   - **📁 Documents** : statuts et version masquée, fiche du dossier, pouvoir, déclarations des gérants, pièces déposées, et documents reçus d'Immo-Zen (attestation de parution, Kbis : documents du compte qui portent le nom de la SCI).
 - **Traces** : chaque étape enregistrée par Immo-Zen (`iz_admin_sci_dossier`) envoie un e-mail « [Trace SCI] » au support (date, auteur, statut, note).
 - Migration : `20261222000200_messages_sci.sql`, à appliquer après `20261222000100_paiement_sci.sql`.
+
+## Automatisations après l'envoi (22/12/2026)
+
+- **Lien direct** : chaque e-mail à contact@ (dossier à traiter, message du client, traces) contient `#/admin?onglet=dossiers&dossier=<id>`. Ouvrir le lien ne commande rien : l'annonce légale se commande toujours par « Calculer le devis » puis « Commander l'annonce ».
+- **Contrôle des pièces** (`src/domain/pieceCheck.ts`) : à chaque dépôt, la lecture assistée (fonction `justificatif`, dates d'expiration et de document en plus) vérifie le type, le nom, la validité de la pièce d'identité et l'âge du Kbis ou du justificatif (3 mois). Le résultat est gardé avec la pièce (`pieces.<clé>.check`) et résumé dans l'e-mail « dossier à traiter ». En administration, « Contrôler les pièces automatiquement » relit tout sans rien enregistrer. Le contrôle ne refuse rien tout seul.
+- **Refus d'une pièce** : `iz_admin_sci_piece_refuse` (motif → `sci_dossiers.refused`, message dans le fil, e-mail au client, trace à contact@). Le client dépose une nouvelle version depuis l'étape « Envoi » (`iz_sci_piece_replace`, support prévenu).
+- **Relances** (`iz_sci_followups`, cron `immozen-suivi-sci` à 7 h 30 UTC) : pièce refusée non remplacée depuis 3 jours → rappel au client ; dossier sans avancée depuis 3 jours (envoyé, annonce, déposé, régularisation) → alerte « [Suivi SCI] » à contact@.
+- **Dossier INPI (zip)** : fiche préremplie, texte de l'annonce et toutes les pièces numérotées, liste des pièces manquantes le cas échéant.
+- **Kbis reçu** : l'administration dépose le PDF (fonction `annonce-legale`, action `kbis`), rangé dans les documents du client et dans `pieces.kbis`. À l'étape « Immatriculée », la SCI est ajoutée aux sociétés du client (IR/IS, SIREN, parts), sauf limite de formule : le client est alors invité à l'ajouter lui-même.
+- **Documents périmés** : l'empreinte du texte signé (`signPrints`) est gardée pour les statuts, le pouvoir et les déclarations. Si le dossier change ensuite, le document est signalé, la signature en cours peut être annulée et relancée sur la version à jour, et l'envoi est bloqué. Le lieu de signature ne périme pas le pouvoir ni les déclarations.
+- **Pièce d'identité lue** pour remplir un associé ou le gérant non associé : rangée aussi comme pièce du dossier (pas de second dépôt).
+
+Mise en ligne : appliquer la migration `20261222000400_automatisations_sci` AVANT la fusion, puis redéployer les fonctions (`annonce-legale`, `justificatif`).

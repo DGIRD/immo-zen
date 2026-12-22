@@ -15,7 +15,7 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
  * Le titulaire du compte peut signer tout de suite avec « Ma signature » ; les autres signataires reçoivent un lien
  * personnel par e-mail, puis un code. Le document signé (avec son dossier de preuve) est rangé dans les documents.
  */
-export function SciESign({ docKey, kind, title, build, footer, airy, ensureSaved, ownerName, emails, onEmails, beforeBuild, disabled, requests, reload }: {
+export function SciESign({ docKey, kind, title, build, footer, airy, ensureSaved, ownerName, emails, onEmails, beforeBuild, disabled, requests, reload, outdated, onCreated }: {
   docKey: string; kind: 'statuts' | 'pouvoir' | 'dnc'; title: string; build: () => Doc; footer: string; airy?: boolean;
   ensureSaved: () => Promise<string>; ownerName: string;
   /** Adresses des signataires déjà saisies (par nom), réutilisées d'un document à l'autre. */
@@ -23,6 +23,10 @@ export function SciESign({ docKey, kind, title, build, footer, airy, ensureSaved
   /** Contrôle avant la préparation (paiement des statuts) ; false : rien n'est préparé. */
   beforeBuild?: () => Promise<boolean>;
   disabled?: boolean; requests: SignRequestView[]; reload: () => void;
+  /** Le dossier a changé depuis la signature (ou l'envoi en signature) : le document est à régénérer. */
+  outdated?: boolean;
+  /** Procédure créée (version du document envoyée en signature). */
+  onCreated?: () => void;
 }) {
   const { repo, notify, session } = useStore();
   const api = repo.platform.esign;
@@ -52,6 +56,15 @@ export function SciESign({ docKey, kind, title, build, footer, airy, ensureSaved
       setMe(boxes.length === 1 ? boxes[0]!.label ?? '' : '');
     } catch (e) { notify(describeError(e), 'error'); } finally { setBusy(false); }
   }
+  /** Version à jour : la signature en cours est annulée (les liens envoyés ne marchent plus), puis le document est reconstruit. */
+  async function regenerate() {
+    if (pending) {
+      setBusy(true);
+      try { await api.cancel(pending.id); reload(); } catch (e) { notify(describeError(e), 'error'); setBusy(false); return; }
+      setBusy(false);
+    }
+    await open();
+  }
   const close = () => { setPrep(null); setResult(null); setAgree(false); setError(null); };
 
   const labels = prep?.boxes.map((b) => b.label ?? '') ?? [];
@@ -72,6 +85,7 @@ export function SciESign({ docKey, kind, title, build, footer, airy, ensureSaved
         signers: others.map((l) => ({ name: l, email: mail[l]!.trim(), box: labels.indexOf(l) })),
       });
       setResult(res.links);
+      onCreated?.();
       notify(res.finalized ? 'Document signé : il est rangé dans vos documents et ajouté au dossier.'
         : res.links.every((l) => l.emailed) ? 'Invitations à signer envoyées par e-mail.' : 'Transmettez les liens de signature aux signataires.');
       reload();
@@ -81,6 +95,12 @@ export function SciESign({ docKey, kind, title, build, footer, airy, ensureSaved
   return (
     <div className="sci-esign">
       {mine.filter((r) => r.status === 'en_cours' || r.status === 'signe').slice(0, 1).map((r) => <SignRequestCard key={r.id} r={r} onChange={reload} />)}
+      {outdated && (pending || signed) && (
+        <div className="note sci-outdated" role="alert">
+          <p className="small">Le dossier a été modifié depuis {pending ? 'l’envoi en signature' : 'la signature'} : ce document ne correspond plus. Régénérez-le et faites-le signer à nouveau{signed ? ' (la version signée reste dans vos documents)' : ''}.</p>
+          <Button size="sm" variant="primary" disabled={disabled || busy} onClick={() => void regenerate()}>{busy && !prep ? 'Préparation…' : pending ? 'Annuler la signature en cours et régénérer' : 'Régénérer et faire signer la version à jour'}</Button>
+        </div>
+      )}
       {!pending && !signed && <Button size="sm" variant="primary" disabled={disabled || busy} onClick={() => void open()}>{busy && !prep ? 'Préparation…' : 'Signer électroniquement'}</Button>}
       <Modal open={!!prep} title={`Signature électronique : ${title}`} onClose={close} wide
         footer={result ? <Button variant="primary" onClick={close}>Terminer</Button> : <>
@@ -128,7 +148,6 @@ export function SciESign({ docKey, kind, title, build, footer, airy, ensureSaved
             )}
             <h3>{me ? '3' : '2'}. Avant d’envoyer</h3>
             <ul className="small">
-              <li>Le document envoyé est la version pour signature électronique : ni date ni mention manuscrite, la date et l’heure de chaque signature figurent sous celle-ci.</li>
               <li>Chaque lien est valable 30 jours. Pour modifier le document, annulez la signature en cours puis relancez-la.</li>
             </ul>
             <Checkbox label={me ? 'J’ai relu le document et je le signe électroniquement avec ma signature enregistrée.' : 'J’ai relu le document avant de l’envoyer en signature.'} checked={agree} onChange={setAgree} />
