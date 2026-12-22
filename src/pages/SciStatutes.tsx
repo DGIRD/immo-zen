@@ -7,7 +7,7 @@ import { downloadBlob } from '../domain/exporting.ts';
 import { money2 } from '../domain/format.ts';
 import {
   baremeSplit, buildStatutes, capitalOf, checkStatutes, controlWarnings, emptyPartner, firstClosing, fullName, isCompany, lotParts, MARITAL_LABELS, pendingClauses, personName, rightsOf, votingPower,
-  STATUTES_DEFAULTS, totalParts,
+  hasPreMandate, STATUTES_DEFAULTS, totalParts, type PreMandate,
   type Approval, type CompanyPartner, type Controller, type DismemberedLot, type Majority, type MaritalStatus, type Partner, type ThirdManager,
 } from '../domain/sciStatutes.ts';
 import {
@@ -484,6 +484,12 @@ export function SciStatutesPage() {
   }, [d]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (patch: Partial<SciDossier>) => setD((x) => ({ ...x, ...patch, savedAt: Date.now() }));
+  /** Mandat avant le Kbis : vidé quand l'adresse et les montants sont effacés. */
+  const setMandate = (patch: Partial<PreMandate>) => setD((x) => {
+    const m: PreMandate = { address: '', maxPrice: null, ...(x.preMandate ?? {}), ...patch };
+    const empty = !m.address.trim() && !m.maxPrice && !m.loanAmount;
+    return { ...x, preMandate: empty ? null : m, savedAt: Date.now() };
+  });
   const setPartner = (i: number, patch: Partial<Partner>) => set({ partners: d.partners.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
   const removePartner = (i: number) => set({
     partners: d.partners.filter((_, j) => j !== i),
@@ -857,6 +863,20 @@ export function SciStatutesPage() {
         <TextArea label="Actes déjà accomplis pour la société (un par ligne, facultatif)" rows={3} value={d.preActs ?? ''} onChange={(v) => set({ preActs: v })}
           hint={d.cashPaid === 'appel' ? 'Ex. compromis de vente signé avec faculté de substitution.' : 'Ex. compromis de vente signé avec faculté de substitution. Le dépôt des fonds est ajouté automatiquement.'} />
       </div>
+      <fieldset className="partner">
+        <legend>Achat à signer avant le Kbis (facultatif)</legend>
+        <p className="small muted">Si le gérant doit signer un compromis ou demander un prêt au nom de la SCI avant son immatriculation, décrivez le projet : les statuts lui donnent un mandat précis, repris par la société dès le Kbis. Laissez vide sinon.</p>
+        <div className="grid">
+          <AddressInput label="Adresse du bien" wide value={d.preMandate?.address ?? ''} onChange={(v) => setMandate({ address: v })} maxLength={240} />
+          <NumberInput label="Prix maximum" suffix="€" value={d.preMandate?.maxPrice ?? null} onChange={(v) => setMandate({ maxPrice: v })} />
+          <NumberInput label="Prêt : montant maximum" suffix="€" value={d.preMandate?.loanAmount ?? null} onChange={(v) => setMandate({ loanAmount: v })} hint="Vide : pas de prêt." />
+          {(d.preMandate?.loanAmount ?? 0) > 0 && <>
+            <NumberInput label="Prêt : durée maximale" suffix="ans" value={d.preMandate?.loanYears ?? null} onChange={(v) => setMandate({ loanYears: v })} />
+            <NumberInput label="Prêt : taux maximal hors assurance" suffix="%" value={d.preMandate?.loanRate ?? null} onChange={(v) => setMandate({ loanRate: v })} />
+          </>}
+        </div>
+        {d.preMandate && !hasPreMandate(d.preMandate) && ((d.preMandate as PreMandate).address.trim() || (d.preMandate as PreMandate).maxPrice) ? <p className="small field-error">Indiquez l’adresse et le prix maximum : sans eux, le mandat n’est pas ajouté aux statuts.</p> : null}
+      </fieldset>
       <VotingTable d={d} />
       </>
     ); break;
