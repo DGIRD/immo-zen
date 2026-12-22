@@ -23,9 +23,23 @@ export interface PdfDoc {
   airy?: boolean;
   /** Rempli pendant le rendu : position des cadres de signature (signature électronique). */
   signBoxes?: SignBox[];
+  /** Signature électronique : chaque signataire paraphe chaque page (initiales apposées à la signature). */
+  initials?: boolean;
 }
 
 const W = 595.28, H = 841.89;
+
+/**
+ * Paraphe d'une partie : initiales du prénom et du nom (« M. Jean MARTIN » → « J.M. ») ; pour une société, celles
+ * de son représentant (« DG HOLDING, représentée par M. David GIRARDEAU, président » → « D.G. »).
+ */
+export function initialsOf(label: string): string {
+  const rep = /représentée? par ([^,]+)/i.exec(label)?.[1] ?? label.split(',')[0]!;
+  const words = rep.replace(/^(M\.|Mme|Mlle|Monsieur|Madame)\s+/i, '').split(/[\s-]+/).filter((w) => /^\p{L}/u.test(w));
+  if (!words.length) return '';
+  const first = words[0]!, last = words.length > 1 ? words[words.length - 1]! : '';
+  return `${first[0]!.toUpperCase()}.${last ? `${last[0]!.toUpperCase()}.` : ''}`;
+}
 
 export async function buildDocPdf(lib: PdfLib, doc: PdfDoc): Promise<Uint8Array> {
   const A = !!doc.airy;
@@ -40,6 +54,7 @@ export async function buildDocPdf(lib: PdfLib, doc: PdfDoc): Promise<Uint8Array>
   const ink = lib.rgb(0.09, 0.2, 0.18), grey = lib.rgb(0.35, 0.38, 0.37), rule = lib.rgb(0.8, 0.85, 0.82);
   let page = pdf.addPage([W, H]);
   let y = H - M;
+  let dateSpot: { page: number; x: number; y: number; size: number } | null = null;
 
   const wrap = (text: string, f: typeof font, size: number, width: number): string[] => {
     const out: string[] = [];
@@ -98,6 +113,13 @@ export async function buildDocPdf(lib: PdfLib, doc: PdfDoc): Promise<Uint8Array>
       if (b.t === 'p') {
         paragraph(b.text, M, W - 2 * M);
         y -= after;
+      } else if (b.t === 'signdate') {
+        // « Fait à …, le » : la date de la dernière signature électronique s'inscrit à la suite
+        const t = pdfSafe(b.text);
+        need(lh * 2);
+        text(t, M, fs);
+        dateSpot = { page: pdf.getPageCount() - 1, x: M + font.widthOfTextAtSize(t, fs) + 4, y, size: fs };
+        y -= lh + after;
       } else if (b.t === 'table') {
         const fs = 7.6, lh = 9.4, pad = 3;
         const total = W - 2 * M;
@@ -150,14 +172,19 @@ export async function buildDocPdf(lib: PdfLib, doc: PdfDoc): Promise<Uint8Array>
       } else {
         const bw = (W - 2 * M - 20) / 2;
         for (let i = 0; i < b.parties.length; i += 2) {
-          need(90);
+          // mention imprimée en gras sous le cadre (« Bon pour acceptation… »)
+          const ment = b.parties.slice(i, i + 2).map((_, j) => (b.mentions?.[i + j] ? wrap(b.mentions[i + j]!, bold, 8.5, bw) : []));
+          const extra = Math.max(0, ...ment.map((m) => m.length)) * 11;
+          need(90 + extra);
           for (const [j, who] of b.parties.slice(i, i + 2).entries()) {
             const x = M + j * (bw + 20);
             page.drawRectangle({ x, y: y - 80, width: bw, height: 80, borderColor: rule, borderWidth: 0.8 });
-            doc.signBoxes?.push({ party: i + j, page: pdf.getPageCount() - 1, x, y: y - 80, width: bw, height: 80, label: who });
+            doc.signBoxes?.push({ party: i + j, page: pdf.getPageCount() - 1, x, y: y - 80, width: bw, height: 80, label: who,
+              ...(dateSpot ? { date: dateSpot } : {}), ...(doc.initials ? { initials: initialsOf(who) } : {}) });
             for (const [k, l] of wrap(who, font, 9, bw - 12).slice(0, 2).entries()) page.drawText(l, { x: x + 6, y: y - 13 - k * 11, size: 9, font, color: grey });
+            ment[j]!.forEach((l, k) => page.drawText(l, { x, y: y - 92 - k * 11, size: 8.5, font: bold, color: ink }));
           }
-          y -= 92;
+          y -= 92 + extra + (extra ? 4 : 0);
         }
       }
     }

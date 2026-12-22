@@ -49,7 +49,7 @@ export function SciESign({ docKey, kind, title, build, footer, airy, ensureSaved
       if (beforeBuild && !(await beforeBuild())) return;
       const doc = build();
       const boxes: SignBox[] = [];
-      const pdf = await buildDocPdf(await import('pdf-lib') as never, { title: doc.title, subtitle: doc.subtitle, sections: doc.sections, footer, airy, signBoxes: boxes });
+      const pdf = await buildDocPdf(await import('pdf-lib') as never, { title: doc.title, subtitle: doc.subtitle, sections: doc.sections, footer, airy, signBoxes: boxes, initials: true });
       if (!boxes.length) throw new Error('Cadres de signature du document introuvables.');
       setPrep({ pdf, boxes, doc });
       setMail(Object.fromEntries(boxes.map((b) => [b.label ?? '', emails[b.label ?? ''] ?? ''])));

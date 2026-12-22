@@ -326,15 +326,24 @@ export function powerOfAttorney(d: SciDossier, opts: { electronic?: boolean } = 
         ] },
         { t: 'p', text: 'Le mandant certifie l’exactitude des informations et l’authenticité des pièces remises. Le présent pouvoir ne comprend aucune mission de conseil juridique ou fiscal ni de rédaction d’actes.' },
       ] },
-      { title: 'Signature', blocks: [
-        { t: 'p', text: opts.electronic
-          ? `Fait à ${d.signPlace.trim() || '[lieu]'}. Signé électroniquement (articles 1366 et 1367 du Code civil) : la date et l’heure de chaque signature figurent sous celle-ci et dans le dossier de preuve joint. Le mandant déclare donner pouvoir dans les termes ci-dessus.`
-          : `Fait à ${d.signPlace.trim() || '[lieu]'}, le ${'[date]'}. Mention manuscrite : « Bon pour pouvoir ».` },
+      { title: 'Signature', blocks: opts.electronic ? [
+        // comme les statuts signés en ligne : date de la dernière signature après « le », mention imprimée sous chaque signature
+        { t: 'signdate', text: `Fait à ${signCity(d)}, le` },
+        { t: 'sign', parties: signers.length ? signers : ['Le gérant'], mentions: (signers.length ? signers : ['Le gérant']).map(() => 'Bon pour pouvoir') },
+      ] : [
+        { t: 'p', text: `Fait à ${d.signPlace.trim() || '[lieu]'}, le ${'[date]'}. Mention manuscrite : « Bon pour pouvoir ».` },
         { t: 'sign', parties: signers.length ? signers : ['Le gérant'] },
       ] },
     ],
     fileName: `pouvoir-formalites-${(d.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'sci')}.pdf`,
   };
+}
+
+/** Lieu de signature des documents signés en ligne : lieu saisi, sinon commune du siège (« 1 rue A, 75011 Paris » → « Paris »). */
+export function signCity(d: SciDossier): string {
+  if (d.signPlace.trim()) return d.signPlace.trim();
+  const m = /\b\d{5}\s+([^,]+)$/.exec(d.seat.trim());
+  return m ? m[1]!.trim() : '………………';
 }
 
 /** Déclaration de non-condamnation et de filiation d'un gérant (art. A123-51 du Code de commerce), préremplie. */
@@ -352,9 +361,9 @@ export function nonConvictionDeclaration(d: SciDossier, managerName: string, opt
         ['Père (nom et prénoms)', g?.fatherName ?? ''], ['Mère (nom de naissance et prénoms)', g?.motherName ?? ''],
       ] }] },
       { title: 'Déclaration', blocks: [{ t: 'p', text: `Je déclare sur l’honneur, conformément à l’article A123-51 du Code de commerce, n’avoir fait l’objet d’aucune condamnation pénale ni de sanction civile ou administrative de nature à m’interdire de gérer, d’administrer ou de diriger une personne morale, et je déclare ma filiation telle qu’indiquée ci-dessus, en vue de mes fonctions de gérant de la société ${d.name.trim()}.` }] },
-      { title: 'Signature', blocks: [{ t: 'p', text: opts.electronic
-        ? `Fait à ${d.signPlace.trim() || '………………'}. Signé électroniquement (articles 1366 et 1367 du Code civil) : la date et l’heure de la signature figurent sous celle-ci et dans le dossier de preuve joint.`
-        : 'Fait à ………………, le ………………' }, { t: 'sign', parties: [managerName] }] },
+      { title: 'Signature', blocks: opts.electronic
+        ? [{ t: 'signdate', text: `Fait à ${signCity(d)}, le` }, { t: 'sign', parties: [managerName], }]
+        : [{ t: 'p', text: 'Fait à ………………, le ………………' }, { t: 'sign', parties: [managerName] }] },
     ],
     fileName: `declaration-non-condamnation-${managerName.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase()}.pdf`,
   };

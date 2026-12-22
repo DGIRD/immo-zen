@@ -38,3 +38,13 @@ Une signature simple est valable pour un bail d'habitation, mais seule la signat
 - Pour les statuts, la création de SCI doit être payée, comme pour le téléchargement.
 - Document signé : rangé dans les documents (catégorie « autre », non partagé), ajouté comme pièce du dossier, et e-mail « [Trace SCI] » à contact@immo-zen.fr (déclencheur `iz_sign_sci_trace`).
 - Fonction `signature` : action `create_doc`. Colonnes `sign_requests.kind`, `sci_dossier_id`, `doc_key` ; rôle `signataire`. Migration `20261222000300_signature_sci.sql`.
+
+## Documents de la création de SCI, présentation des actes signés en ligne (22/12/2026)
+
+Statuts, pouvoir et déclaration du gérant reprennent la présentation des actes signés en ligne chez les legaltechs :
+- « Fait à [lieu], le » suivi de la date de la dernière signature, inscrite automatiquement à la finalisation (bloc `signdate`, `SignBox.date`) ;
+- mention imprimée en gras sous chaque cadre (`sign.mentions`) : « Bon pour acceptation des présents statuts » (et « des fonctions de gérant » pour un associé gérant), « Bon pour acceptation des fonctions de gérant » (gérant non associé), « Bon pour renonciation à la qualité d'associé » (conjoint), « Bon pour pouvoir » ;
+- paraphe (initiales) de chaque signataire en bas de chaque page du document (`SignBox.initials`, `initialsOf`), hors dossier de preuve ;
+- date et heure de chaque signature sous celle-ci, dossier de preuve en fin de PDF (inchangé).
+
+Ce que la signature interne ne reproduit pas : le cachet électronique d'un prestataire (certificat Yousign/Youtrust intégré au PDF, vérifiable dans Acrobat). Il demande un certificat de cachet délivré par une autorité de certification, ou un prestataire de signature payant. Texte des mentions à faire valider par l'avocat.

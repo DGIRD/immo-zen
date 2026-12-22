@@ -44,3 +44,10 @@ test('empreinte des documents : stable, et change avec le texte', () => {
   assert.notEqual(fingerprint('Statuts SCI COLI'), fingerprint('Statuts SCI COLl'));
   assert.match(fingerprint(''), /^[0-9a-f]{8}$/);
 });
+
+test('paraphe : initiales du signataire ou du représentant de la société', async () => {
+  const { initialsOf } = await import('../src/domain/docPdf.ts');
+  assert.equal(initialsOf('M. Jean MARTIN'), 'J.M.');
+  assert.equal(initialsOf('DG HOLDING, représentée par M. David GIRARDEAU, président'), 'D.G.');
+  assert.equal(initialsOf('Mme Anne-Sophie DE LA TOUR, conjoint intervenant'), 'A.T.');
+});
