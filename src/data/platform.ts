@@ -5,7 +5,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { RepoError } from './repo.ts';
 import type { DvfEstimate, DvfType } from '../../supabase/functions/_shared/dvf.ts';
-import type { ListingData } from '../../supabase/functions/_shared/listing.ts';
+import type { ListingData, ListingImage } from '../../supabase/functions/_shared/listing.ts';
 import type { ReceiptData, ReceiptMedia } from '../../supabase/functions/_shared/receipt.ts';
 import type { PieceData } from '../../supabase/functions/_shared/identityDoc.ts';
 import type { Proposal } from '../../supabase/functions/_shared/assistantAgent.ts';
@@ -103,8 +103,8 @@ export interface PlatformApi {
   ask(messages: ChatMessage[], page: string): Promise<AssistantReply>;
   /** Estimation DVF calculée par la fonction serveur « dvf » (repli). */
   dvf(payload: { citycode: string; type: DvfType; surface: number; rooms: number | null; lat: number | null; lon: number | null }): Promise<DvfEstimate | null>;
-  /** Lecture d'une annonce par la fonction serveur « annonce » : lien de la page, ou texte collé (lecture assistée). */
-  readListing(payload: { url: string } | { text: string }): Promise<{ listing: ListingData; url: string | null; assisted: boolean }>;
+  /** Lecture d'une annonce par la fonction serveur « annonce » : lien de la page, texte collé ou captures d'écran (lecture assistée). */
+  readListing(payload: { url: string } | { text: string } | { images: ListingImage[]; text?: string }): Promise<{ listing: ListingData; url: string | null; assisted: boolean }>;
   /** Lecture assistée d'un justificatif (photo de ticket, facture PDF) par la fonction serveur « justificatif ». */
   readReceipt(payload: { data: string; media_type: ReceiptMedia }): Promise<ReceiptData>;
   /** Lecture assistée d'une pièce du dossier SCI (pièce d'identité, justificatif de domicile, Kbis), même fonction serveur. */

@@ -91,3 +91,15 @@ test('montants hors plage ignorés, lecture assistée validée puis fusionnée',
 test('texte d’une page HTML', () => {
   assert.equal(htmlToText('<p>Prix&nbsp;: 100&nbsp;000&nbsp;&euro;</p><script>var x = 1;</script>'), 'Prix : 100 000 €');
 });
+
+test('captures d’écran : types, taille et nombre contrôlés avant la lecture assistée', async () => {
+  const { sanitizeImages, LISTING_MAX_IMAGES } = await import('../supabase/functions/_shared/listing.ts');
+  const ok = { media_type: 'image/jpeg', data: 'A'.repeat(400) };
+  assert.equal(sanitizeImages([ok]).length, 1);
+  assert.equal(sanitizeImages(Array(9).fill(ok)).length, LISTING_MAX_IMAGES);
+  assert.deepEqual(sanitizeImages([{ media_type: 'image/gif', data: 'A'.repeat(400) }]), []);
+  assert.deepEqual(sanitizeImages([{ media_type: 'image/png', data: 'pas du base64 !'.repeat(20) }]), []);
+  assert.deepEqual(sanitizeImages([{ media_type: 'image/png', data: 'A'.repeat(5_000_000) }]), []);
+  assert.deepEqual(sanitizeImages('x'), []);
+  assert.deepEqual(Object.keys(sanitizeImages([{ ...ok, extra: 1 }])[0]!), ['media_type', 'data']);
+});

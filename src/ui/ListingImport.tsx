@@ -7,6 +7,8 @@ import { money } from '../domain/format.ts';
 import { Button, Checkbox, Help } from './components.tsx';
 import { BookmarkletHelp } from './ListingAddDialog.tsx';
 import { extensionVersion, readViaExtension } from '../domain/extensionBridge.ts';
+import { base64, shrinkImage } from '../pages/rental/receiptRead.ts';
+import { LISTING_MAX_IMAGES, type ListingImage } from '../../supabase/functions/_shared/listing.ts';
 
 /** Caractéristiques proposées au remplissage, dans l'ordre d'affichage. */
 export const LISTING_APPLY_FIELDS: [ListingField, string][] = [
@@ -14,6 +16,12 @@ export const LISTING_APPLY_FIELDS: [ListingField, string][] = [
   ['address', 'Adresse'], ['zip', 'Code postal'], ['city', 'Ville'], ['dpe', 'DPE'], ['copro_charges_annual', 'Charges de copropriété'],
   ['property_tax_annual', 'Taxe foncière'], ['agency_fees', 'Honoraires d’agence (acquéreur)'], ['bedrooms', 'Chambres'], ['floor', 'Étage'], ['furnished', 'Meublé'],
 ];
+
+/** Paramètre de l'adresse lu une fois (sans abonnement au routeur). */
+function readQueryOnce(k: string): string | null {
+  const raw = location.hash.split('?')[1] ?? '';
+  return new URLSearchParams(raw).get(k);
+}
 
 export function listingDisplay(k: ListingField, v: unknown): string {
   if (v === null || v === undefined || v === '' || v === 0 && k !== 'floor') return '—';
@@ -48,8 +56,19 @@ export function ListingImport({ url, current, onApply, auto }: {
   const store = useStore();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [paste, setPaste] = useState(false);
+  // ouverte d'emblée depuis « Ajouter depuis une capture d'écran » (téléphone)
+  const [paste, setPaste] = useState(() => readQueryOnce('depuis') === 'capture');
+  const shotsRef = useRef<HTMLDivElement>(null);
+  // ouverte pour une capture : la zone de dépôt est amenée à l'écran
+  useEffect(() => {
+    if (readQueryOnce('depuis') !== 'capture') return;
+    // après la remise en haut de page faite au changement d'écran
+    const t = setTimeout(() => shotsRef.current?.scrollIntoView({ block: 'center' }), 250);
+    return () => clearTimeout(t);
+  }, []);
   const [text, setText] = useState('');
+  /** Captures d'écran de l'annonce (réduites en JPEG), lues par la lecture assistée. */
+  const [shots, setShots] = useState<{ name: string; img: ListingImage; preview: string }[]>([]);
   const [found, setFound] = useState<{ l: ListingData; url: string | null; assisted: boolean } | null>(null);
   const [chosen, setChosen] = useState<Set<ListingField>>(new Set());
   const empty = (v: unknown) => v === null || v === undefined || v === '' || v === 0;
@@ -131,11 +150,41 @@ export function ListingImport({ url, current, onApply, auto }: {
     } finally { setBusy(false); }
   }
 
+  /** Ajoute des captures (fichiers choisis, déposés ou collés) : réduites à 2 000 px en JPEG avant l'envoi. */
+  async function addShots(files: File[]) {
+    const imgs = files.filter((f) => f.type.startsWith('image/'));
+    if (!imgs.length) return;
+    setError(null);
+    const room = LISTING_MAX_IMAGES - shots.length;
+    if (room <= 0) { setError(`${LISTING_MAX_IMAGES} captures au plus.`); return; }
+    const added: typeof shots = [];
+    for (const f of imgs.slice(0, room)) {
+      const small = await shrinkImage(f);
+      if (!small) { setError(`Image illisible : ${f.name || 'capture'}. Utilisez une capture PNG ou JPEG.`); continue; }
+      added.push({ name: f.name || 'capture', img: { media_type: 'image/jpeg', data: await base64(small) }, preview: URL.createObjectURL(small) });
+    }
+    setShots((s) => [...s, ...added].slice(0, LISTING_MAX_IMAGES));
+  }
+  useEffect(() => () => { for (const s of shots) URL.revokeObjectURL(s.preview); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function readText() {
     setError(null); setFound(null);
-    if (text.trim().length < 20) { setError('Collez le texte de l’annonce (titre, prix, surface, description…).'); return; }
+    if (!shots.length && text.trim().length < 20) { setError('Collez le texte de l’annonce (titre, prix, surface, description…) ou déposez une capture d’écran.'); return; }
     setBusy(true);
     try {
+      if (shots.length) {
+        // captures : lues par la lecture assistée (avec le texte collé s'il y en a)
+        try {
+          const r = await store.repo.platform.readListing({ images: shots.map((s) => s.img), ...(text.trim() ? { text: text.slice(0, 50_000) } : {}) });
+          const local = text.trim() ? parseListing({ text }) : null;
+          const l = local ? mergeListing(local, r.listing, 'lecture assistée') : r.listing;
+          if (nothing(l)) { setError('Aucune caractéristique reconnue sur la capture. Essayez une capture plus nette, montrant le prix et la surface.'); return; }
+          show(l, null, true);
+        } catch (e) {
+          setError(e instanceof FunctionUnavailable ? 'La lecture des captures n’est pas disponible ici : collez le texte de l’annonce.' : e instanceof Error ? e.message : String(e));
+        }
+        return;
+      }
       const { l, assisted } = await analyse({ text });
       show(l, null, assisted);
     } finally { setBusy(false); }
@@ -145,15 +194,28 @@ export function ListingImport({ url, current, onApply, auto }: {
     <div className="listing-import" role="region" aria-label="Remplir depuis l’annonce">
       <div className="row">
         <Button size="sm" variant="primary" disabled={busy} onClick={() => void readUrl()}>{busy && !paste ? (extensionVersion() ? 'Lecture dans votre navigateur…' : 'Lecture de l’annonce…') : 'Remplir depuis l’annonce'}</Button>
-        <button type="button" className="link small" onClick={() => setPaste((p) => !p)} aria-expanded={paste}>{paste ? 'Masquer le texte collé' : 'ou coller le texte de l’annonce'}</button>
+        <button type="button" className="link small" onClick={() => setPaste((p) => !p)} aria-expanded={paste}>{paste ? 'Masquer le texte et les captures' : 'ou coller le texte, ou déposer une capture'}</button>
       </div>
       <Help>Immo-Zen lit l’annonce et propose prix, surface, pièces, adresse, DPE, charges et taxe foncière. Vous choisissez ce qui est repris.</Help>
       {paste && (
         <div className="field field-full">
           <label htmlFor="listing-text">Texte de l’annonce</label>
           <textarea id="listing-text" rows={6} value={text} onChange={(e) => setText(e.target.value)} maxLength={50_000}
-            placeholder="Sur la page de l’annonce : tout sélectionner (Ctrl+A ou ⌘A), copier, puis coller ici." />
-          <div className="row"><Button size="sm" disabled={busy} onClick={() => void readText()}>{busy ? 'Analyse…' : 'Analyser le texte'}</Button></div>
+            onPaste={(e) => { const f = [...e.clipboardData.files]; if (f.length) { e.preventDefault(); void addShots(f); } }}
+            placeholder="Sur la page de l’annonce : tout sélectionner (Ctrl+A ou ⌘A), copier, puis coller ici. Une capture d’écran se colle aussi ici." />
+          <div ref={shotsRef} className="listing-shots" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void addShots([...e.dataTransfer.files]); }}>
+            <label className="btn btn-secondary btn-sm">
+              Déposer une capture d’écran
+              <input type="file" accept="image/*" multiple hidden aria-label="Captures d’écran de l’annonce"
+                onChange={(e) => { void addShots([...(e.target.files ?? [])]); e.target.value = ''; }} />
+            </label>
+            <span className="muted small">Jusqu’à {LISTING_MAX_IMAGES} captures : prix, surface, pièces, adresse, DPE, charges.</span>
+            {shots.length > 0 && <ul className="listing-shot-list">{shots.map((s, i) => (
+              <li key={s.preview}><img src={s.preview} alt={`Capture ${i + 1}`} />
+                <button type="button" className="icon-btn" aria-label={`Retirer la capture ${i + 1}`} onClick={() => { URL.revokeObjectURL(s.preview); setShots((x) => x.filter((_, j) => j !== i)); }}>×</button></li>
+            ))}</ul>}
+          </div>
+          <div className="row"><Button size="sm" disabled={busy} onClick={() => void readText()}>{busy ? 'Analyse…' : shots.length ? `Analyser ${shots.length > 1 ? 'les captures' : 'la capture'}` : 'Analyser le texte'}</Button></div>
         </div>
       )}
       {error && <p className="form-error small" role="alert">{error}</p>}
@@ -174,7 +236,7 @@ export function ListingImport({ url, current, onApply, auto }: {
             ))}</tbody>
           </table></div>
           <div className="row">
-            <Button size="sm" variant="primary" disabled={!chosen.size} onClick={() => { onApply(found.l, [...chosen], found.url); setFound(null); setText(''); setPaste(false); }}>Reprendre dans la fiche ({chosen.size})</Button>
+            <Button size="sm" variant="primary" disabled={!chosen.size} onClick={() => { onApply(found.l, [...chosen], found.url); setFound(null); setText(''); setShots([]); setPaste(false); }}>Reprendre dans la fiche ({chosen.size})</Button>
             <Button size="sm" variant="ghost" onClick={() => setFound(null)}>Ignorer</Button>
           </div>
           <Help>Les valeurs reprises restent modifiables. Vérifiez-les avec l’agence : une annonce peut être incomplète ou ancienne.</Help>

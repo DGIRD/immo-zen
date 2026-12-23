@@ -286,6 +286,12 @@ async function main() {
     await page.getByLabel('Lien de l’annonce').fill('https://www.exemple-annonces.fr/annonce/123');
     await page.getByRole('button', { name: 'Remplir depuis l’annonce' }).click();
     await page.getByText(/Collez le texte de l’annonce/).first().waitFor();
+    // capture d'écran : proposée avec le texte collé (mode démonstration : lecture assistée indisponible)
+    await page.getByLabel('Captures d’écran de l’annonce').setInputFiles(join(root, 'public', 'icon-192.png'));
+    await page.getByRole('img', { name: 'Capture 1' }).waitFor();
+    await page.getByRole('button', { name: 'Analyser la capture' }).click();
+    await page.getByText('La lecture des captures n’est pas disponible ici').waitFor();
+    await page.getByRole('button', { name: 'Retirer la capture 1' }).click();
     await page.getByLabel('Texte de l’annonce').fill(['Appartement 3 pièces 62 m²', 'Lyon 7e (69007)', '285 000 €', '2 chambres, 3e étage.',
       'Charges de copropriété : 150 € par mois', 'Taxe foncière : 1 100 €', 'DPE : C'].join('\n'));
     await page.getByRole('button', { name: 'Analyser le texte' }).click();
