@@ -74,7 +74,7 @@ async function main() {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const ctx = await browser.newContext({ locale: 'fr-FR', timezoneId: 'Europe/Paris', viewport: { width: 1360, height: 900 }, acceptDownloads: true });
   // tests écrits pour la saisie complète du simulateur (la saisie essentielle est testée à part)
-  await ctx.addInitScript(() => { try { if (!localStorage.getItem('immozen:saisie-simple')) localStorage.setItem('immozen:saisie-simple', '0'); } catch { /* page sans stockage */ } });
+  await ctx.addInitScript(() => { try { if (!localStorage.getItem('immozen:saisie-simple')) localStorage.setItem('immozen:saisie-simple', '0'); if (!localStorage.getItem('immozen:accueil-chiffres')) localStorage.setItem('immozen:accueil-chiffres', '1'); } catch { /* page sans stockage */ } });
   // services d'adresses publics simulés (aucun appel réseau pendant les tests)
   await ctx.route('https://data.geopf.fr/geocodage/**', (r) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ features: [
     { geometry: { coordinates: [2.441, 48.861] }, properties: { label: '12 Rue de Paris 93100 Montreuil', name: '12 Rue de Paris', postcode: '93100', city: 'Montreuil', citycode: '93048', type: 'housenumber' } },
@@ -163,7 +163,7 @@ async function main() {
 
   await step('ouverture en mode démonstration, bannière visible', async () => {
     await page.goto(url);
-    await page.getByRole('heading', { name: 'Accueil' }).waitFor();
+    await page.getByRole('heading', { name: /^Bonjour/ }).waitFor();
     await page.getByText('Mode démonstration').first().waitFor();
     // listes de biens en affichage Tableau pour les étapes suivantes (l'affichage Cartes a sa propre étape)
     await page.evaluate(() => { localStorage.setItem('immozen:vue:prospection', 'tableau'); localStorage.setItem('immozen:vue:mes-biens', 'tableau'); });
@@ -208,7 +208,7 @@ async function main() {
     await page.getByRole('heading', { name: 'Dépenses' }).first().waitFor();
     assert.equal(await page.locator('#main-nav a[aria-current=page]').innerText(), 'Loyers et dépenses');
     await page.locator('.brand').click();
-    await page.getByRole('heading', { name: 'Accueil' }).waitFor();
+    await page.getByRole('heading', { name: /^Bonjour/ }).waitFor();
     assert.ok(!(await page.locator('#main-nav a').allInnerTexts()).some((x) => x.includes('Simulateur')), 'plus de menu Simulateur : la simulation est celle de chaque bien');
     const js = await page.evaluate(async () => {
       const src = (document.querySelector('script[type=module]') as HTMLScriptElement).src;
@@ -223,7 +223,7 @@ async function main() {
     await page.getByRole('button', { name: 'Ajouter un premier bien' }).click();
     await page.getByRole('heading', { name: 'Le bien' }).waitFor();
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-    await page.getByText('Donnez un titre au bien.').waitFor();
+    await page.getByText('Donnez un titre au bien, ou indiquez sa ville.').waitFor();
     await page.getByLabel('Titre du bien *').fill('T3 test balcon');
     await page.getByRole('combobox', { name: 'Adresse' }).fill('12 rue de Par');
     await page.getByRole('option', { name: '12 Rue de Paris 93100 Montreuil' }).click();
@@ -823,6 +823,9 @@ async function main() {
     await page.getByRole('button', { name: 'Payer et envoyer le dossier' }).click();
     await page.getByText('Reçu, en relecture').first().waitFor();
     await page.goto(url + '#/admin');
+    await page.locator('.admin-todo li', { hasText: 'Dossier SCI Les Tilleuls' }).waitFor();
+    await page.locator('.admin-todo li', { hasText: 'Répondre au client de SCI Les Tilleuls' }).waitFor();
+    await page.getByRole('tab', { name: 'Dossiers et achats' }).click();
     await page.getByRole('tab', { name: 'Dossiers SCI' }).click();
     await page.getByText('SCI Les Tilleuls').first().waitFor();
     await page.getByRole('button', { name: 'Ouvrir' }).first().click();
@@ -1458,7 +1461,7 @@ async function main() {
     await page.getByRole('heading', { name: 'Mon espace locataire' }).waitFor();
     await page.getByRole('alert').getByText(/Mode démonstration/).waitFor();
     await page.goto(url + '#/');
-    await page.getByRole('heading', { name: 'Accueil' }).waitFor();
+    await page.getByRole('heading', { name: /^Bonjour/ }).waitFor();
   });
 
   await step('attestation d’assurance : demande au locataire, dépôt par lien sans compte, rangée dans les documents du bail', async () => {
@@ -1504,7 +1507,7 @@ async function main() {
     await page.goto(link);
     await page.getByRole('heading', { name: 'Attestation déjà reçue' }).waitFor();
     await page.goto(url + '#/');
-    await page.getByRole('heading', { name: 'Accueil' }).waitFor();
+    await page.getByRole('heading', { name: /^Bonjour/ }).waitFor();
   });
 
   await step('loyers : tableau unique (une ligne par mois, réglé, reçu, écart, quittance), réédition de quittance, paiement modifié, suppression', async () => {
@@ -2166,6 +2169,8 @@ async function main() {
     await page.locator('.account-toggle').click();
     await page.getByRole('menuitem', { name: 'Administration' }).click();
     await page.getByRole('heading', { name: 'Administration' }).waitFor();
+    assert.deepEqual(await page.getByRole('tab').allInnerTexts(), ['À traiter', 'Clients', 'Dossiers et achats', 'Réglages', 'Suivi technique'], 'cinq entrées');
+    await page.getByRole('tab', { name: 'Réglages' }).click();
     await page.getByRole('tab', { name: 'Offres et tarifs' }).click();
     assert.equal(await page.locator('.plan').count(), 11, 'trois formules × deux périodicités, le pack fiscal et les quatre offres société');
     const plan = page.locator('.plan').first();
@@ -2176,6 +2181,7 @@ async function main() {
     await plan.getByLabel('Identifiant du prix Stripe').fill('price_TEST123');
     await plan.getByRole('button', { name: 'Enregistrer' }).click();
     await page.getByText('Offre enregistrée.').waitFor();
+    await page.getByRole('tab', { name: 'Clients' }).click();
     await page.getByRole('tab', { name: 'Prospects commerciaux' }).click();
     await page.getByRole('button', { name: 'Ajouter' }).click();
     const dlg = page.locator('dialog[open]');
@@ -2183,12 +2189,28 @@ async function main() {
     await dlg.getByLabel('Origine').fill('Salon RENT');
     await dlg.getByRole('button', { name: 'Enregistrer' }).click();
     await page.getByRole('button', { name: 'Agence Durand' }).waitFor();
+    // À traiter : la demande y figure ; classée indésirable, elle quitte la liste mais reste consultable
+    await page.getByRole('tab', { name: 'À traiter' }).click();
+    const lead = page.locator('.admin-todo li', { hasText: 'Répondre à Agence Durand' });
+    await lead.getByText(/Salon RENT/).waitFor();
+    await page.screenshot({ path: join(out, '23a-administration-a-traiter.png'), fullPage: true });
+    await lead.getByRole('button', { name: 'Voir la fiche' }).click();
+    await page.waitForURL(/onglet=prospects$/);
+    await page.goBack();
+    await lead.getByRole('button', { name: 'Indésirable' }).click();
+    await page.getByText('Prospect classé indésirable.').first().waitFor();
+    await lead.waitFor({ state: 'detached' });
+    await page.goto(url + '#/admin?onglet=prospects');
+    await page.getByLabel('Afficher les indésirables (1)').check();
+    await page.getByRole('button', { name: 'Agence Durand' }).waitFor();
+    await page.getByRole('tab', { name: 'Réglages' }).click();
     await page.getByRole('tab', { name: 'Application des formules' }).click();
     await page.getByLabel('Appliquer les limites des formules').check();
     await page.getByLabel('Formule simulée (démonstration)').selectOption('decouverte');
     await page.getByRole('button', { name: 'Enregistrer' }).click();
     await page.locator('dialog[open]').getByRole('button', { name: 'Appliquer' }).click();
     await page.getByText('Configuration enregistrée.').waitFor();
+    await page.getByRole('tab', { name: 'Suivi technique' }).click();
     await page.getByRole('tab', { name: 'Journal' }).click();
     await page.getByText('configuration', { exact: true }).waitFor();
     await page.screenshot({ path: join(out, '23-administration.png'), fullPage: true });
@@ -2204,7 +2226,9 @@ async function main() {
     await page.goto(url + '#/abonnement');
     await page.locator('.account-toggle').click();
     await page.getByRole('menuitem', { name: 'Administration' }).click();
+    await page.getByRole('tab', { name: 'Réglages' }).click();
     await page.getByRole('tab', { name: 'Données de marché' }).click();
+    await page.locator('.market-dates').getByText(/Taux d’usure : à mettre à jour avant le/).waitFor();
     await page.getByRole('heading', { name: 'Carte des loyers' }).waitFor();
     await page.getByRole('heading', { name: 'Mises à jour automatiques' }).waitFor();
     await page.getByText('Mode démonstration : aucune mise à jour automatique.').waitFor();
@@ -2252,9 +2276,10 @@ async function main() {
     await page.goto(url + '#/declaration');
     await page.getByText('Déclaration fiscale non incluse dans votre formule').waitFor();
     await page.goto(url + '#/');
-    await page.getByText('Cash-flow consolidé').waitFor();
+    await page.locator('.figures-main').getByText('Cash-flow consolidé').waitFor();
     // retour à la phase de lancement pour la suite des tests
     await page.goto(url + '#/admin');
+    await page.getByRole('tab', { name: 'Réglages' }).click();
     await page.getByRole('tab', { name: 'Application des formules' }).click();
     await page.getByLabel('Appliquer les limites des formules').uncheck();
     await page.getByRole('button', { name: 'Enregistrer' }).click();
@@ -2570,7 +2595,12 @@ async function main() {
     await page.getByRole('button', { name: 'Saisie essentielle' }).click();
     assert.equal(await page.getByLabel('Frais de dossier').count(), 0, 'hypothèse avancée à zéro masquée');
     assert.equal(await page.getByLabel('Vacance locative').count(), 0);
+    // l'essentiel visible, le reste replié : on ouvre les rubriques au besoin
+    const openFold = (name: string) => page.locator('details', { has: page.getByRole('heading', { name }) }).locator('summary').first().click();
+    assert.ok(!(await page.getByLabel('Prix proposé', { exact: true }).isVisible()), 'prix proposé replié avec le coût du projet');
+    await openFold('Acquisition');
     await page.getByLabel('Prix proposé', { exact: true }).waitFor();
+    await openFold('Loyers et charges');
     await page.getByRole('button', { name: 'Afficher toutes les hypothèses' }).click();
     await page.getByLabel('Frais de dossier').waitFor();
     assert.equal(await page.getByRole('button', { name: 'Saisie complète' }).getAttribute('aria-pressed'), 'true');
@@ -2579,7 +2609,7 @@ async function main() {
     await page.waitForFunction(() => { const r = document.getElementById('sim-financement')!.getBoundingClientRect(); return r.top >= 0 && r.top < 300; });
     // erreur sous le champ : titre manquant
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-    await page.locator('.field.has-error', { hasText: 'Titre du bien' }).getByText('Donnez un titre au bien.').waitFor();
+    await page.locator('.field.has-error', { hasText: 'Titre du bien' }).getByText('Donnez un titre au bien, ou indiquez sa ville.').waitFor();
     // déclaration : bouton « Étape suivante »
     await page.goto(url + '#/declaration');
     await page.getByRole('navigation', { name: 'Étapes de la déclaration' }).getByRole('button', { name: /^Étape suivante/ }).first().click();
@@ -2621,6 +2651,63 @@ async function main() {
     await page.getByRole('menuitem', { name: /Ticket ou facture/ }).click();
     await page.getByRole('heading', { name: 'Scanner des tickets et factures' }).waitFor();
     await page.keyboard.press('Escape');
+  });
+
+  await step('saisie essentielle : bien ajouté en quatre informations, bien détenu, dépense par justificatif, accueil par défaut', async () => {
+    const ctx2 = await browser.newContext({ locale: 'fr-FR', timezoneId: 'Europe/Paris', viewport: { width: 1280, height: 900 } });
+    const q = await ctx2.newPage();
+    await q.goto(url + '#/bien/nouveau');
+    await q.getByRole('heading', { name: 'Ajouter un projet d’achat' }).waitFor();
+    const visible = await q.locator('main input:visible, main select:visible, main textarea:visible').count();
+    assert.ok(visible <= 7, `champs visibles à l'ouverture : ${visible}`);
+    assert.ok(!(await q.getByLabel('Taux du crédit').isVisible()), 'financement replié');
+    await q.getByLabel('Ville').fill('Orléans');
+    await q.getByLabel('Surface', { exact: true }).fill('62');
+    await q.getByLabel('Prix demandé').fill('168000');
+    await q.getByLabel('Loyer possible').fill('820');
+    const res = q.locator('.sim-results');
+    await res.getByText('Est-ce une bonne affaire ?').waitFor();
+    await res.getByText(/achetez autour de/).waitFor();
+    await q.screenshot({ path: join(out, '70-ajouter-un-bien-essentiel.png'), fullPage: true });
+    await q.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await q.getByRole('heading', { name: 'Modifier « Appartement 62 m², Orléans »' }).waitFor();
+    // les rubriques repliées s'ouvrent au besoin
+    await q.locator('details', { has: q.getByRole('heading', { name: 'Financement' }) }).locator('summary').first().click();
+    await q.getByLabel('Taux du crédit').waitFor();
+    const stored = await q.evaluate(() => { const d = JSON.parse(localStorage.getItem('immozen:demo:v1')!); const p = d.properties[0]; return { n: d.properties.length, price: p.asking_price, offer: p.offer_price, rent: p.estimated_rent, s: p.surface }; });
+    assert.deepEqual(stored, { n: 1, price: 168000, offer: 168000, rent: 820, s: 62 });
+    // bien déjà détenu : même principe
+    await q.goto(url + '#/bien/nouveau');
+    await q.getByRole('button', { name: 'Il est déjà à moi' }).click();
+    await q.getByRole('heading', { name: 'Ajouter un bien détenu' }).waitFor();
+    await q.getByLabel('Ville').fill('Tours');
+    await q.getByLabel('Surface', { exact: true }).fill('30');
+    await q.getByLabel('Loyer hors charges').fill('500');
+    assert.ok(!(await q.getByLabel('Montant emprunté').isVisible()), 'crédit replié');
+    await q.screenshot({ path: join(out, '71-ajouter-un-bien-detenu-essentiel.png'), fullPage: true });
+    await q.getByRole('button', { name: 'Enregistrer et fermer' }).click();
+    await q.getByRole('heading', { name: 'Appartement 30 m², Tours' }).waitFor();
+    // dépense : justificatif d'abord, quatre champs, le reste replié
+    await q.goto(url + '#/depenses');
+    await q.getByRole('button', { name: 'Ajouter une dépense' }).first().click();
+    const dlg = q.locator('dialog[open]');
+    await dlg.getByLabel('Photo ou PDF du justificatif').waitFor();
+    assert.ok(!(await dlg.getByLabel('Fournisseur').isVisible()), 'détails repliés');
+    await dlg.getByLabel('Montant TTC').fill('85');
+    await q.screenshot({ path: join(out, '72-depense-essentielle.png') });
+    await dlg.getByRole('button', { name: 'Enregistrer' }).click();
+    await q.getByText('Dépense enregistrée.').first().waitFor();
+    // accueil : une action, trois chiffres au plus, le détail replié et mémorisé
+    await q.goto(url + '#/');
+    await q.getByRole('heading', { name: 'Bonjour, rien d’urgent' }).waitFor();
+    await q.locator('.next-action').getByText('Pour avancer').waitFor();
+    assert.ok(await q.locator('.figures-main .figure').count() <= 3);
+    assert.ok(!(await q.locator('.cash-chart').isVisible()), 'graphique replié par défaut');
+    await q.getByText('Tous les chiffres et le graphique').click();
+    await q.locator('.cash-chart').waitFor();
+    await q.reload();
+    await q.locator('.cash-chart').waitFor();
+    await ctx2.close();
   });
 
   await step('signature électronique du bail : signature du bailleur, lien du locataire, code, horodatage, bail signé et suivi', async () => {
@@ -2785,7 +2872,7 @@ async function main() {
     await p2.getByRole('button', { name: /J’investis en société ou j’ai plusieurs biens/ }).waitFor();
     await p2.getByRole('button', { name: /Je cherche mon premier investissement/ }).click();
     await p2.getByRole('heading', { name: 'Ajouter un projet d’achat' }).waitFor();
-    await p2.getByLabel('Titre du bien *').fill('Profil prospection');
+    await p2.getByLabel('Ville').fill('Orléans');
     await p2.getByText(/Enregistré à/).waitFor();
     await p2.goto(url + '#/');
     const sec = p2.locator('section.start-list');

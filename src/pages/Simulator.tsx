@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { EntryChoice, EntryModeToggle, useSimpleEntry } from '../ui/entryMode.tsx';
 import { AutosaveStatus, useAutosave, useSerial } from '../ui/autosave.tsx';
 import { useStore } from '../data/store.tsx';
 import type { Property, PropertyStatus, PropertyType, Scenario } from '../data/types.ts';
@@ -8,8 +9,8 @@ import { downloadBlob, stamp, toXlsx } from '../domain/exporting.ts';
 import { BankDossierButton } from './BankDossier.tsx';
 import { PurchaseOfferButton } from './PurchaseOffer.tsx';
 import { money, money2, pct, todayParis } from '../domain/format.ts';
-import { inputsFromProperty, isProspect, primaryScenario, prospectFieldsFromSimulation } from '../domain/property.ts';
-import { autoProvisionMonthly, autoRecoverableAnnual, ENGINE_VERSION, normalizeInputs, simulate, simulatedCashflow, summarize, type FieldError, type SimulationInputs } from '../domain/simulator.ts';
+import { autoTitle, inputsFromProperty, isProspect, primaryScenario, prospectFieldsFromSimulation } from '../domain/property.ts';
+import { autoProvisionMonthly, autoRecoverableAnnual, breakEvenPrice, ENGINE_VERSION, normalizeInputs, simulate, simulatedCashflow, summarize, type FieldError, type SimulationInputs } from '../domain/simulator.ts';
 import { ActionGroup, Button, focusFirstError, Checkbox, Help, NumberInput, PageHeader, Section, Select, TextArea, TextInput } from '../ui/components.tsx';
 import { EstimatePanel, type EstimateFields } from '../ui/EstimatePanel.tsx';
 import { MarketRentPanel } from '../ui/MarketRentPanel.tsx';
@@ -62,23 +63,20 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
   // nouvelle agence ou nouvel agent créés à l'enregistrement
   const [newAgency, setNewAgency] = useState('');
   const [newAgent, setNewAgent] = useState('');
-  /** Saisie essentielle (débutants) ou complète ; mémorisée sur cet appareil. Par défaut : essentielle pour un compte sans bien. */
-  const [simple, setSimpleState] = useState<boolean>(() => {
-    try { const v = localStorage.getItem('immozen:saisie-simple'); if (v === '1' || v === '0') return v === '1'; } catch { /* préférence facultative */ }
-    return data.properties.length === 0;
-  });
-  const setSimple = (v: boolean) => { setSimpleState(v); try { localStorage.setItem('immozen:saisie-simple', v ? '1' : '0'); } catch { /* facultatif */ } };
+  /** Saisie essentielle : quatre informations, le reste dans des blocs à ouvrir ; mémorisée sur cet appareil. */
+  const [simple, setSimple] = useSimpleEntry();
   /** Hypothèse avancée : affichée en saisie complète, ou dès qu'elle a une valeur (rien n'est jamais caché s'il compte dans le calcul). */
   const adv = (k: keyof SimulationInputs, def: unknown = 0) => !simple || (inputs[k] !== def && inputs[k] !== null && inputs[k] !== undefined);
   /** Erreurs affichées sous les champs après un enregistrement refusé. */
   const [showErrors, setShowErrors] = useState(false);
   // nouvelle fiche ouverte depuis une annonce (« Ajouter depuis une annonce » ou favori « Envoyer à Immo-Zen ») : lecture dès l'ouverture
   const query = useRoute().query;
+  const [autoDone, setAutoDone] = useState(false); // une seule lecture, même si l'on change ensuite de niveau de saisie
   const [autoRead] = useState(() => {
     if (initialProperty) return null;
     const handoff = query.get('depuis') === 'favori' ? peekHandoff() : null;
     const url = handoff?.url ?? cleanListingUrl(query.get('annonce'));
-    return handoff || url ? { url, html: handoff?.html ?? null, apply: true, done: clearHandoff } : null;
+    return handoff || url ? { url, html: handoff?.html ?? null, apply: true, done: () => { clearHandoff(); setAutoDone(true); } } : null;
   });
   const [bien, setBien] = useState<Bien>(() => ({ ...bienOf(property), ...(autoRead?.url ? { listing_url: autoRead.url } : {}) }));
   const [bienBase, setBienBase] = useState<Bien>(() => bienOf(property));
@@ -102,6 +100,18 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
     return next;
   });
   const live = outcome.ok ? outcome.result : null;
+  /** Prix demandé (saisie essentielle) : le prix proposé le suit, frais d'agence inclus, tant qu'il n'a pas été changé. */
+  const setAsking = (v: number | null) => setInputs((i) => {
+    const asking = v ?? 0;
+    if (!i.price) return { ...i, askingPrice: asking, price: asking, priceMode: 'honoraires_inclus', agencyFees: 0 };
+    return { ...i, askingPrice: asking, ...(i.price === i.askingPrice ? { price: asking } : {}) };
+  });
+  const setRent = (v: number | null) => setInputs((i) => ({ ...i, rentMode: 'manuel', monthlyRent: v ?? 0 }));
+  /** Titre enregistré : celui saisi, sinon « Appartement 62 m², Orléans ». */
+  const title = bien.title.trim() || autoTitle({ ...bien, surface: inputs.surface }) || '';
+  /** Rubrique repliée avec son résumé en saisie essentielle, dépliée en saisie complète. */
+  const fold = (summary: string) => (simple ? { collapsible: true, defaultOpen: false, summary } : {});
+  const zeroPrice = useMemo(() => (simple ? breakEvenPrice(inputs) : null), [simple, inputs]);
   const loanData = useLoanData();
   // charges mensuelles du bien, pour passer du loyer charges comprises au loyer hors charges
   const chargesMonthly = inputs.chargesProvisionMonthly > 0 ? inputs.chargesProvisionMonthly : inputs.coproChargesAnnual > 0 ? autoProvisionMonthly(inputs.coproChargesAnnual) : null;
@@ -178,7 +188,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
   function blocker(): string | null {
     if (!outcome.ok) return 'Corrigez les valeurs signalées avant d’enregistrer.';
     const editable = !linkedProp || isProspect(linkedProp);
-    if (editable && !bien.title.trim()) return 'Donnez un titre au bien.';
+    if (editable && !title) return simple ? 'Indiquez la ville ou l’adresse du bien.' : 'Donnez un titre au bien.';
     if (editable && bien.listing_url && !/^https?:\/\//i.test(bien.listing_url)) return 'Le lien de l’annonce doit commencer par http:// ou https://';
     if (bien.agency_id === NEW && !newAgency.trim()) return 'Indiquez le nom de la nouvelle agence.';
     if (bien.agent_id === NEW && !newAgent.trim()) return 'Indiquez le nom du nouvel agent.';
@@ -188,7 +198,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
   function fieldErrors(all = showErrors) {
     const editable = !linkedProp || isProspect(linkedProp);
     return {
-      title: all && editable && !bien.title.trim() ? 'Donnez un titre au bien.' : undefined,
+      title: all && editable && !title ? 'Donnez un titre au bien, ou indiquez sa ville.' : undefined,
       listing_url: editable && bien.listing_url && !/^https?:\/\//i.test(bien.listing_url) ? 'Le lien de l’annonce doit commencer par http:// ou https://' : undefined,
       agency: all && bien.agency_id === NEW && !newAgency.trim() ? 'Indiquez le nom de la nouvelle agence.' : undefined,
       agent: all && bien.agent_id === NEW && !newAgent.trim() ? 'Indiquez le nom du nouvel agent.' : undefined,
@@ -216,7 +226,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
       let agencyId = bien.agency_id, agentId = bien.agent_id;
       if (agencyId === NEW) { const c = await create('pro_contacts', { kind: 'agence', name: newAgency.trim() } as never); if (!c) return false; agencyId = (c as { id: string }).id; setNewAgency(''); }
       if (agentId === NEW) { const c = await create('pro_contacts', { kind: 'agent', name: newAgent.trim(), organization_id: agencyId } as never); if (!c) return false; agentId = (c as { id: string }).id; setNewAgent(''); }
-      const bienOut: Partial<Property> = { ...bien, agency_id: agencyId, agent_id: agentId, title: bien.title.trim().slice(0, 200) };
+      const bienOut: Partial<Property> = { ...bien, agency_id: agencyId, agent_id: agentId, title: title.slice(0, 200) };
       // estimation : envoyée seulement si renseignée (base pas encore migrée)
       for (const k of ['estimate_low', 'estimate_high', 'estimate_median', 'estimate_on', 'estimate_source', 'estimate_details', 'furnished', 'construction_year', 'rent_zone', 'market_rent', 'rent_complement', 'rent_complement_reason'] as const) if (bienOut[k] == null && !(k.startsWith('rent_complement') && linkedProp?.[k] != null)) delete bienOut[k];
       let prop: Property | null | undefined = linkedProp;
@@ -283,23 +293,32 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
   const r = outcome.ok ? outcome.result : null;
   const linkedProperty = linked ? data.properties.find((p) => p.id === linked) : undefined;
 
+  const marketHc = bien.market_rent ? { low: bien.market_rent.hc?.low ?? bien.market_rent.low, mid: bien.market_rent.hc?.mid ?? bien.market_rent.mid, high: bien.market_rent.hc?.high ?? bien.market_rent.high } : null;
+  const listingImport = (
+                    <ListingImport url={bien.listing_url}
+                      current={{ title: bien.title, property_type: bien.property_type, price: inputs.askingPrice, surface: inputs.surface, rooms: bien.rooms, address: bien.address,
+                        zip: bien.zip, city: bien.city, dpe: bien.dpe, copro_charges_annual: inputs.coproChargesAnnual, property_tax_annual: inputs.propertyTaxAnnual,
+                        agency_fees: inputs.priceMode === 'honoraires_inclus' ? inputs.agencyFees : null }}
+                      onApply={applyListing} auto={autoDone ? null : autoRead} />
+  );
+
   return (
     <>
       {linkedProperty && <p className="crumbs"><a href={href(isProspect(linkedProperty) ? '/prospection' : '/biens')}>{isProspect(linkedProperty) ? 'Projets d’achat' : 'Biens détenus'}</a>, <a href={href(`/bien/${linkedProperty.id}`)}>{linkedProperty.title}</a></p>}
       <PageHeader title={!linkedProperty ? 'Ajouter un projet d’achat' : isProspect(linkedProperty) ? `Modifier « ${linkedProperty.title} »` : `Simulation – ${linkedProperty.title}`}
-        subtitle={!linkedProperty ? 'Fiche du bien et simulation en une seule saisie : à l’enregistrement, le bien est ajouté à vos projets d’achat.'
+        subtitle={!linkedProperty ? simple ? 'Quatre informations suffisent. Le reste se complète plus tard, quand vous en avez besoin.' : 'Fiche du bien et simulation en une seule saisie : à l’enregistrement, le bien est ajouté à vos projets d’achat.'
           : isProspect(linkedProperty) ? 'Fiche du bien et sa simulation : une seule simulation par bien, modifiable à tout moment.' : 'Hypothèses d’achat du bien. Sa fiche se modifie dans Mes biens.'}
         actions={<>
           {linkedProperty && <Button onClick={() => navigate(`/bien/${linkedProperty.id}`)}>Voir la fiche</Button>}
           {linkedProperty && isProspect(linkedProperty) && <Button onClick={() => navigate(`/bien/${linkedProperty.id}?onglet=simulation`)}>Scénarios d’offre</Button>}
           {/* documents à produire (dossiers banque, offre d'achat) : regroupés, utiles une fois le prix saisi */}
           <ActionGroup label="Documents" disabled={!inputs.price && !inputs.askingPrice} hint={!inputs.price && !inputs.askingPrice ? 'Saisissez d’abord le prix du bien' : 'Dossiers banque et offre d’achat en PDF'}>
-            <BankDossierButton kind="particulier" property={{ ...bien, title: bien.title || linkedProperty?.title || 'Projet', property_type: bien.property_type, furnished: bien.furnished ?? linkedProperty?.furnished ?? null }}
+            <BankDossierButton kind="particulier" property={{ ...bien, title: title || linkedProperty?.title || 'Projet', property_type: bien.property_type, furnished: bien.furnished ?? linkedProperty?.furnished ?? null }}
               inputs={inputs} result={r} notify={notify} propertyId={linkedProperty?.id} />
-            <BankDossierButton kind="societe" property={{ ...bien, title: bien.title || linkedProperty?.title || 'Projet', property_type: bien.property_type, furnished: bien.furnished ?? linkedProperty?.furnished ?? null }}
+            <BankDossierButton kind="societe" property={{ ...bien, title: title || linkedProperty?.title || 'Projet', property_type: bien.property_type, furnished: bien.furnished ?? linkedProperty?.furnished ?? null }}
               inputs={inputs} result={r} notify={notify} propertyId={linkedProperty?.id} />
             {linkedProperty?.status !== 'acquis' && (
-              <PurchaseOfferButton property={{ ...bien, title: bien.title || linkedProperty?.title || 'Bien', property_type: bien.property_type }} inputs={inputs} result={r} notify={notify}
+              <PurchaseOfferButton property={{ ...bien, title: title || linkedProperty?.title || 'Bien', property_type: bien.property_type }} inputs={inputs} result={r} notify={notify}
                 recipient={[data.contacts.find((c) => c.id === bien.agent_id)?.name, data.contacts.find((c) => c.id === bien.agency_id)?.name].filter(Boolean).join(', ') || undefined} />
             )}
           </ActionGroup>
@@ -307,25 +326,47 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
         </>} />
       <div className="sim-topbar">
         <p className="autosave-line"><AutosaveStatus state={auto.state} savedAt={auto.savedAt} /></p>
-        <div className="period-toggle sim-mode" role="group" aria-label="Niveau de détail de la saisie">
-          <button type="button" aria-pressed={simple} className={simple ? 'on' : ''} onClick={() => setSimple(true)} title="Les hypothèses principales seulement">Saisie essentielle</button>
-          <button type="button" aria-pressed={!simple} className={!simple ? 'on' : ''} onClick={() => setSimple(false)} title="Toutes les hypothèses (différé, frais de garantie, vacance…)">Saisie complète</button>
-        </div>
+        <EntryModeToggle simple={simple} onChange={setSimple} />
       </div>
+      {!propertyId && !linkedProperty && !autoRead && <EntryChoice owned={false} locked={dirty} />}
       {/* sommaire collant : la fiche est longue, chaque rubrique est à un clic */}
-      <nav className="sim-toc" aria-label="Rubriques de la fiche">
+      {!simple && <nav className="sim-toc" aria-label="Rubriques de la fiche">
         {([['sim-bien', 'Le bien'], ...((!linkedProperty || isProspect(linkedProperty)) ? [['sim-prix', 'Prix et loyer de marché']] : []), ['sim-acquisition', 'Acquisition'], ['sim-financement', 'Financement'], ['sim-loyers', 'Loyers et charges'],
           ...((!linkedProperty || isProspect(linkedProperty)) ? [['sim-suivi', 'Suivi']] : []), ['sim-resultats', 'Résultats']] as [string, string][]).map(([id, l]) => (
           <button key={id} type="button" className="link" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{l}</button>
         ))}
-      </nav>
+      </nav>}
       {scenario?.engine_version === 'legacy-idf-invest' && (
         <p className="note">Simulation reprise de l’ancienne version. Les frais de notaire saisis à l’époque sont conservés en montant. Les résultats sont recalculés avec les formules actuelles : le cash-flow peut différer de l’ancienne version, qui mélangeait deux méthodes (« mode simplifié »).</p>
       )}
 
-      <div className="sim-layout">
+      <div className={`sim-layout${simple ? ' sim-simple' : ''}`}>
         <div>
           <div id="sim-bien" className="anchor" />
+          {simple && (!linkedProperty || isProspect(linkedProperty)) ? (
+            <Section title="L’essentiel">
+              <div className="grid">
+                <TextInput label="Lien de l’annonce" type="url" wide error={fe.listing_url} value={bien.listing_url} onChange={(v) => setB('listing_url', v || null)} placeholder="https://" hint="Facultatif : prix, surface et ville sont lus dans l’annonce." />
+                <div className="field field-full">{listingImport}</div>
+                <AddressFields value={bien} onChange={(a) => setBien((b) => ({ ...b, ...a }))} />
+                {num('surface', 'Surface', 'm²')}
+                <NumberInput label="Prix demandé" suffix="€" value={inputs.askingPrice} onChange={setAsking} error={err('askingPrice')} />
+                <NumberInput label="Loyer possible" suffix="€ / mois" value={inputs.rentMode === 'manuel' ? inputs.monthlyRent : live?.monthlyRent ?? 0} onChange={setRent} error={err('monthlyRent')}
+                  hint={marketHc ? <>Marché : {money(marketHc.low)} à {money(marketHc.high)} hors charges. <button type="button" className="link" onClick={() => setRent(marketHc.mid)}>Prendre {money(marketHc.mid)}</button></> : 'Hors charges. Une fourchette de marché s’affiche avec la ville et la surface.'} />
+              </div>
+              <details className="more-fields" open={!!fe.title || undefined}>
+                <summary>Préciser le bien <span className="muted small">{[TYPE_LABELS[bien.property_type], bien.rooms ? `${bien.rooms} pièces` : null, bien.dpe ? `DPE ${bien.dpe}` : null, STATUS_LABELS[bien.status]].filter(Boolean).join(', ')}</span></summary>
+                <div className="grid">
+                  <TextInput label="Titre du bien" wide error={fe.title} value={bien.title} onChange={(v) => setB('title', v)} maxLength={200} placeholder={title || 'Ex. T2 lumineux proche gare'} hint="Vide : type, surface et ville." />
+                  <Select label="Statut" value={bien.status} onChange={(v) => setB('status', (v ?? 'repere') as PropertyStatus)}
+                    options={STATUS_ORDER.filter((x) => x !== 'acquis' && x !== 'archive').map((x) => [x, STATUS_LABELS[x]] as const)} />
+                  <Select label="Type" value={bien.property_type} onChange={(v) => setB('property_type', (v ?? 'appartement') as PropertyType)} options={Object.entries(TYPE_LABELS) as [PropertyType, string][]} />
+                  <NumberInput label="Pièces" value={bien.rooms} onChange={(v) => setB('rooms', v === null ? null : Math.round(v))} />
+                  <Select label="DPE" value={bien.dpe} onChange={(v) => setB('dpe', v)} allowEmpty="Non renseigné" options={DPE_VALUES.map((d) => [d, d] as const)} />
+                </div>
+              </details>
+            </Section>
+          ) : (
           <Section title="Le bien">
             <div className="grid">
               {(!linkedProperty || isProspect(linkedProperty)) ? (
@@ -341,26 +382,23 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
                   <Select label="DPE" value={bien.dpe} onChange={(v) => setB('dpe', v)} allowEmpty="Non renseigné" options={DPE_VALUES.map((d) => [d, d] as const)} />
                   <TextInput label="Lien de l’annonce" type="url" wide error={fe.listing_url} value={bien.listing_url} onChange={(v) => setB('listing_url', v || null)} placeholder="https://" />
                   <div className="field field-full">
-                    <ListingImport url={bien.listing_url}
-                      current={{ title: bien.title, property_type: bien.property_type, price: inputs.askingPrice, surface: inputs.surface, rooms: bien.rooms, address: bien.address,
-                        zip: bien.zip, city: bien.city, dpe: bien.dpe, copro_charges_annual: inputs.coproChargesAnnual, property_tax_annual: inputs.propertyTaxAnnual,
-                        agency_fees: inputs.priceMode === 'honoraires_inclus' ? inputs.agencyFees : null }}
-                      onApply={applyListing} auto={autoRead} />
+                    {listingImport}
                   </div>
                 </>
               ) : <p className="muted small field-full">Bien détenu : sa fiche se modifie dans Mes biens. La simulation ne la change pas.</p>}
             </div>
             {(!linkedProperty || isProspect(linkedProperty)) && <Help>Une seule fiche : tout ce qui est saisi ici (bien, estimation, simulation, suivi des actions) est enregistré ensemble et repris tel quel dans vos projets d’achat.</Help>}
           </Section>
+          )}
 
           {(!linkedProperty || isProspect(linkedProperty)) && (
             <>
               <div id="sim-prix" className="anchor" />
-              <Section title="Estimation du prix">
+              <Section key={`Estimation du prix-${simple}`} title="Estimation du prix" {...fold(bien.estimate_low != null && bien.estimate_high != null ? `${money(bien.estimate_low)} à ${money(bien.estimate_high)}` : 'Ventes réelles du quartier (DVF)')}>
                 <EstimatePanel value={bien} input={{ ...bien, surface: inputs.surface }} onChange={(p) => setBien((b) => ({ ...b, ...p }))}
                   compareTo={live?.offerFai || null} compareLabel="Prix proposé (frais d’agence inclus)" />
               </Section>
-              <Section title="Loyer de marché">
+              <Section key={`Loyer de marché-${simple}`} title="Loyer de marché" {...fold(marketHc ? `${money(marketHc.low)} à ${money(marketHc.high)} hors charges` : 'Loyers d’annonce et encadrement')}>
                 <MarketRentPanel value={bien.market_rent}
                   input={{ ...bien, surface: inputs.surface, chargesMonthly }}
                   onChange={(m) => setB('market_rent', m)}
@@ -381,7 +419,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
           )}
 
           <div id="sim-acquisition" className="anchor" />
-          <Section title="Acquisition">
+          <Section key={`Acquisition-${simple}`} title="Acquisition" {...fold(!inputs.price ? 'Prix proposé, travaux, frais' : `Prix proposé ${money(inputs.price)}, travaux ${money(inputs.works)}, coût total ${money(live?.totalCost ?? 0)}`)}>
             <div className="grid">
               {linkedProperty && !isProspect(linkedProperty) && num('askingPrice', 'Prix affiché, frais d’agence inclus', '€')}
               {linkedProperty && !isProspect(linkedProperty) && num('surface', 'Surface du logement', 'm²')}
@@ -407,7 +445,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
           </Section>
 
           <div id="sim-financement" className="anchor" />
-          <Section title="Financement">
+          <Section key={`Financement-${simple}`} title="Financement" {...fold(inputs.useLoan ? `Apport ${money(inputs.downPayment)}, ${inputs.loanYears} ans à ${pct(inputs.interestRate)}` : 'Sans crédit')}>
             <Checkbox label="Financer par un crédit" checked={inputs.useLoan} onChange={(v) => set('useLoan', v)} />
             {inputs.useLoan && (
               <div className="grid">
@@ -430,7 +468,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
           </Section>
 
           <div id="sim-loyers" className="anchor" />
-          <Section title="Loyers et charges">
+          <Section key={`Loyers et charges-${simple}`} title="Loyers et charges" {...fold(`Taxe foncière ${money(inputs.propertyTaxAnnual)}, copropriété ${money(inputs.coproChargesAnnual)}, assurance ${money(inputs.pnoAnnual)} par an`)}>
             <div className="rent-mode" role="radiogroup" aria-label="Loyer hors charges calculé avec">
               <span className="label">Loyer calculé avec le prix au m²</span>
               {([['bas', 'Bas'], ['haut', 'Haut'], ['manuel', 'Saisie libre']] as const).map(([k, l]) => (
@@ -464,12 +502,13 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
               {adv('vacancyAnnual') && num('vacancyAnnual', 'Vacance locative', '€ / an', 'Loyers perdus estimés')}
               {adv('otherChargesAnnual') && num('otherChargesAnnual', 'Autres charges', '€ / an')}
             </div>
-            {simple && <p className="muted small">Saisie essentielle : gestion locative, assurance loyers impayés, entretien, vacance, frais de garantie, différé… sont à zéro et masqués.{' '}
+            {simple && <p className="muted small">Gestion locative, assurance loyers impayés, entretien, vacance, frais de garantie, différé… sont à zéro et masqués.{' '}
               <button type="button" className="link" onClick={() => setSimple(false)}>Afficher toutes les hypothèses</button></p>}
           </Section>
         </div>
 
         <aside className="sim-results" id="sim-resultats" aria-live="polite">
+          {simple && <h2>Est-ce une bonne affaire ?</h2>}
           {!outcome.ok ? (
             <div className="results-error" role="alert">
               <h2>Valeurs à corriger</h2>
@@ -481,7 +520,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
                 <div className="cashflow pending" role="status">
                   <span>Cash-flow avant fiscalité</span>
                   <strong>—</strong>
-                  <span className="muted small">{inputs.rentMode === 'manuel' ? 'Saisissez le loyer hors charges pour lancer la simulation du cash-flow.' : !inputs.surface ? 'Renseignez la surface et le loyer au m² pour lancer la simulation du cash-flow.' : `Renseignez le loyer au m² ${inputs.rentMode} pour lancer la simulation du cash-flow.`}</span>
+                  <span className="muted small">{simple ? 'Indiquez la surface, le prix et le loyer possible pour voir ce qui reste chaque mois.' : inputs.rentMode === 'manuel' ? 'Saisissez le loyer hors charges pour lancer la simulation du cash-flow.' : !inputs.surface ? 'Renseignez la surface et le loyer au m² pour lancer la simulation du cash-flow.' : `Renseignez le loyer au m² ${inputs.rentMode} pour lancer la simulation du cash-flow.`}</span>
                 </div>
               ) : (
                 <div className={`cashflow ${r.cashflowMonthlyYear1 >= 0 ? 'pos' : 'neg'}`}>
@@ -491,6 +530,16 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
                   {inputs.useLoan && inputs.deferralType !== 'aucun' && <span className="muted small">après le différé : {money(r.cashflowMonthlySteady)} / mois</span>}
                 </div>
               )}
+              {simple && r.monthlyRent > 0 && inputs.price > 0 && (
+                <dl className="results">
+                  <div><dt>Rendement brut du loyer</dt><dd>{pct(r.grossYield)} par an</dd></div>
+                  <div><dt>Mensualité de crédit</dt><dd>{money(r.monthlyPaymentWithInsurance)}</dd></div>
+                </dl>
+              )}
+              {simple && r.monthlyRent > 0 && inputs.price > 0 && (
+                <p className="note">{r.cashflowMonthlyYear1 >= 0 ? 'Le loyer couvre le crédit et les charges saisies.' : zeroPrice ? <><strong>Pour ne rien ajouter de votre poche :</strong> achetez autour de {money(zeroPrice)}, ou augmentez l’apport.</> : 'Le loyer ne couvre pas les charges et le crédit : augmentez l’apport ou revoyez le loyer.'}</p>
+              )}
+              <ResultsFold fold={simple}>
               {!inputs.price && !inputs.askingPrice ? <p className="muted small results-empty">Renseignez le prix pour afficher le coût de l’opération, le financement et la rentabilité.</p> : <dl className="results">
                 {r.negotiationAmount !== null && <div><dt>Négociation</dt><dd>{money(r.negotiationAmount)} ({pct(r.negotiationPct)})</dd></div>}
                 {r.pricePerM2 !== null && <div><dt>Prix au m² (frais d’agence inclus)</dt><dd>{money(r.pricePerM2)}</dd></div>}
@@ -534,6 +583,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
                   <p className="muted small">Autres hypothèses inchangées. Taux bas et haut : référence ± 0,3 point.</p>
                 </div>
               )}
+              </ResultsFold>
             </>
           )}
         </aside>
@@ -563,7 +613,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
 
       {(!linkedProperty || isProspect(linkedProperty)) && (<>
       <div id="sim-suivi" className="anchor" />
-      <Section title="Suivi des actions">
+      <Section key={`Suivi des actions-${simple}`} title="Suivi des actions" {...fold([bien.next_action, bien.follow_up_date ? `relance le ${bien.follow_up_date.split('-').reverse().join('/')}` : null].filter(Boolean).join(', ') || 'Agence, visite, points à vérifier')}>
         <div className="grid">
           <Select label="Agence" value={bien.agency_id} onChange={(v) => setB('agency_id', v)} allowEmpty="Aucune"
             options={[...data.contacts.filter((c) => c.kind === 'agence' && !c.archived_at).map((c) => [c.id, c.name] as const), [NEW, '+ Nouvelle agence…'] as const]} />
@@ -605,6 +655,11 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
       </details>
     </>
   );
+}
+
+/** Saisie essentielle : le détail du calcul se déplie sous le résultat. */
+function ResultsFold({ fold, children }: { fold: boolean; children: ReactNode }) {
+  return fold ? <details className="more-fields"><summary>Voir tout le calcul</summary>{children}</details> : <>{children}</>;
 }
 
 type Bien = Pick<Property, 'title' | 'address' | 'zip' | 'city' | 'property_type' | 'rooms' | 'dpe' | 'listing_url' | 'status'

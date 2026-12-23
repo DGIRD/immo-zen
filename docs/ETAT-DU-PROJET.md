@@ -129,7 +129,7 @@ Limites : les valeurs IRL sont intégrées jusqu'au 3e trimestre 2026 (à compl�
 | Stripe : checkout par formule, pack fiscal en paiement ponctuel, confirmation différée du prélèvement SEPA | Implémenté et testé (logique) / **à configurer** (produits, prix, webhook) | unitaires |
 | Site vitrine : section Tarifs avec la grille | Implémenté et testé | e2e + captures |
 
-Migration à exécuter : `20261018000500_formules.sql`. Le contrôle reste désactivé tant qu'un administrateur ne l'active pas (Administration → Application des formules).
+Migration à exécuter : `20261018000500_formules.sql`. Le contrôle reste désactivé tant qu'un administrateur ne l'active pas (Administration → Réglages → Application des formules).
 
 ## Baux, déclaration par régime, espace locataire (20 octobre 2026)
 
@@ -179,7 +179,7 @@ Limites : les reports et la répartition sont calculés par l'application (à l'
 
 ## Loyers de marché et taux de crédit (30 octobre 2026)
 
-Expression de besoin des 29-30/10/2026, règles : [LOYERS-ET-TAUX](LOYERS-ET-TAUX.md). Migration à exécuter : `20261030000100_loyers_marche_taux.sql`, puis chargement des données dans Administration → Données de marché.
+Expression de besoin des 29-30/10/2026, règles : [LOYERS-ET-TAUX](LOYERS-ET-TAUX.md). Migration à exécuter : `20261030000100_loyers_marche_taux.sql`, puis chargement des données dans Administration → Réglages → Données de marché.
 
 | Fonction | État | Preuve |
 |---|---|---|
@@ -191,7 +191,7 @@ Expression de besoin des 29-30/10/2026, règles : [LOYERS-ET-TAUX](LOYERS-ET-TAU
 | Taux de référence selon la durée (barème, interpolation), TAEG estimé, contrôle du taux d'usure (particulier / SCI), « Plafond non à jour » | Implémenté et testé | unitaires + e2e |
 | Scénarios loyer bas / central / haut et taux bas / référence / haut | Implémenté et testé | e2e |
 | Renégociation à étudier (biens détenus) | Implémenté et testé (calcul) | unitaires |
-| Administration → Données de marché : Carte des loyers (CSV), plafonds (CSV), barème, taux d'usure, réglages | Implémenté et testé (démonstration) | SQL + e2e |
+| Administration → Réglages → Données de marché : Carte des loyers (CSV), plafonds (CSV), barème, taux d'usure, réglages | Implémenté et testé (démonstration) | SQL + e2e |
 | Mise à jour automatique chaque nuit : Carte des loyers, taux d'usure (page de la Banque de France), plafonds de Paris ; rappel mensuel (barème, arrêtés) ; suivi dans l'administration | Implémenté et testé (réponses simulées) / **à activer** (fonction `marche`, planification) | unitaires + SQL + e2e |
 | Contours des zones d'encadrement hors Paris, tendance mensuelle des taux, barème automatique (accord Crédit Logement) | **Restant** | — |
 

@@ -61,6 +61,9 @@ async function main() {
     await dlg.getByLabel('Lien de l’annonce').fill(portal.url + 'annonces/achat/maison/le-mans-72/123.htm');
     await dlg.getByRole('button', { name: 'Lire l’annonce' }).click();
     await page.getByText(/reprises? de l’annonce/).first().waitFor({ timeout: 60000 });
+    // saisie essentielle (par défaut) : prix et surface remplis sans rien ouvrir ; le reste se voit en saisie complète
+    assert.match((await page.getByLabel('Prix demandé').inputValue()).replace(/\s/g, ''), /^265000/);
+    await page.getByRole('button', { name: 'Saisie complète' }).click();
     assert.equal(await page.getByLabel('Titre du bien *').inputValue(), 'Maison familiale 6 pièces avec jardin');
     assert.equal(await page.getByLabel('Code postal').inputValue(), '72000');
     assert.equal(await page.getByLabel('Pièces').inputValue(), '6');

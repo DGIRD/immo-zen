@@ -468,3 +468,22 @@ export function summarize(r: SimulationResult) {
   };
 }
 export type ScenarioSummary = ReturnType<typeof summarize>;
+
+/**
+ * Prix proposé à partir duquel le bien ne coûte plus rien chaque mois (cash-flow de l'année 1 à zéro), autres hypothèses
+ * inchangées ; null si le cash-flow est déjà positif, si le loyer manque ou si aucun prix ne suffit. Arrondi au millier inférieur.
+ */
+export function breakEvenPrice(inputs: SimulationInputs): number | null {
+  const flow = (price: number) => { const o = simulate({ ...inputs, price }); return o.ok ? o.result : null; };
+  const now = flow(inputs.price);
+  if (!now || !inputs.price || !now.monthlyRent || now.cashflowMonthlyYear1 >= 0) return null;
+  let lo = inputs.priceMode === 'honoraires_inclus' ? inputs.agencyFees : 0, hi = inputs.price;
+  const floor = flow(lo);
+  if (!floor || floor.cashflowMonthlyYear1 < 0) return null;
+  for (let k = 0; k < 24 && hi - lo > 100; k++) {
+    const mid = (lo + hi) / 2;
+    if ((flow(mid)?.cashflowMonthlyYear1 ?? -1) >= 0) lo = mid; else hi = mid;
+  }
+  const price = Math.floor(lo / 1000) * 1000;
+  return price > 0 ? price : null;
+}

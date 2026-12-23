@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { EntryChoice, EntryModeToggle, useSimpleEntry } from '../ui/entryMode.tsx';
 import { AutosaveStatus, useAutosave, useSerial } from '../ui/autosave.tsx';
 import { useStore } from '../data/store.tsx';
 import type { AcquisitionBreakdown, Contact, Insert, OccupationStatus, OwnershipMode, Property, PropertyStatus, PropertyType, PropertyUsage, TaxRegime } from '../data/types.ts';
@@ -6,7 +7,7 @@ import { acquisitionComponents, breakdownTotal, DEFAULT_TAX_INPUTS } from '../do
 import { allowedRegimes, defaultRegime, ENTITY_KIND_LABELS, ownershipModeFor, propertyEntityIssues } from '../domain/entities.ts';
 import { DPE_VALUES, OCCUPATION_LABELS, OWNERSHIP_LABELS, STATUS_LABELS, STATUS_ORDER, TAX_REGIME_LABELS, TYPE_LABELS, USAGE_LABELS } from '../domain/labels.ts';
 import { money2, todayParis } from '../domain/format.ts';
-import { ANNUAL_CHARGE_FIELDS, annualChargesTotal, LOAN_FIELDS, loanInfo, rentWithCharges } from '../domain/property.ts';
+import { ANNUAL_CHARGE_FIELDS, annualChargesTotal, autoTitle, LOAN_FIELDS, loanInfo, rentWithCharges } from '../domain/property.ts';
 import { Button, focusFirstError, Help, NumberInput, PageHeader, Section, Select, TextArea, TextInput } from '../ui/components.tsx';
 import { href, navigate } from '../ui/router.ts';
 import { AddressFields } from '../ui/AddressFields.tsx';
@@ -38,16 +39,19 @@ export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' |
   const [agentChoice, setAgentChoice] = useState<string>(existing?.agent_id ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [simpleEntry, setSimple] = useSimpleEntry();
   const [vigilanceText, setVigilanceText] = useState('');
 
   const agencies = useMemo(() => data.contacts.filter((c) => c.kind === 'agence' && !c.archived_at).sort((a, b) => a.name.localeCompare(b.name, 'fr')), [data.contacts]);
   const agents = useMemo(() => data.contacts.filter((c) => c.kind === 'agent' && !c.archived_at && (!agencyChoice || agencyChoice === NEW || !c.organization_id || c.organization_id === agencyChoice))
     .sort((a, b) => a.name.localeCompare(b.name, 'fr')), [data.contacts, agencyChoice]);
 
+  /** Titre enregistré : celui saisi, sinon « Appartement 62 m², Orléans ». */
+  const titleOf = (d: Draft) => d.title.trim() || autoTitle(d) || '';
   // erreurs de saisie (sans effet) : sert à la validation et à l'enregistrement automatique
   const errorsOf = (d: Draft): Record<string, string> => {
     const e: Record<string, string> = {};
-    if (!d.title.trim()) e.title = 'Le titre est obligatoire.';
+    if (!titleOf(d)) e.title = simpleEntry && d.status === 'acquis' ? 'Indiquez la ville ou l’adresse, ou donnez un titre.' : 'Le titre est obligatoire.';
     for (const k of ['surface', 'asking_price', 'offer_price', 'works_budget', 'estimated_rent', 'charges_provision', 'acquisition_cost', 'rooms', ...ANNUAL_CHARGE_FIELDS.map(([f]) => f), 'loan_amount', 'loan_rate', 'loan_years', 'loan_insurance_monthly', 'loan_monthly_payment'] as const) {
       const v = d[k];
       if (v !== null && v !== undefined && (!Number.isFinite(v) || v < 0)) e[k] = 'Nombre positif attendu.';
@@ -76,6 +80,9 @@ export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' |
   const owned = draft.status === 'acquis';
   /** Résidence principale ou secondaire : pas de loyer, de charges locatives, de régime fiscal ni de bail. */
   const residence = owned && !!draft.usage && draft.usage !== 'locatif';
+  /** Saisie essentielle (bien détenu) : lieu, surface, usage et loyer ; chaque rubrique suivante se déplie au besoin. */
+  const simple = simpleEntry && owned;
+  const fold = (summary: string) => (simple ? { collapsible: true, defaultOpen: false, summary } : {});
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
 
   function validate(): boolean {
@@ -111,7 +118,7 @@ export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' |
       if (agencyChoice === NEW && agencyId) { setAgencyChoice(agencyId); setNewAgency(''); }
       if (agentChoice === NEW && agentId) { setAgentChoice(agentId); setNewAgent(''); }
       const { id: _i, user_id: _u, version: _v, created_at: _c, updated_at: _up, ...rest } = draft as Partial<Property>;
-      const payload: Insert<Property> = { ...rest, title: draft.title.trim(), agency_id: agencyId, agent_id: agentId };
+      const payload: Insert<Property> = { ...rest, title: titleOf(draft), agency_id: agencyId, agent_id: agentId };
       if (draft.status !== 'acquis') { payload.occupation_status = null; }
       // usage : envoyé seulement s'il n'est pas « locatif » ou s'il change (compatibilité avec une base pas encore migrée)
       if (!payload.usage || (payload.usage === 'locatif' && !existing?.usage)) delete payload.usage;
@@ -145,9 +152,37 @@ export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' |
           <Button onClick={() => (existing ? navigate(`/bien/${existing.id}`) : history.back())} title="Les modifications sont enregistrées automatiquement">Fermer</Button>
           <Button type="submit" variant="primary" disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer et fermer'}</Button>
         </>} />
-      <p className="autosave-line"><AutosaveStatus state={auto.state} savedAt={auto.savedAt} /></p>
+      <div className="sim-topbar">
+        <p className="autosave-line"><AutosaveStatus state={auto.state} savedAt={auto.savedAt} /></p>
+        {owned && <EntryModeToggle simple={simpleEntry} onChange={setSimple} />}
+      </div>
+      {!id && !existing && owned && <EntryChoice owned locked={JSON.stringify([draft, agencyChoice, agentChoice]) !== baseline} />}
+      {simple && !existing && <p className="entry-intro">Quatre informations suffisent. Le reste se complète plus tard, quand vous en avez besoin.</p>}
       {Object.keys(errors).length > 0 && <p className="form-error" role="alert">Corrigez les champs signalés.</p>}
 
+      {simple ? (
+        <Section title="L’essentiel">
+          <div className="grid">
+            <AddressFields value={draft} onChange={(a) => setDraft((d) => ({ ...d, ...a }))} />
+            <NumberInput label="Surface" suffix="m²" value={draft.surface} onChange={(v) => set('surface', v)} error={errors.surface} />
+            <Select label="Usage du bien" value={draft.usage ?? 'locatif'} onChange={(v) => setDraft((d) => ({ ...d, usage: (v ?? 'locatif') as PropertyUsage,
+            ...(v && v !== 'locatif' ? { occupation_status: 'usage_personnel' as const, tax_regime: null } : d.occupation_status === 'usage_personnel' ? { occupation_status: 'vacant' as const } : {}) }))}
+            options={entries(USAGE_LABELS)} hint={residence ? 'Hors gestion locative : figure dans le bilan patrimonial du dossier banque, avec son crédit.' : undefined} />
+            {!residence && <NumberInput label="Loyer hors charges" suffix="€/mois" value={draft.estimated_rent} onChange={(v) => set('estimated_rent', v)} error={errors.estimated_rent} hint="Le bail, créé ensuite, le remplacera." />}
+          </div>
+          <details className="more-fields">
+            <summary>Préciser le bien <span className="muted small">{[TYPE_LABELS[draft.property_type ?? 'appartement'], draft.rooms ? `${draft.rooms} pièces` : null, draft.dpe ? `DPE ${draft.dpe}` : null].filter(Boolean).join(', ')}</span></summary>
+            <div className="grid">
+              <TextInput label="Titre" wide value={draft.title} onChange={(v) => set('title', v)} error={errors.title} maxLength={200} placeholder={titleOf(draft) || 'Ex. T2 lumineux proche gare'} hint="Vide : type, surface et ville." />
+              <Select label="Type" value={draft.property_type ?? 'appartement'} onChange={(v) => set('property_type', (v ?? 'appartement') as PropertyType)} options={entries(TYPE_LABELS)} />
+              <NumberInput label="Pièces" value={draft.rooms} onChange={(v) => set('rooms', v === null ? null : Math.round(v))} error={errors.rooms} />
+              <Select label="DPE renseigné" value={draft.dpe ?? null} onChange={(v) => set('dpe', v)} allowEmpty="Non renseigné" options={DPE_VALUES.map((d) => [d, d] as const)} />
+              {existing && <Select label="Statut d’acquisition" value={draft.status ?? 'repere'} onChange={(v) => set('status', (v ?? 'repere') as PropertyStatus)} options={statusOptions}
+            hint={!owned && existing ? '« Acquis » transfère le bien dans Mes biens.' : undefined} />}
+            </div>
+          </details>
+        </Section>
+      ) : (
       <Section title="Le bien">
         <div className="grid">
           <TextInput label="Titre" required wide value={draft.title} onChange={(v) => set('title', v)} error={errors.title} maxLength={200} placeholder="Ex. T2 lumineux proche gare" />
@@ -164,8 +199,9 @@ export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' |
           {!owned && <TextInput label="Lien de l’annonce" type="url" wide value={draft.listing_url} onChange={(v) => set('listing_url', v || null)} error={errors.listing_url} placeholder="https://" />}
         </div>
       </Section>
+      )}
 
-      {owned && !residence ? (
+      {owned && !residence && !simple ? (
         <Section title="Loyer">
           <div className="grid">
             <NumberInput label="Loyer hors charges" suffix="€/mois" value={draft.estimated_rent} onChange={(v) => set('estimated_rent', v)} error={errors.estimated_rent} />
@@ -180,8 +216,9 @@ export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' |
       ) : null}
 
       {residence ? null : owned ? (
-        <Section title="Charges annuelles">
+        <Section key={`charges-${simple}`} title="Charges annuelles" {...fold(annualChargesTotal(draft) ? `${money2(annualChargesTotal(draft)!)} par an` : 'Taxe foncière, copropriété, assurance')}>
           <div className="grid">
+            {simple && <NumberInput label="Provision sur charges" suffix="€/mois" value={draft.charges_provision} onChange={(v) => set('charges_provision', v)} error={errors.charges_provision} hint="Versée par le locataire en plus du loyer." />}
             {ANNUAL_CHARGE_FIELDS.map(([k, label]) => (
               <NumberInput key={k} label={label} suffix="€/an" value={draft[k] ?? null} onChange={(v) => set(k, v)} error={errors[k]}
                 hint={k === 'management_annual' ? 'Honoraires de l’agence ou de l’administrateur de biens.' : k === 'gli_annual' ? 'Garantie loyers impayés.' : undefined} />
@@ -210,10 +247,10 @@ export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' |
         </Section>
       )}
 
-      {owned && <LoanSection draft={draft} set={set} errors={errors} snapshot={existing?.acquisition_snapshot ?? null} />}
+      {owned && <LoanSection key={`credit-${simple}`} folded={simple} draft={draft} set={set} errors={errors} snapshot={existing?.acquisition_snapshot ?? null} />}
 
       {owned && (
-        <Section title="Détention" collapsible defaultOpen={!existing}
+        <Section key={`detention-${simple}`} title="Détention" collapsible defaultOpen={!existing && !simple}
           summary={[draft.ownership_mode ? OWNERSHIP_LABELS[draft.ownership_mode] : null, residence ? null : draft.tax_regime ? TAX_REGIME_LABELS[draft.tax_regime] : 'régime fiscal à choisir', draft.acquired_at ? `acquis le ${draft.acquired_at.split('-').reverse().join('/')}` : null].filter(Boolean).join(' · ')}>
           <div className="grid">
             {data.entities.length > 0 && (
@@ -273,7 +310,7 @@ export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' |
         </Section>
       )}
 
-      <Section title="Commentaires et vigilance" collapsible defaultOpen={!existing}
+      <Section key={`notes-${simple}`} title="Commentaires et vigilance" collapsible defaultOpen={!existing && !simple}
         summary={[draft.comments ? 'commentaire' : null, (draft.vigilance ?? []).length ? `${(draft.vigilance ?? []).length} élément(s) de vigilance` : null].filter(Boolean).join(' · ') || 'Aucun'}>
         <div className="grid">
           <TextArea label="Commentaires" value={draft.comments} onChange={(v) => set('comments', v || null)} rows={5} />
@@ -310,7 +347,8 @@ function toLocalInput(iso: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-function LoanSection({ draft, set, errors, snapshot }: {
+function LoanSection({ draft, set, errors, snapshot, folded }: {
+  folded: boolean;
   draft: Draft; set: <K extends keyof Draft>(k: K, v: Draft[K]) => void; errors: Record<string, string>; snapshot: Property['acquisition_snapshot'];
 }) {
   const info = loanInfo(draft, todayParis());
@@ -318,7 +356,7 @@ function LoanSection({ draft, set, errors, snapshot }: {
   const snapLoan = snapshot?.results?.loanAmount ?? 0;
   const canImport = !draft.loan_amount && snap && snap.useLoan !== false && snapLoan > 0;
   return (
-    <Section title="Crédit" actions={canImport ? (
+    <Section title="Crédit" {...(folded ? { collapsible: true, defaultOpen: false, summary: info ? `${money2(info.payment + info.insurance)} par mois` : 'Montant, taux, durée' } : {})} actions={canImport ? (
       <Button size="sm" onClick={() => {
         set('loan_amount', snapLoan);
         if (snap.interestRate != null) set('loan_rate', snap.interestRate);

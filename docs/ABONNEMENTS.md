@@ -54,7 +54,7 @@ Grille alignée le 19/12/2026 sur la concurrence (Rentila Silver 5,90 € HT/moi
    supabase functions deploy platform
    supabase functions deploy stripe-webhook
    ```
-6. **Administration → Offres et tarifs** : prix affichés et identifiants `price_…`, puis ouvrir les offres.
+6. **Administration → Réglages → Offres et tarifs** : prix affichés et identifiants `price_…`, puis ouvrir les offres.
 7. **Recette en mode test** : carte 4242 4242 4242 4242 (paiement accepté), 4000 0000 0000 0341 (échec au renouvellement) ; vérifier Mon abonnement, la résiliation, le journal Stripe. Renvoyer un événement depuis le tableau de bord Stripe doit être sans effet (doublon).
 8. **Ouverture** : clés live, nouveau webhook live, nouveaux prix ; puis, si souhaité, **Administration → Contrôle d'accès**.
 9. **Invitations** : Supabase → Authentication → URL Configuration doit autoriser `https://dgird.github.io/immo-zen/**` ; le modèle d'e-mail « Invite user » est personnalisable dans Supabase.

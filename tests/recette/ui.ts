@@ -38,7 +38,7 @@ async function main() {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium' });
   const ctx = await browser.newContext({ locale: 'fr-FR', timezoneId: 'Europe/Paris', viewport: { width: 1360, height: 900 }, acceptDownloads: true });
   // tests écrits pour la saisie complète du simulateur (la saisie essentielle est testée à part)
-  await ctx.addInitScript(() => { try { if (!localStorage.getItem('immozen:saisie-simple')) localStorage.setItem('immozen:saisie-simple', '0'); } catch { /* page sans stockage */ } });
+  await ctx.addInitScript(() => { try { if (!localStorage.getItem('immozen:saisie-simple')) localStorage.setItem('immozen:saisie-simple', '0'); if (!localStorage.getItem('immozen:accueil-chiffres')) localStorage.setItem('immozen:accueil-chiffres', '1'); } catch { /* page sans stockage */ } });
   await ctx.route(/data\.geopf\.fr|files\.data\.gouv\.fr|geo\.api\.gouv\.fr/, (r) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"features":[]}' }));
   const page = await ctx.newPage();
   cur = page;
@@ -74,7 +74,7 @@ async function main() {
     const seen: string[] = [];
     // cinq menus ; onglets dans Mes biens, Locataires et Loyers et dépenses ; compte et paramètres dans le menu du compte
     const pages: [string, string | RegExp, 'menu' | 'onglet' | 'logo' | 'compte', string][] = [
-      ['Accueil', 'Accueil', 'menu', 'Accueil'], ['Mes biens', 'Biens détenus', 'menu', 'Mes biens'], ['Projets d’achat', 'Projets d’achat', 'onglet', 'Mes biens'],
+      ['Accueil', 'Bonjour', 'menu', 'Accueil'], ['Mes biens', 'Biens détenus', 'menu', 'Mes biens'], ['Projets d’achat', 'Projets d’achat', 'onglet', 'Mes biens'],
       ['Documents', 'Documents', 'onglet', 'Mes biens'], ['Locataires', /Locataires et baux|Baux/, 'menu', 'Locataires'], ['Candidatures', 'Candidatures', 'onglet', 'Locataires'],
       ['Loyers et dépenses', 'Loyers et paiements', 'menu', 'Loyers et dépenses'], ['Dépenses', 'Dépenses', 'onglet', 'Loyers et dépenses'],
       ['Impôts', 'Déclaration fiscale', 'menu', 'Impôts'], ['Mon compte', 'Mon compte', 'compte', ''], ['Contacts', 'Contacts', 'compte', ''], ['Paramètres', 'Paramètres', 'compte', ''],
@@ -99,7 +99,7 @@ async function main() {
     await page.goto(url + '#/xyz');
     await page.getByText('Page introuvable', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Retour à l’accueil' }).click();
-    await page.getByRole('heading', { name: 'Accueil' }).waitFor();
+    await page.getByRole('heading', { name: /^Bonjour/ }).waitFor();
   });
 
   await c('NAV-04', async () => {
@@ -111,9 +111,11 @@ async function main() {
 
   await c('TDB-02', async () => {
     await page.goto(url);
-    await page.getByRole('heading', { name: 'À faire' }).waitFor();
-    const txt = T(await page.locator('section', { has: page.getByRole('heading', { name: 'À faire' }) }).innerText());
+    await page.getByText('Prochaine action conseillée').waitFor();
+    const txt = T(await page.locator('.next-action').innerText()) + ' ' + T(await page.locator('.home-next').innerText());
     assert.match(txt, /exemple/i, `contenu : ${txt.slice(0, 200)}`);
+    assert.ok(await page.locator('.home-next li').count() <= 3, 'trois choses au plus sous la prochaine action');
+    assert.ok(await page.locator('.figures-main .figure').count() <= 3, 'trois chiffres au plus');
     return txt.replace(/\s+/g, ' ').slice(0, 220);
   });
 

@@ -52,7 +52,7 @@ async function main() {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium' });
   const ctx = await browser.newContext({ locale: 'fr-FR', timezoneId: 'Europe/Paris', viewport: { width: 1360, height: 900 }, acceptDownloads: true });
   // tests écrits pour la saisie complète du simulateur (la saisie essentielle est testée à part)
-  await ctx.addInitScript(() => { try { if (!localStorage.getItem('immozen:saisie-simple')) localStorage.setItem('immozen:saisie-simple', '0'); } catch { /* page sans stockage */ } });
+  await ctx.addInitScript(() => { try { if (!localStorage.getItem('immozen:saisie-simple')) localStorage.setItem('immozen:saisie-simple', '0'); if (!localStorage.getItem('immozen:accueil-chiffres')) localStorage.setItem('immozen:accueil-chiffres', '1'); } catch { /* page sans stockage */ } });
   await ctx.route(/data\.geopf\.fr|files\.data\.gouv\.fr|geo\.api\.gouv\.fr/, (r) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"features":[]}' }));
   const page = await ctx.newPage();
   cur = page;
@@ -80,7 +80,7 @@ async function main() {
     assert.match(h, /Bien démarrer \(\d\/5\)/);
     const links = await sec.locator('li a').count();
     await sec.getByRole('button', { name: 'Masquer' }).click();
-    await page.reload(); await page.getByRole('heading', { name: 'Accueil' }).waitFor();
+    await page.reload(); await page.getByRole('heading', { name: /^Bonjour/ }).waitFor();
     assert.equal(await page.locator('section.start-list').count(), 0, 'liste réaffichée après « Masquer »');
     await page.evaluate(() => localStorage.removeItem('immozen:demarrage-masque'));
     return `« ${h} » : 4 étapes dont ${links} à faire (liens) ; « Masquer » conservé après rechargement`;

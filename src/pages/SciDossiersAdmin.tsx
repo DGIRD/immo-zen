@@ -1,5 +1,5 @@
 /**
- * Administration › Dossiers SCI : créations clé en main envoyées et payées. L'administrateur relit le dossier,
+ * Administration › Dossiers et achats › Dossiers SCI : créations clé en main envoyées et payées. L'administrateur relit le dossier,
  * ouvre les pièces, copie le texte de l'annonce légale, reporte les informations sur le guichet unique (fiche PDF)
  * et fait avancer le dossier ; le client est prévenu par e-mail à chaque étape.
  */
