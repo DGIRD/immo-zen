@@ -97,7 +97,7 @@ Limites : les valeurs IRL sont intégrées jusqu'au 3e trimestre 2026 (à compl�
 
 | Fonction | État | Preuve |
 |---|---|---|
-| Assistant d'aide (bouton « ? Assistant ») : questions proposées par rubrique, réponses de l'aide intégrée, liens vers les écrans | Implémenté et testé | unitaires (pertinence de 13 questions types) + e2e |
+| Barre unique « Cherchez, ajoutez ou demandez » et assistant d'aide : questions proposées par rubrique, réponses de l'aide intégrée, liens vers les écrans | Implémenté et testé | unitaires (pertinence de 13 questions types) + e2e |
 | Mode conversationnel via l'API Claude (fonction `assistant`, quota quotidien, aucune donnée utilisateur transmise) | Implémenté et testé (quota SQL) / **à configurer** (clé d'API) ; appel réel non testé | SQL |
 | Assistant IA, lot 4 (23/12/2026) : quittances, crédits, cash-flow, révision, simulations et loyer de marché avec les calculs de `src/domain` ; paiement et démarches préparés ; boutons vers les écrans ; action conseillée selon l'écran ; 22 questions de contrôle (`ASSISTANT-QUESTIONS.md`) | Implémenté et testé (faux modèle, e2e) ; questions à rejouer en ligne | unitaires `assistantAgent.test.ts`, `assistantHelp.test.ts` + e2e |
 | Assistant IA (19/12/2026) : lecture seule des données du compte (RLS), bien en prospection depuis un lien ou une description, dépense décrite ou facture jointe, propositions validées par l'utilisateur, quota par formule | Implémenté et testé (faux modèle, e2e facture jointe) / **à configurer** (clé d'API) ; appel réel non testé | unitaires `assistantAgent.test.ts` + e2e |

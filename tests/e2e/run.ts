@@ -60,6 +60,12 @@ async function step(name: string, fn: () => Promise<void>) {
   }
 }
 
+/** Barre unique de l'en-tête, puis « Ouvrir l'assistant ». */
+async function openAssistant(p: Page) {
+  await p.getByRole('button', { name: 'Cherchez, ajoutez ou demandez' }).click();
+  await p.getByRole('button', { name: 'Ouvrir l’assistant' }).click();
+}
+
 async function noHorizontalScroll(page: Page) {
   const { sw, iw } = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
   assert.ok(sw <= iw + 1, `défilement horizontal : ${sw}px > ${iw}px`);
@@ -110,9 +116,15 @@ async function main() {
     assert.match((await fig.innerText()).replace(/[\u202f\u00a0]/g, ' '), /^[+−]\d[\d ]* €$/);
     await page.getByText('Sans limite de durée', { exact: true }).waitFor();
     await page.getByText('pour toujours, sans carte bancaire', { exact: true }).waitFor();
-    await page.getByRole('heading', { name: /Plafond LMNP de 2027 : passez en société/ }).waitFor();
-    await page.locator('#societe').getByRole('link', { name: 'Créer ma SCI' }).waitFor();
     await page.getByText(/s’autofinance|Effort d’épargne/).first().waitFor();
+    // accueil raccourci : les rubriques détaillées sont sur la page Fonctionnalités
+    for (const l of ['Acheter au bon prix →', 'Gérer ses locations →', 'Préparer sa déclaration →', 'Découvrir l\'assistant →']) await page.locator('#fonctionnalites').getByRole('link', { name: l }).waitFor();
+    assert.equal(await page.locator('#declarer, #gerer, #decider').count(), 0, 'rubriques détaillées hors de l’accueil');
+    await page.screenshot({ path: join(out, '29-site.png'), fullPage: true });
+    // l'accueil mène au bon profil, à l'offre société, au contact et aux ressources, chacun sur sa page
+    await page.locator('#pour-qui').getByRole('link', { name: 'Piloter mon parc →' }).click();
+    await page.getByRole('heading', { name: /Investisseur expert/ }).waitFor();
+    await page.goto(siteUrl + 'profils.html');
     await page.getByRole('heading', { name: /Investisseur débutant/ }).waitFor();
     assert.equal(await page.getByRole('heading', { name: /Investisseur expert/ }).isVisible(), false, 'un seul profil affiché');
     await page.getByRole('tab', { name: /investis en société/ }).click();
@@ -120,30 +132,36 @@ async function main() {
     await page.getByRole('tab', { name: /Je pilote un patrimoine/ }).click();
     await page.getByRole('heading', { name: /Investisseur expert/ }).waitFor();
     assert.equal(await page.getByRole('heading', { name: /Investisseur débutant/ }).isVisible(), false, 'changement de profil');
-    // accueil raccourci : les rubriques détaillées sont sur la page Fonctionnalités
-    for (const l of ['Acheter au bon prix →', 'Gérer ses locations →', 'Préparer sa déclaration →', 'Découvrir l\'assistant →']) await page.locator('#fonctionnalites').getByRole('link', { name: l }).waitFor();
-    assert.equal(await page.locator('#declarer, #gerer, #decider').count(), 0, 'rubriques détaillées hors de l’accueil');
-    await page.screenshot({ path: join(out, '29-site.png'), fullPage: true });
+    await page.goto(siteUrl);
+    await page.locator('#pour-qui').getByRole('link', { name: 'Voir l\'offre société →' }).click();
+    await page.getByRole('heading', { name: /Plafond LMNP de 2027 : passez en société/ }).waitFor();
+    await page.locator('#societe').getByRole('link', { name: 'Créer ma SCI' }).waitFor();
+    await page.locator('#societe').getByRole('link', { name: 'Demander un bilan' }).click();
     await page.getByRole('button', { name: 'Envoyer ma demande' }).click();
     await page.getByText('Indiquez votre nom.').waitFor();
     await page.getByLabel('Votre nom').fill('Marie Test');
     await page.locator('#contact').getByLabel('E-mail').fill('marie@example.test');
     await page.getByRole('button', { name: 'Envoyer ma demande' }).click();
     await page.getByText(/Formulaire indisponible pour le moment/).waitFor();
+    // ancienne adresse des ressources gratuites : la page des guides
+    await page.goto(siteUrl + '#ressources');
+    await page.waitForURL(/\/guides\/$/);
     // ressources gratuites : case d'accord non cochée, lien direct vers le document si l'envoi est indisponible
-    const guideForm = page.locator('#ressources form.optin[data-source="guide"]');
+    const guideForm = page.locator('form.optin[data-source="guide"]');
     assert.equal(await guideForm.locator('[name="marketing"]').isChecked(), false, 'case d’accord non cochée');
     await guideForm.getByRole('button', { name: 'Recevoir le guide' }).click();
     await guideForm.getByText('Indiquez une adresse e-mail valide.').waitFor();
     await guideForm.getByLabel('Adresse e-mail').fill('marie@example.test');
     await guideForm.getByRole('button', { name: 'Recevoir le guide' }).click();
     await guideForm.getByRole('link', { name: 'Ouvrir le document maintenant' }).waitFor();
+    await page.goto(siteUrl);
     await page.locator('#fonctionnalites').getByRole('link', { name: 'Préparer sa déclaration →' }).click();
     await page.getByRole('heading', { name: 'Votre déclaration, case par case' }).waitFor();
     await page.getByText('Un espace pour vos locataires').waitFor();
     // ancien lien vers une rubrique de l'accueil : redirigé vers la page Fonctionnalités
     await page.goto(siteUrl + '#gerer');
     await page.waitForURL(/fonctionnalites\.html#gerer$/);
+    for (const [ancre, but] of [['profils', /profils\.html$/], ['societe', /societe\.html$/], ['accompagnement', /contact\.html$/]] as const) { await page.goto(siteUrl + 'mentions-legales.html'); await page.goto(siteUrl + '#' + ancre); await page.waitForURL(but); }
     await page.goto(siteUrl);
     await page.getByRole('link', { name: 'Mentions légales' }).click();
     await page.getByRole('heading', { name: 'Confidentialité et données personnelles' }).waitFor();
@@ -2468,7 +2486,7 @@ async function main() {
 
   await step('assistant : questions proposées selon la rubrique, réponses de l’aide intégrée', async () => {
     await page.goto(url + '#/depenses');
-    await page.getByRole('button', { name: 'Assistant' }).click();
+    await openAssistant(page);
     const panel = page.getByRole('dialog', { name: 'Assistant Immo-Zen' });
     await panel.getByText('Aide intégrée · rubrique Dépenses').waitFor();
     await panel.getByRole('button', { name: 'Comment importer mon relevé bancaire ?' }).click();
@@ -2538,7 +2556,7 @@ async function main() {
       await p.reload();
       const count = (table: string) => p.evaluate((x) => (JSON.parse(localStorage.getItem('immozen:demo:v1')!)[x] as { lease_id: string }[]).filter((r) => r.lease_id === 'as-l').length, table);
       const dlg = p.locator('dialog.modal[open]');
-      await p.getByRole('button', { name: 'Assistant' }).click();
+      await openAssistant(p);
       const panel = p.getByRole('dialog', { name: 'Assistant Immo-Zen' });
       // les fenêtres se remplissent juste après leur ouverture : on attend la valeur, puis on la vérifie
       const filled = async (label: string) => {
@@ -2589,6 +2607,89 @@ async function main() {
       assert.match(await filled('Message'), /Léa Exemple[\s\S]*\d+,\d{2}\s€/, 'locataire et montant dû dans le message');
       assert.ok(!p.url().includes('ouvrir='), 'la fenêtre ne se rouvre pas au rechargement');
     } finally { await ctx.close(); }
+  });
+
+  await step('barre unique : ajouter, ouvrir une fiche ou un écran, demander à l’assistant ; clavier et téléphone', async () => {
+    const ctx = await browser.newContext({ locale: 'fr-FR', viewport: { width: 1280, height: 900 } });
+    try {
+      const p = await ctx.newPage();
+      p.on('pageerror', (e) => errors.push(e.message));
+      await p.goto(url + '#/parametres');
+      await p.getByRole('button', { name: 'Ajouter des données d’exemple' }).click();
+      await p.getByText('Données d’exemple ajoutées.').waitFor();
+      const field = p.getByRole('combobox', { name: 'Cherchez, ajoutez ou demandez' });
+      const bar = p.getByRole('dialog', { name: 'Cherchez, ajoutez ou demandez' });
+      await p.goto(url + '#/');
+      await p.getByRole('heading', { name: /^Bonjour/ }).waitFor();
+      // Ctrl+K : tout ce qui s'ajoute, puis des demandes proposées
+      await p.keyboard.press('Control+k');
+      await bar.waitFor();
+      assert.equal(await bar.getByRole('group', { name: 'Ajouter' }).getByRole('option').count(), 9);
+      assert.ok(await bar.getByRole('group', { name: 'Demander à l’assistant' }).getByRole('option').count() >= 2, 'demandes proposées');
+      await p.screenshot({ path: join(out, '80-barre-unique.png') });
+      await p.keyboard.press('Escape');
+      await bar.waitFor({ state: 'detached' });
+      // une chose à ajouter
+      await p.keyboard.press('Control+k');
+      await field.fill('ajouter une dépense');
+      await field.press('Enter');
+      await p.locator('dialog.modal[open]').waitFor();
+      assert.match(p.url(), /#\/depenses/);
+      await p.keyboard.press('Escape');
+      // un écran, puis une fiche
+      await p.goto(url + '#/parametres');
+      await p.getByRole('button', { name: 'Cherchez, ajoutez ou demandez' }).click();
+      await field.fill('candidat');
+      await bar.getByRole('option', { name: /Candidatures/ }).click();
+      await p.waitForURL(/#\/candidatures$/);
+      const title = await p.evaluate(() => JSON.parse(localStorage.getItem('immozen:demo:v1')!).properties[0].title as string);
+      await p.keyboard.press('Control+k');
+      await field.fill(title);
+      await field.press('Enter');
+      await p.waitForURL(/#\/bien\//);
+      // une question part à l'assistant ; la suivante continue la même conversation
+      await p.keyboard.press('Control+k');
+      await field.fill('Comment réviser le loyer avec l’indice IRL ?');
+      await field.press('Enter');
+      const panel = p.getByRole('dialog', { name: 'Assistant Immo-Zen' });
+      await panel.locator('.assistant-msg.me').getByText('Comment réviser le loyer avec l’indice IRL ?').waitFor();
+      await panel.getByText('Révision annuelle du loyer (IRL)').first().waitFor();
+      assert.equal(await panel.locator('.assistant-msg.me').count(), 1, 'question envoyée une seule fois');
+      await p.keyboard.press('Control+k');
+      await field.fill('Comment émettre une quittance ?');
+      await field.press('Enter');
+      await panel.locator('.assistant-msg.me').nth(1).waitFor();
+      await panel.getByRole('button', { name: 'Fermer l’assistant' }).click();
+      // téléphone : bouton « + » du bas
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.goto(url + '#/loyers');
+      await noHorizontalScroll(p);
+      await p.getByRole('button', { name: 'Nouveau', exact: true }).click();
+      await noHorizontalScroll(p);
+      await bar.getByRole('option', { name: /^Contact/ }).click();
+      await p.waitForURL(/#\/contacts\/nouveau$/);
+    } finally { await ctx.close(); }
+  });
+
+  await step('contrat de bail en saisie essentielle : peu de champs, le reste replié et résumé, passage à la saisie complète', async () => {
+    await page.evaluate(() => localStorage.setItem('immozen:saisie-simple', '1'));
+    try {
+      await page.goto(leaseUrl + '/contrat');
+      await page.reload();
+      await page.getByRole('heading', { name: 'Contrat de bail', exact: true }).waitFor();
+      const visible = () => page.locator('main input:visible, main select:visible, main textarea:visible').count();
+      const short = await visible();
+      assert.ok(short <= 24, `champs visibles : ${short}`);
+      assert.equal(await page.getByLabel('Type d’habitat').isVisible(), false);
+      await page.getByText(/chauffage individuel, eau chaude individuelle/).waitFor();
+      await page.getByText('Description détaillée').click();
+      await page.getByLabel('Type d’habitat').waitFor();
+      await page.locator('.contract-preview').getByText('I. Désignation des parties').waitFor();
+      await page.screenshot({ path: join(out, '81-contrat-essentiel.png'), fullPage: true });
+      await page.getByRole('button', { name: 'Saisie complète' }).click();
+      await page.getByLabel('Travaux réalisés depuis le dernier bail').waitFor();
+      assert.ok(await visible() >= short + 15, 'tous les champs en saisie complète');
+    } finally { await page.evaluate(() => localStorage.setItem('immozen:saisie-simple', '0')); }
   });
 
   await step('bail : date de début erronée (1990) signalée, puis corrigée avec suppression confirmée des lignes', async () => {
@@ -2748,14 +2849,14 @@ async function main() {
     const hist = page.getByRole('dialog', { name: 'Historique des notifications' });
     assert.ok(await hist.locator('.history-item').count() > 0, 'historique non vide');
     await page.keyboard.press('Escape');
-    // relevé bancaire : une seule entrée depuis « + Nouveau »
-    await page.getByRole('button', { name: 'Nouveau' }).first().click();
-    await page.getByRole('menuitem', { name: /Relevé bancaire/ }).click();
+    // relevé bancaire : une seule entrée depuis la barre
+    await page.getByRole('button', { name: 'Cherchez, ajoutez ou demandez' }).click();
+    await page.getByRole('option', { name: /Relevé bancaire/ }).click();
     await page.getByRole('heading', { name: 'Importer un relevé bancaire (dépenses et loyers)' }).waitFor();
     await page.keyboard.press('Escape');
-    // tickets et factures : entrée directe depuis « + Nouveau »
-    await page.getByRole('button', { name: 'Nouveau' }).first().click();
-    await page.getByRole('menuitem', { name: /Ticket ou facture/ }).click();
+    // tickets et factures : entrée directe depuis la barre
+    await page.getByRole('button', { name: 'Cherchez, ajoutez ou demandez' }).click();
+    await page.getByRole('option', { name: /Ticket ou facture/ }).click();
     await page.getByRole('heading', { name: 'Scanner des tickets et factures' }).waitFor();
     await page.keyboard.press('Escape');
   });

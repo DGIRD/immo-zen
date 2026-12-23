@@ -1,16 +1,38 @@
 // Site vitrine : même en-tête sur toutes les pages (accueil, guides, mentions légales).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { siteHeader } from '../scripts/site-header.mjs';
 
 const site = join(import.meta.dirname, '..', 'site');
 const header = (html: string) => html.match(/<header class="top">[\s\S]*?<\/header>/)?.[0];
 
+/** Pages de détail reliées depuis l'accueil. */
+const DETAIL = ['fonctionnalites.html', 'profils.html', 'societe.html', 'questions.html', 'contact.html'];
+
+test('accueil court : détails sur leurs pages, au plan du site, liens et ancres valides', () => {
+  const html = (f: string) => readFileSync(join(site, f), 'utf8');
+  const sitemap = html('sitemap.xml');
+  assert.ok((html('index.html').match(/<section/g) ?? []).length <= 8, 'huit rubriques au plus sur l’accueil');
+  for (const f of DETAIL) {
+    assert.ok(sitemap.includes(`https://immo-zen.fr/${f}<`), f);
+    assert.equal((html(f).match(/<h1/g) ?? []).length, 1, `${f} : un seul titre principal`);
+    assert.ok(html(f).includes(`<link rel="canonical" href="https://immo-zen.fr/${f}">`), f);
+  }
+  for (const f of ['index.html', ...DETAIL]) {
+    for (const [, target, id] of html(f).matchAll(/href="((?:\.\/|[a-z-]+\.html)?)#([a-z-]+)"/g)) {
+      const page = !target ? f : target === './' ? 'index.html' : target;
+      assert.ok(html(page).includes(`id="${id}"`), `${f} : ancre absente ${page}#${id}`);
+    }
+    for (const [, page] of html(f).matchAll(/href="([a-z-]+\.html|(?:guides|outils)\/[a-z0-9-]+\.html)/g)) assert.ok(existsSync(join(site, page ?? '')), `${f} : lien cassé ${page}`);
+  }
+});
+
 test('en-tête identique sur toutes les pages du site vitrine', () => {
   assert.equal(header(readFileSync(join(site, 'index.html'), 'utf8')), siteHeader({ home: true }));
   assert.equal(header(readFileSync(join(site, 'mentions-legales.html'), 'utf8')), siteHeader({}));
+  for (const f of DETAIL) assert.equal(header(readFileSync(join(site, f), 'utf8')), siteHeader({ current: f as 'guides' }), f);
   const guides = readdirSync(join(site, 'guides')).filter((f) => f.endsWith('.html'));
   assert.ok(guides.length >= 10);
   for (const f of guides) assert.equal(header(readFileSync(join(site, 'guides', f), 'utf8')), siteHeader({ prefix: '../', current: 'guides' }), f);
@@ -55,7 +77,7 @@ test('« Espace client » dans l’en-tête, après le bouton Menu, sur chaque p
 test('inscriptions : formulaires avec case d’accord non cochée, sources reconnues par le serveur', () => {
   const sql = readFileSync(join(import.meta.dirname, '..', 'supabase', 'migrations', '20261112000200_inscriptions_site.sql'), 'utf8');
   const allowed = new Set([...(sql.match(/p_source not in \(([^)]*)\)/)?.[1] ?? '').matchAll(/'([a-z-]+)'/g)].map((m) => m[1]));
-  const pages = [join(site, 'index.html'), join(site, 'fonctionnalites.html'), ...['guides', 'outils', 'actualites'].flatMap((d) => readdirSync(join(site, d)).filter((f) => f.endsWith('.html')).map((f) => join(site, d, f)))];
+  const pages = [join(site, 'index.html'), ...DETAIL.map((f) => join(site, f)), ...['guides', 'outils', 'actualites'].flatMap((d) => readdirSync(join(site, d)).filter((f) => f.endsWith('.html')).map((f) => join(site, d, f)))];
   const seen = new Set<string>();
   for (const p of pages) {
     const html = readFileSync(p, 'utf8');
