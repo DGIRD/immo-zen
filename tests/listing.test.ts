@@ -103,3 +103,11 @@ test('captures d’écran : types, taille et nombre contrôlés avant la lecture
   assert.deepEqual(sanitizeImages('x'), []);
   assert.deepEqual(Object.keys(sanitizeImages([{ ...ok, extra: 1 }])[0]!), ['media_type', 'data']);
 });
+
+test('partage Android : le lien est retrouvé dans le texte partagé par une appli d’annonces', async () => {
+  const { firstUrl } = await import('../src/domain/sharedListing.ts');
+  assert.equal(firstUrl('', 'Regarde cette annonce : https://www.exemple.fr/annonces/123.htm?x=1.'), 'https://www.exemple.fr/annonces/123.htm?x=1');
+  assert.equal(firstUrl('https://a.fr/1', 'https://b.fr/2'), 'https://a.fr/1');
+  assert.equal(firstUrl('', 'Appartement 3 pièces'), null);
+  assert.equal(firstUrl('(voir https://c.fr/ad/9)'), 'https://c.fr/ad/9');
+});

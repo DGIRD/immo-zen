@@ -2999,6 +2999,45 @@ async function main() {
     await a.close();
   });
 
+  await step('partage Android : texte ou captures reçus par « Partager » › fiche remplie', async () => {
+    const a = await browser.newContext({ locale: 'fr-FR', timezoneId: 'Europe/Paris', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const ap = await a.newPage();
+    await ap.goto(url + '?source=android');
+    await ap.getByText('Mode démonstration').first().waitFor();
+    // le service worker doit contrôler la page pour recevoir l'envoi (share_target en POST)
+    await ap.evaluate(async () => { await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })); });
+    const share = async (fields: Record<string, string>, image?: boolean) => {
+      await ap.evaluate(async ({ fields, image }) => {
+        const f = document.createElement('form');
+        f.method = 'post'; f.enctype = 'multipart/form-data'; f.action = 'partage';
+        for (const [k, v] of Object.entries(fields)) { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.append(i); }
+        if (image) {
+          const blob = await (await fetch('icon-192.png')).blob();
+          const dt = new DataTransfer(); dt.items.add(new File([blob], 'capture.png', { type: 'image/png' }));
+          const i = document.createElement('input'); i.type = 'file'; i.name = 'captures'; i.files = dt.files; f.append(i);
+        }
+        document.body.append(f); f.submit();
+      }, { fields, image: !!image });
+    };
+    // texte partagé (sans lien) : analysé et repris dans la nouvelle fiche
+    await share({ title: 'Annonce', text: ['Maison 4 pièces 95 m²', 'Nantes (44000)', '310 000 €', 'DPE : D'].join('\n'), url: '' });
+    await ap.waitForURL(/depuis=partage/);
+    await ap.getByText(/reprises? de l’annonce/).first().waitFor();
+    // saisie essentielle (réglage par défaut d'un nouveau navigateur)
+    assert.equal(await ap.getByLabel(/^Titre du bien/).first().inputValue(), 'Maison 4 pièces 95 m²');
+    assert.equal(await ap.getByLabel('Surface', { exact: true }).first().inputValue(), '95');
+    assert.equal(await ap.getByLabel('Code postal').first().inputValue(), '44000');
+    await ap.screenshot({ path: join(out, '71-partage-texte.png'), fullPage: true });
+    // capture partagée : proposée à la lecture assistée (indisponible en démonstration)
+    await ap.goto(url + '#/prospection');
+    await share({ title: '', text: '', url: '' }, true);
+    await ap.waitForURL(/depuis=partage/);
+    await ap.getByText('La lecture des captures n’est pas disponible ici').waitFor();
+    await ap.getByRole('img', { name: 'Capture 1' }).waitFor();
+    assert.equal(await ap.evaluate(async () => (await caches.keys()).includes('immozen-partage')), false, 'partage effacé après lecture');
+    await a.close();
+  });
+
   await step('déconnexion : purge des données locales privées', async () => {
     await page.goto(url);
     await page.evaluate(() => localStorage.setItem('immozen:cache:test', '{"x":1}'));

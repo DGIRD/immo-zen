@@ -23,11 +23,31 @@
   "appVersionName": "1.0.0",
   "appVersionCode": 1,
   "shortcuts": [],
+  "shareTarget": {
+    "action": "https://immo-zen.fr/app/partage",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "captures",
+          "accept": [
+            "image/*"
+          ]
+        }
+      ]
+    }
+  },
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://immo-zen.fr/app/manifest.webmanifest",
   "fallbackType": "customtabs",
   "features": {},
-  "alphaDependencies": { "enabled": false },
+  "alphaDependencies": {
+    "enabled": false
+  },
   "enableSiteSettingsShortcut": true,
   "isChromeOSOnly": false,
   "isMetaQuest": false,
