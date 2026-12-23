@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Immo-Zen : ajout d'annonces",
   "short_name": "Immo-Zen",
-  "version": "1.0.0",
-  "description": "Ajoutez une annonce immobilière (SeLoger, Leboncoin, Bien'ici…) à votre prospection Immo-Zen. L'annonce est lue dans votre navigateur.",
+  "version": "1.0.1",
+  "description": "Ajoutez en un clic une annonce immobilière à votre prospection Immo-Zen. L'annonce est lue dans votre navigateur.",
   "homepage_url": "https://immo-zen.fr",
   "icons": { "16": "icons/icone-16.png", "32": "icons/icone-32.png", "48": "icons/icone-48.png", "128": "icons/icone-128.png" },
   "action": {
