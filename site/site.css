@@ -48,9 +48,7 @@ a { color: var(--sapin); text-underline-offset: .18em; }
 .brand { display: inline-flex; align-items: center; gap: .55rem; font: 600 1.35rem var(--serif); color: var(--sapin); text-decoration: none; }
 .brand svg { width: 28px; height: 28px; }
 
-/* accroche */
-.hero { padding: clamp(2.5rem, 6vw, 5rem) 0 clamp(3rem, 6vw, 5rem); }
-.hero-in { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: clamp(2rem, 5vw, 4.5rem); align-items: start; }
+/* accroche des pages */
 .lead { font-size: 1.2rem; color: var(--ardoise); max-width: 36em; }
 .actions { display: flex; flex-wrap: wrap; gap: .8rem; margin: 1.6rem 0 1rem; }
 
@@ -78,9 +76,6 @@ main > section { padding: clamp(3rem, 7vw, 5.5rem) 0; }
 .intro { color: var(--ardoise); max-width: 42em; }
 .eyebrow { margin: 0 0 .6rem; font-size: .82rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--sapin); }
 .lead strong { color: var(--encre); font-weight: 600; }
-.proof { list-style: none; padding: 0; margin: 1.2rem 0 0; display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; font-size: .92rem; color: var(--ardoise); }
-.proof li { position: relative; padding-left: 1.3rem; }
-.proof li::before { content: ""; position: absolute; left: 0; top: .5em; width: .6rem; height: .35rem; border-left: 2px solid var(--sapin); border-bottom: 2px solid var(--sapin); transform: rotate(-45deg); }
 .calc-verdict { margin: 0 0 .3rem; font-weight: 600; font-size: .98rem; }
 
 /* points de douleur */
@@ -146,7 +141,6 @@ details summary { cursor: pointer; font: 600 1.15rem var(--serif); list-style-po
 details p { margin: .8rem 0 0; color: var(--ardoise); }
 .guides details:first-of-type, .faq details:first-of-type { border-top: 1px solid var(--trait); }
 
-.trust { background: var(--lichen); }
 .price .intro { margin-bottom: 1rem; }
 .launch { background: var(--lichen); border-left: 4px solid var(--sapin); padding: .8rem 1rem; max-width: 46rem; }
 .tiers { list-style: none; margin: 2rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.2rem; align-items: stretch; }
@@ -181,7 +175,7 @@ details p { margin: .8rem 0 0; color: var(--ardoise); }
 .todo { background: #fbf3df; border-left: 4px solid var(--laiton); padding: .8rem 1rem; }
 
 @media (max-width: 960px) {
-  .hero-in, .two { grid-template-columns: 1fr; }
+  .two { grid-template-columns: 1fr; }
   .tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6rem 1.2rem; }
   .pain-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .profile { grid-template-columns: 1fr; }
@@ -427,12 +421,6 @@ main > section.apercu { padding: clamp(2rem, 5vw, 3.5rem) 0 clamp(2.5rem, 6vw, 4
 
 /* ---------- accueil raccourci (21/12/2026) */
 .calc-figure.pos { color: #2b6e47; }
-/* le parcours en quatre étapes, renvoyant vers la page Fonctionnalités */
-.step-grid { list-style: none; padding: 0; margin: 2rem 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.2rem; }
-.step-grid li { display: flex; flex-direction: column; background: var(--blanc); border: 1px solid var(--trait); border-top: 3px solid var(--sapin); border-radius: 4px; padding: 1.2rem; }
-.step-grid h3 { font-size: 1.15rem; margin-bottom: .4rem; }
-.step-grid li p:not(.eyebrow) { font-size: .95rem; color: var(--ardoise); }
-.step-grid li a { margin-top: auto; font-weight: 600; }
 .step-more { margin-top: 1.4rem; color: var(--ardoise); }
 /* tarifs : offre fondateurs en bandeau, conditions repliées */
 .founders { background: var(--blanc); border: 1px solid var(--trait); border-left: 4px solid var(--laiton); padding: .8rem 1rem; max-width: 52rem; }
@@ -450,12 +438,126 @@ details.price-notes > summary { cursor: pointer; font-weight: 600; color: var(--
 .foot-title { margin: 0 0 .3rem; font-weight: 600; color: var(--encre); }
 .foot-legal { margin-top: 2rem; font-size: .85rem; }
 @media (max-width: 900px) {
-  .step-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .foot-cols { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 560px) {
-  .step-grid, .foot-cols { grid-template-columns: 1fr; }
+  .foot-cols { grid-template-columns: 1fr; }
 }
-/* page d'accueil courte */
-.qui { background: var(--lichen); }
 .apercu .intro a { color: var(--papier); }
+
+/* ---------- accueil : captures en grand, une seule couleur d'action (23/12/2026) */
+.accueil { --or: #e9c27a; --nuit: #143330; }
+html:has(.accueil) { scroll-padding-top: 4.5rem; }
+.accueil h2 { font-size: clamp(1.8rem, 3.4vw, 2.6rem); text-wrap: balance; }
+.btn-or { background: var(--or); color: #1d2a20; }
+.btn-or:hover { background: #f3d293; }
+.btn-clair { border-color: rgba(255, 255, 255, .5); color: var(--blanc); }
+.btn-clair:hover { background: rgba(255, 255, 255, .1); }
+/* en-tête sombre, dans la continuité de l'accroche */
+.accueil .top { background: var(--sapin); border-bottom-color: rgba(255, 255, 255, .14); backdrop-filter: none; }
+.accueil .top .brand, .accueil .menu-btn { color: var(--blanc); }
+.accueil .menu-btn { border-color: rgba(255, 255, 255, .4); }
+.accueil .menu-btn[aria-expanded="true"] { background: var(--nuit); }
+.accueil .btn-espace { border-color: rgba(255, 255, 255, .5); }
+.accueil .btn-espace:hover { background: var(--nuit); }
+@media (min-width: 901px) {
+  .accueil .site-nav a, .accueil .site-nav a:hover, .accueil .site-nav a[aria-current] { color: var(--blanc); }
+  .accueil .site-nav a[aria-current] { border-bottom-color: var(--or); }
+}
+.accueil .top :focus-visible, .hero :focus-visible, .ia :focus-visible, .end-accueil :focus-visible { outline-color: var(--or); }
+/* accroche */
+main > section.hero { padding: clamp(2.2rem, 5vw, 4.2rem) 0 0; background: var(--sapin); color: var(--blanc); text-align: center; overflow: hidden; }
+.hero h1 { max-width: 26ch; margin-inline: auto; font-size: clamp(2rem, 4.2vw, 3.2rem); line-height: 1.1; text-wrap: balance; }
+.hero .lead { max-width: 42em; margin: 1.2rem auto 1.8rem; color: #d3e2dc; }
+.hero .actions { justify-content: center; margin: 0; }
+.hero-note { margin: .9rem 0 0; font-size: .95rem; color: #d3e2dc; }
+.scene { position: relative; margin-top: clamp(2rem, 4vw, 3.2rem); height: clamp(240px, 42vw, 500px); }
+.scene img { display: block; width: 100%; height: auto; }
+.scene-pc { position: absolute; inset: 0 6% auto 0; border-radius: 14px 14px 0 0; overflow: hidden; box-shadow: 0 30px 80px rgba(0, 0, 0, .4); }
+.scene-tel { position: absolute; right: 0; top: 9%; width: 21%; min-width: 128px; border: 7px solid #0c1f1c; border-radius: 30px; overflow: hidden; box-shadow: 0 26px 60px rgba(0, 0, 0, .5); }
+/* bandeau d'actualité */
+.actu { background: #8a6014; color: var(--blanc); }
+.actu .wrap { display: flex; flex-wrap: wrap; gap: .8rem 2rem; align-items: center; justify-content: space-between; padding-block: 1.3rem; }
+.actu p { margin: 0; flex: 1 1 24rem; font: 600 clamp(1.15rem, 2.1vw, 1.45rem)/1.25 var(--serif); }
+.actu .btn { background: var(--blanc); color: #5d430f; }
+.actu .btn:hover { background: #fbf3df; }
+/* parcours en quatre étapes illustrées */
+.etapes { list-style: none; margin: 0; padding: 0; }
+.etape { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(1.5rem, 5vw, 4rem); align-items: center; margin-top: clamp(2.6rem, 6vw, 5rem); }
+.etape h3 { font-size: clamp(1.5rem, 2.6vw, 2rem); margin-bottom: .4rem; }
+.etape p { color: var(--ardoise); }
+.etape .ticks { margin: 0 0 1.1rem; }
+.etape .ticks li { margin: 0; padding-block: .42rem; border-top: 1px solid var(--trait); }
+.etape .ticks li::before { top: 1rem; }
+.etape-lien { font-weight: 600; }
+.etape-img { background: var(--lichen); border-radius: 18px; padding: clamp(1rem, 3vw, 2rem) 0 0 clamp(1rem, 3vw, 2rem); overflow: hidden; }
+.etape-img img { display: block; width: 100%; height: auto; border-radius: 12px 0 0 0; box-shadow: 0 14px 40px rgba(24, 50, 47, .2); }
+.parcours-suite { margin: clamp(2.4rem, 5vw, 4rem) 0 0; font-weight: 600; }
+@media (min-width: 901px) {
+  .etape:nth-child(even) .etape-img { order: -1; padding: clamp(1rem, 3vw, 2rem) clamp(1rem, 3vw, 2rem) 0 0; }
+  .etape:nth-child(even) .etape-img img { border-radius: 0 12px 0 0; }
+}
+/* assistant */
+main > section.ia { padding-bottom: 0; background: var(--nuit); color: var(--blanc); }
+.ia .wrap { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: clamp(2rem, 6vw, 5rem); align-items: end; }
+.ia-texte { align-self: center; padding-bottom: clamp(3rem, 7vw, 5.5rem); }
+.ia-texte > p { color: #cfe0da; }
+.ia-dit { list-style: none; margin: 1.6rem 0; padding: 0; display: grid; gap: .6rem; justify-items: start; }
+.ia-dit li { background: var(--sapin); padding: .7rem 1.1rem; border-radius: 16px 16px 16px 4px; font: 600 1.1rem/1.35 var(--serif); }
+.ia-lien { color: var(--blanc); font-weight: 600; }
+.ia img { display: block; width: 100%; max-width: 420px; height: 560px; object-fit: cover; object-position: bottom; justify-self: center; border-radius: 16px 16px 0 0; }
+/* calculateur sur toute la largeur */
+.calcul { background: var(--lichen); }
+.calcul .calc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(1.8rem, 5vw, 4rem); align-items: center; background: none; border: 0; border-radius: 0; padding: 0; }
+.calcul .calc h2 { font-size: clamp(1.8rem, 3.4vw, 2.6rem); }
+.calcul .in { background: var(--blanc); border-color: #a9bbb2; }
+.calcul .small { margin: 1rem 0 0; }
+.calcul .calc-out { margin: 0; padding: clamp(1.4rem, 4vw, 2.4rem); background: var(--blanc); border: 0; border-radius: 18px; text-align: center; }
+.calcul .calc-figure { font-size: clamp(3.2rem, 8vw, 5rem); }
+/* tarifs résumés, détail à déplier */
+.prix { list-style: none; margin: 2rem 0 1.4rem; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 2px solid var(--sapin); }
+.prix li { padding: 1.4rem 1.2rem; border-left: 1px solid var(--trait); }
+.prix li:first-child { border-left: 0; }
+.prix h3 { margin: 0; }
+.prix strong { display: block; margin: .4rem 0 .3rem; font: 600 2.1rem/1.15 var(--serif); }
+.prix p { margin: 0; font-size: .97rem; color: var(--ardoise); }
+.prix .prix-main { background: var(--sapin); color: var(--blanc); }
+.prix .prix-main p { color: #d3e2dc; }
+.formules { border: 0; padding: 1rem 0 0; }
+.formules > summary { display: inline-block; padding: .75rem 1.25rem; border-radius: 6px; background: var(--sapin); color: var(--blanc); font: 600 1rem var(--sans); }
+.formules > summary::after { content: " +"; }
+.formules[open] > summary::after { content: " −"; }
+.formules .tier p { margin-top: 0; }
+.formules .tier p.tier-for { margin-bottom: 1em; }
+.formules .tier-flag { color: var(--blanc); }
+/* preuves */
+.confiance { background: var(--blanc); border-top: 1px solid var(--trait); }
+.preuves { list-style: none; margin: 0 0 clamp(2.5rem, 6vw, 4.5rem); padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; }
+.preuves h3 { margin-bottom: .3rem; }
+.preuves p { margin: 0; color: var(--ardoise); }
+/* à lire */
+.lire ul { list-style: none; margin: 1.6rem 0 0; padding: 0; border-top: 2px solid var(--sapin); }
+.lire li a { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: .2rem 1rem; align-items: baseline; padding: 1rem .2rem; border-bottom: 1px solid var(--trait); color: var(--encre); text-decoration: none; }
+.lire li a:hover { background: var(--lichen); }
+.lire li span { color: #8a6014; font-weight: 600; font-size: .95rem; }
+.lire li strong { font: 600 1.2rem/1.3 var(--serif); }
+/* dernier appel */
+.end-accueil { text-align: center; }
+.end-accueil h2 { max-width: 20ch; margin: 0 auto 1.4rem; }
+.end-accueil p { max-width: none; margin: 1.2rem 0 0; font: 400 1rem/1.6 var(--sans); color: #d3e2dc; }
+.end-accueil p a { color: var(--blanc); }
+@media (max-width: 900px) {
+  .etape, .ia .wrap, .calcul .calc, .preuves { grid-template-columns: minmax(0, 1fr); }
+  .ia-texte { padding-bottom: 0; }
+  .prix { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .prix li:nth-child(3) { border-left: 0; }
+  .prix li:nth-child(n+3) { border-top: 1px solid var(--trait); }
+}
+@media (max-width: 560px) {
+  .scene { height: 290px; }
+  .scene-pc { inset: 0 -30% auto 0; }
+  .scene-tel { width: 34%; right: 2%; }
+  .prix, .lire li a { grid-template-columns: minmax(0, 1fr); }
+  .prix li { border-left: 0; }
+  .prix li + li { border-top: 1px solid var(--trait); }
+}

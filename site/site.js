@@ -10,7 +10,7 @@
 
   // Rubriques déplacées de l'accueil (décembre 2026) : les anciens liens (#gerer, #societe…) mènent à leur nouvelle page
   {
-    const moved = { decider: 'fonctionnalites.html#decider', gerer: 'fonctionnalites.html#gerer', assistant: 'fonctionnalites.html#assistant', declarer: 'fonctionnalites.html#declarer', economies: 'fonctionnalites.html#economies', 'outils-gratuits': 'outils/', guides: 'guides/', profils: 'profils.html', societe: 'societe.html', accompagnement: 'contact.html', contact: 'contact.html#contact', ressources: 'guides/' };
+    const moved = { apercu: 'fonctionnalites.html#apercu', fonctionnalites: 'fonctionnalites.html', 'pour-qui': 'profils.html', decider: 'fonctionnalites.html#decider', gerer: 'fonctionnalites.html#gerer', assistant: 'fonctionnalites.html#assistant', declarer: 'fonctionnalites.html#declarer', economies: 'fonctionnalites.html#economies', 'outils-gratuits': 'outils/', guides: 'guides/', profils: 'profils.html', societe: 'societe.html', accompagnement: 'contact.html', contact: 'contact.html#contact', ressources: 'guides/' };
     const id = location.hash.slice(1);
     if (moved[id] && !document.getElementById(id) && /\/(index\.html)?$/.test(location.pathname)) location.replace(moved[id]);
   }

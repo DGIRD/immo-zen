@@ -2,6 +2,7 @@
  * Captures de l'application pour le site vitrine (section « Immo-Zen en images ») et l'e-mail de bienvenue.
  * Parc d'exemple fictif (scripts/captures/seed.ts) en mode démonstration, puis mise en page : fond vert, titre,
  * fenêtre de navigateur. Produit site/img/app/<nom>.webp (1200 × 900), <nom>-600.webp et site/img/email/<nom>.jpg.
+ * Les scènes `ecran` donnent aussi l'écran seul, sans titre ni fenêtre, pour l'accueil du site : site/img/ecrans/.
  * Prérequis : npm run build. Usage : node --import tsx scripts/captures/run.ts [nom…]
  */
 import { createServer } from 'node:http';
@@ -30,14 +31,19 @@ interface Scene {
   phone?: boolean;
   /** Document PDF incliné sur le fond, comme une feuille posée. */
   tilt?: boolean;
+  /** Écran seul pour l'accueil du site : page entière, ou seulement le panneau de l'assistant. */
+  ecran?: 'page' | 'panneau';
 }
 interface Ids { prospect: string; lyon: string; lyonLease: string; lille: string; lilleLease: string }
 
 const SCENES: Scene[] = [
-  { name: 'tableau-de-bord', email: true, title: 'Tout votre parc d’un coup d’œil', subtitle: 'Loyers, cash-flow, impayés et prochaines actions',
+  { name: 'tableau-de-bord', ecran: 'page', email: true, title: 'Tout votre parc d’un coup d’œil', subtitle: 'Loyers, cash-flow, impayés et prochaines actions',
     menu: true,
     go: async (p) => { await p.goto('#/'); await p.getByRole('heading', { name: /^Bonjour/ }).waitFor(); } },
-  { name: 'assistant', title: 'Dites-le, l’assistant le prépare', subtitle: 'Loyer reçu, facture, annonce : vous vérifiez, puis vous validez',
+  // avant les autres écrans : la page Loyers reporte l'impayé sur le mois suivant, ce qui change l'accueil
+  { name: 'telephone', ecran: 'page', title: 'Tout votre parc dans la poche', subtitle: 'La prochaine action, dès l’ouverture', phone: true,
+    go: async (p) => { await p.goto('#/'); await p.getByRole('heading', { name: /^Bonjour/ }).waitFor(); } },
+  { name: 'assistant', ecran: 'panneau', title: 'Dites-le, l’assistant le prépare', subtitle: 'Loyer reçu, facture, annonce : vous vérifiez, puis vous validez',
     go: async (p, ids) => {
       await p.goto('#/');
       await p.evaluate(([lease, day, month]) => localStorage.setItem('immozen:demo:assistant', JSON.stringify({
@@ -52,7 +58,7 @@ const SCENES: Scene[] = [
       await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await panel.getByText('J’ai reçu 630 € de Hugo').evaluate((el) => el.scrollIntoView({ block: 'start' }));
     } },
-  { name: 'simulation', email: true, title: 'Chiffrez chaque bien avant l’offre', subtitle: 'Coût total, crédit, cash-flow et rendement',
+  { name: 'simulation', ecran: 'page', email: true, title: 'Chiffrez chaque bien avant l’offre', subtitle: 'Coût total, crédit, cash-flow et rendement',
     go: async (p, ids) => { await p.goto(`#/bien/${ids.prospect}`); await p.getByRole('tab', { name: 'Simulation' }).click(); } },
   { name: 'dossier-banque', title: 'Un dossier prêt pour votre banque', subtitle: 'Chiffres clés, financement et taux d’endettement en PDF',
     go: async (p, ids) => {
@@ -77,7 +83,7 @@ const SCENES: Scene[] = [
     go: async (p) => { await p.goto('#/locataires'); await p.getByRole('heading', { name: /Locataires et baux/ }).waitFor(); } },
   { name: 'bail', email: true, title: 'Le contrat de bail généré pour vous', subtitle: 'À partir des informations du bail, avec les points à vérifier',
     go: async (p, ids) => { await p.goto(`#/baux/${ids.lyonLease}/contrat`); await p.getByRole('heading', { name: 'Contrat de bail' }).waitFor(); } },
-  { name: 'loyers', email: true, title: 'Loyers suivis, impayés repérés', subtitle: 'Paiements rapprochés, quittances envoyées seules',
+  { name: 'loyers', ecran: 'page', email: true, title: 'Loyers suivis, impayés repérés', subtitle: 'Paiements rapprochés, quittances envoyées seules',
     go: async (p) => { await p.goto('#/loyers'); await p.locator('table.dt-table').first().waitFor(); } },
   { name: 'quittance', email: true, title: 'Une quittance dès le loyer réglé', subtitle: 'PDF au nom de vos locataires, envoi si vous l’activez', tilt: true,
     go: async (p, ids) => {
@@ -92,14 +98,12 @@ const SCENES: Scene[] = [
     } },
   { name: 'depenses', email: true, title: 'Les dépenses classées par bien', subtitle: 'Saisie rapide ou import de vos relevés bancaires',
     go: async (p) => { await p.goto('#/depenses'); await p.locator('table.dt-table').first().waitFor(); } },
-  { name: 'declaration', email: true, title: 'Votre déclaration, étape par étape', subtitle: 'Points à vérifier, montants case par case selon le régime',
+  { name: 'declaration', ecran: 'page', email: true, title: 'Votre déclaration, étape par étape', subtitle: 'Points à vérifier, montants case par case selon le régime',
     go: async (p) => { await p.goto('#/declaration'); await p.getByLabel('Année des revenus').selectOption(today().slice(0, 4)); await p.getByRole('tab', { name: /Mes chiffres/ }).click(); } },
-  { name: 'comparateur-structures', title: 'LMNP, SCI ou holding ?', subtitle: 'Impôts, effort mensuel et revente comparés avec vos chiffres',
+  { name: 'comparateur-structures', ecran: 'page', title: 'LMNP, SCI ou holding ?', subtitle: 'Impôts, effort mensuel et revente comparés avec vos chiffres',
     go: async (p) => { await p.goto('#/structures?prix=180000&apport=50000&loyer_meuble=13800&loyer_nu=11760&tmi=41&autres_amort=9000&sortie=revente'); await p.getByRole('heading', { name: 'Ensuite' }).waitFor(); }, scrollTo: 'h2:text-is("Résultat")' },
   { name: 'creer-sci', title: 'Votre SCI, du questionnaire au Kbis', subtitle: 'Statuts, signature, annonce légale et dépôt au même endroit',
     go: async (p) => { await p.goto('#/creer-sci'); await p.getByRole('navigation', { name: 'Avancement du dossier' }).waitFor(); } },
-  { name: 'telephone', title: 'Tout votre parc dans la poche', subtitle: 'La prochaine action, dès l’ouverture', phone: true,
-    go: async (p) => { await p.goto('#/'); await p.getByRole('heading', { name: /^Bonjour/ }).waitFor(); } },
 ];
 /** Mois précédent, AAAA-MM : celui du loyer impayé dans le parc d'exemple. */
 const previousMonth = () => { const [y, m] = today().split('-').map(Number); return new Date(Date.UTC(y!, m! - 2, 1)).toISOString().slice(0, 7); };
@@ -112,6 +116,7 @@ async function openAssistant(p: Page) {
 async function main() {
   const only = process.argv.slice(2);
   await mkdir(tmp, { recursive: true });
+  await mkdir(join(root, 'site', 'img', 'ecrans'), { recursive: true });
   const server = createServer(async (req, res) => {
     const path = decodeURIComponent((req.url ?? '/').split('?')[0]!);
     const file = path.startsWith('/_tmp/') ? join(tmp, path.slice(6)) : join(dist, path.endsWith('/') ? `${path}index.html` : path);
@@ -167,6 +172,20 @@ async function main() {
       await page.waitForTimeout(300);
       shot = join(tmp, `${s.name}-app.png`);
       await page.screenshot({ path: shot });
+      if (s.ecran) {
+        const raw = join(tmp, `${s.name}-ecran.png`);
+        if (s.ecran === 'panneau') await page.getByRole('dialog', { name: 'Assistant Immo-Zen' }).screenshot({ path: raw });
+        else await page.screenshot({ path: raw, ...(s.phone ? {} : { clip: { x: 0, y: 0, width: 1100, height: 792 } }) });
+        execFileSync('python3', ['-I', '-c', `
+import sys
+from PIL import Image
+src, out, width = sys.argv[1], sys.argv[2], int(sys.argv[3])
+im = Image.open(src).convert('RGB')
+fit = lambda w: im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
+fit(width).save(f'{out}.webp', 'WEBP', quality=82, method=6)
+if width == 1400: fit(700).save(f'{out}-700.webp', 'WEBP', quality=82, method=6)
+`, raw, join(root, 'site', 'img', 'ecrans', s.name), s.phone ? '585' : s.ecran === 'panneau' ? '835' : '1400']);
+      }
     }
     const img = `/_tmp/${shot.split('/').pop()}`;
     await frame.setContent(`<!doctype html><html><head><style>
