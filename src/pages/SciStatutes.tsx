@@ -799,7 +799,7 @@ export function SciStatutesPage() {
             hint={`Proposé : dans ${START_DELAY_DAYS} jours, délai habituel pour signer, publier l’annonce et obtenir le Kbis. Mettez plutôt la date du premier achat si elle est connue.`} />
           <TextInput label="E-mail de contact de la société" type="email" value={d.email ?? ''} onChange={(v) => set({ email: v })} maxLength={160} placeholder={session?.email}
             hint="Pas besoin d’une adresse dédiée : celle du gérant convient. Le greffe et Immo-Zen s’en servent pour suivre le dossier." />
-          <TextInput label="Téléphone (facultatif)" value={d.phone ?? ''} onChange={(v) => set({ phone: v })} maxLength={30} />
+          <TextInput label="Téléphone (facultatif)" value={d.phone ?? ''} onChange={(v) => set({ phone: v })} maxLength={30} hint="Numéro français à 10 chiffres : le guichet unique peut le demander." />
         </div>
         <Checkbox label="Opter pour la TVA (location de locaux professionnels nus)" checked={!!d.vatOption} onChange={(v) => set({ vatOption: v })} />
         <Help>Siège au domicile d’un gérant : c’est possible, même si un bail ou un règlement de copropriété l’interdit, pendant 5 ans au plus (art. L123-11-1 du Code de commerce). Mettez le nom de la SCI sur la boîte aux lettres.</Help>

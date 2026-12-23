@@ -847,6 +847,14 @@ async function main() {
     assert.match(zipDl.suggestedFilename(), /^dossier-inpi-sci-les-tilleuls\.zip$/);
     const zipBytes = await readFile((await zipDl.path())!);
     assert.equal(zipBytes.subarray(0, 2).toString(), 'PK', 'archive zip');
+    // préparation du dépôt INPI : contrôle, codes des pièces, données au format de l'API (rien n'est envoyé)
+    await page.getByRole('button', { name: 'Vérifier avant dépôt' }).click();
+    await page.getByText(/À régler avant le dépôt/).waitFor();
+    await page.locator('.inpi-prep').getByText('PJ_51 · PJPM0034').waitFor();
+    await page.locator('.inpi-prep').screenshot({ path: join(out, '05c-depot-inpi.png') });
+    const [inpiDl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Données INPI (JSON)' }).click()]);
+    const inpiData = JSON.parse(await readFile((await inpiDl.path())!, 'utf8')) as { formalite: { typeFormalite: string; content: { natureCreation: { formeJuridique: string } } } };
+    assert.equal(inpiData.formalite.content.natureCreation.formeJuridique, '6540');
     // pièce refusée : motif envoyé au client, qui en dépose une nouvelle version sur le dossier envoyé
     const siegeLi = page.locator('.sci-admin-detail li', { hasText: 'Justificatif d’occupation du siège' });
     await siegeLi.getByRole('button', { name: 'Refuser' }).click();
