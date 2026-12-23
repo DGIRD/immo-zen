@@ -9,7 +9,7 @@ const site = join(import.meta.dirname, '..', 'site');
 const header = (html: string) => html.match(/<header class="top">[\s\S]*?<\/header>/)?.[0];
 
 /** Pages de détail reliées depuis l'accueil. */
-const DETAIL = ['fonctionnalites.html', 'profils.html', 'societe.html', 'questions.html', 'contact.html'];
+const DETAIL = ['fonctionnalites.html', 'profils.html', 'societe.html', 'questions.html', 'contact.html', 'creer-sci-en-ligne.html', 'logiciel-gestion-locative-gratuit.html'];
 
 test('accueil court : détails sur leurs pages, au plan du site, liens et ancres valides', () => {
   const html = (f: string) => readFileSync(join(site, f), 'utf8');

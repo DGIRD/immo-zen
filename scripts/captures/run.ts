@@ -102,7 +102,7 @@ const SCENES: Scene[] = [
     go: async (p) => { await p.goto('#/declaration'); await p.getByLabel('Année des revenus').selectOption(today().slice(0, 4)); await p.getByRole('tab', { name: /Mes chiffres/ }).click(); } },
   { name: 'comparateur-structures', ecran: 'page', title: 'LMNP, SCI ou holding ?', subtitle: 'Impôts, effort mensuel et revente comparés avec vos chiffres',
     go: async (p) => { await p.goto('#/structures?prix=180000&apport=50000&loyer_meuble=13800&loyer_nu=11760&tmi=41&autres_amort=9000&sortie=revente'); await p.getByRole('heading', { name: 'Ensuite' }).waitFor(); }, scrollTo: 'h2:text-is("Résultat")' },
-  { name: 'creer-sci', title: 'Votre SCI, du questionnaire au Kbis', subtitle: 'Statuts, signature, annonce légale et dépôt au même endroit',
+  { name: 'creer-sci', ecran: 'page', title: 'Votre SCI, du questionnaire au Kbis', subtitle: 'Statuts, signature, annonce légale et dépôt au même endroit',
     go: async (p) => { await p.goto('#/creer-sci'); await p.getByRole('navigation', { name: 'Avancement du dossier' }).waitFor(); } },
 ];
 /** Mois précédent, AAAA-MM : celui du loyer impayé dans le parc d'exemple. */

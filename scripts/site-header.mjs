@@ -56,7 +56,7 @@ export function siteFooter({ prefix = '' } = {}) {
         <p>Prospectez, investissez et gérez vos locations sereinement.</p>
         <p><a href="${prefix}contact.html">Nous contacter</a> · <a href="mailto:contact@immo-zen.fr">contact@immo-zen.fr</a></p>
       </div>
-      <nav aria-label="Produit"><p class="foot-title">Produit</p><a href="${prefix}fonctionnalites.html">Fonctionnalités</a><a href="${r}#tarifs">Tarifs</a><a href="${prefix}societe.html">Investir en société</a><a href="${prefix}app/">Espace client</a></nav>
+      <nav aria-label="Produit"><p class="foot-title">Produit</p><a href="${prefix}fonctionnalites.html">Fonctionnalités</a><a href="${r}#tarifs">Tarifs</a><a href="${prefix}logiciel-gestion-locative-gratuit.html">Gestion locative gratuite</a><a href="${prefix}societe.html">Investir en société</a><a href="${prefix}creer-sci-en-ligne.html">Créer une SCI en ligne</a><a href="${prefix}app/">Espace client</a></nav>
       <nav aria-label="Ressources"><p class="foot-title">Ressources</p><a href="${prefix}outils/">Outils gratuits</a><a href="${prefix}guides/">Guides</a><a href="${prefix}actualites/">Actualités</a><a href="${prefix}questions.html">Questions fréquentes</a></nav>
       <nav aria-label="Informations légales"><p class="foot-title">Informations</p><a href="${prefix}mentions-legales.html">Mentions légales</a><a href="${prefix}conditions-generales.html">Conditions générales</a><a href="${prefix}mentions-legales.html#confidentialite">Confidentialité</a><a href="https://www.linkedin.com/company/immo-zen-investissement/">LinkedIn</a></nav>
     </div>
