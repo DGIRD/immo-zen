@@ -315,6 +315,8 @@ export interface LedgerRow {
   gap: number;
   /** Reste dû reporté sur le mois suivant. */
   carriedOut: number;
+  /** Reste dû échu à ce jour, hors sommes reportées : même calcul que chargeViews (tableau de bord, fiche du bail). */
+  overdueRest: number;
   status: RowStatus;
   received: 'oui' | 'partiel' | 'non';
   /** Mode confirmation : paiement reçu, réception à confirmer. */
@@ -368,13 +370,16 @@ export function ledgerRows(d: { charges: RentCharge[]; payments: Payment[]; allo
     const advanceOut = round2(monthPays.flatMap((p) => allocByPay.get(p.id) ?? []).filter((a) => { const c = chargeById.get(a.charge_id); return c && !ids.has(c.id) && chargeMonth(c) !== month; }).reduce((s, a) => s + a.amount, 0));
     const carried = activeCharges.filter((c) => c.carried_to);
     const carriedOut = round2(carried.reduce((s, c) => s + Math.max(0, chargeTotal(c) - (allocByCharge.get(c.id) ?? []).reduce((x, a) => x + a.amount, 0)), 0));
+    const overdueRest = round2(activeCharges.filter((c) => !c.carried_to && c.due_date < today)
+      .reduce((s, c) => s + Math.max(0, chargeTotal(c) - (allocByCharge.get(c.id) ?? []).reduce((x, a) => x + a.amount, 0)), 0));
     const gap = round2(paid + advanceIn - advanceOut - due);
     const lease = d.leases.find((l) => l.id === lease_id);
     let status: RowStatus;
     if (!activeCharges.length) status = loyer?.cancelled_at ? 'annulee' : 'hors_periode';
     else if (due > 0 && allocated >= due) status = 'reglee';
     else if (due <= 0) status = 'reglee';
-    else if (month > cur || (month === cur && allocated === 0 && (loyer?.due_date ?? `${month}-01`) > today)) status = 'a_venir';
+    // rien reçu et rien d'échu (exigible aujourd'hui ou plus tard, loyer à terme échu compris) : pas encore un impayé
+    else if (month > cur || (allocated === 0 && !carried.length && activeCharges.every((c) => c.due_date >= today))) status = 'a_venir';
     else if (carried.length) status = 'reportee';
     else if (allocated > 0) status = 'partielle';
     else status = 'impayee';
@@ -390,7 +395,7 @@ export function ledgerRows(d: { charges: RentCharge[]; payments: Payment[]; allo
     out.push({
       key: k, lease_id, month, loyer, others, report, rent, charges, other, carryIn, due, paid, payments: monthPays,
       lastPaidOn: monthPays.length ? monthPays[monthPays.length - 1]!.paid_on : null,
-      allocated, advanceOut, advanceIn, gap, carriedOut, status, received,
+      allocated, advanceOut, advanceIn, gap, carriedOut, overdueRest, status, received,
       toConfirm: settings.receivedMode === 'confirmation' && !confirmed && paidSome && !!loyer && !loyer.cancelled_at,
       excessToQualify: gap > 0 && !!loyer && !loyer.cancelled_at && !loyer.excess_mode && !quittance,
       quittance, recus: valid.filter((r) => r.kind === 'recu'), cancelledDocs: docs.filter((r) => r.cancelled_at),
@@ -411,6 +416,15 @@ export function monthQuittance(row: LedgerRow, allocations: Allocation[], receip
   const extras = [...row.others, ...(row.report ? [row.report] : [])].filter((c) => !c.cancelled_at && !q.has(c.id));
   if (paidOf(row.loyer) < chargeTotal(row.loyer) || extras.some((c) => paidOf(c) < chargeTotal(c))) return null;
   return { chargeId: row.loyer.id, extras: extras.filter((c) => chargeTotal(c) > 0).map((c) => c.id) };
+}
+
+/** Loyers impayés échus et quittances à émettre : chiffres communs au tableau de bord et à Loyers et paiements. */
+export function ledgerTodo(rows: LedgerRow[], allocations: Allocation[], receipts: ReceiptLike[], settings: LedgerSettings): { unpaid: LedgerRow[]; unpaidSum: number; toReceipt: LedgerRow[] } {
+  const unpaid = rows.filter((r) => r.overdueRest > 0);
+  return {
+    unpaid, unpaidSum: round2(unpaid.reduce((s, r) => s + r.overdueRest, 0)),
+    toReceipt: rows.filter((r) => receiptsProposed(settings, r.month) && !!monthQuittance(r, allocations, receipts)),
+  };
 }
 
 /** Qualification d'un excédent reçu sur un mois. */
