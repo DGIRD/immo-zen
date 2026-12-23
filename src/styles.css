@@ -1175,6 +1175,8 @@ main.content:focus { outline: none; }
 .start-progress > span { display: block; height: 100%; background: var(--sapin); border-radius: 3px; transition: width .3s; }
 .start-list li.done { display: none; }
 .dashboard > .next-step, .dashboard > .figures-main, .dashboard > .dash-actions { order: -1; }
+/* demande d'avis : juste sous « À faire », jamais avant */
+.dashboard > .review-prompt { order: -1; margin: 0 0 1rem; }
 .dashboard > .dash-actions { margin-bottom: 1rem; }
 @media (max-width: 760px) { .dashboard > .figures-main { order: 0; } }
 /* graphique encaissements / dépenses */
