@@ -108,23 +108,29 @@ async function main() {
 
   await step('site vitrine : raison d’être, calculateur, contact, lien vers l’espace client', async () => {
     await page.goto(siteUrl);
-    await page.getByRole('heading', { level: 1, name: /sans tableur/i }).waitFor();
+    await page.getByRole('heading', { level: 1, name: /^Immo-Zen, le logiciel qui suit votre investissement locatif/ }).waitFor();
     const fig = page.locator('#cf');
     const before = await fig.innerText();
     await page.getByLabel('Loyer hors charges').fill('1200');
     assert.notEqual(await fig.innerText(), before, 'le calculateur se met à jour');
     assert.match((await fig.innerText()).replace(/[\u202f\u00a0]/g, ' '), /^[+−]\d[\d ]* €$/);
+    // quatre prix visibles, le détail des formules se déplie
+    assert.equal(await page.getByText('pour toujours, sans carte bancaire', { exact: true }).isVisible(), false, 'détail des formules replié');
+    await page.getByText('Comparer les formules en détail').click();
     await page.getByText('Sans limite de durée', { exact: true }).waitFor();
     await page.getByText('pour toujours, sans carte bancaire', { exact: true }).waitFor();
     await page.getByText(/s’autofinance|Effort d’épargne/).first().waitFor();
     // accueil raccourci : les rubriques détaillées sont sur la page Fonctionnalités
-    for (const l of ['Acheter au bon prix →', 'Gérer ses locations →', 'Préparer sa déclaration →', 'Découvrir l\'assistant →']) await page.locator('#fonctionnalites').getByRole('link', { name: l }).waitFor();
+    for (const l of ['Voir comment estimer un bien →', 'Voir la gestion des locations →', 'Voir la déclaration →', 'Voir l’offre société →', 'Toutes les fonctionnalités']) await page.locator('#parcours').getByRole('link', { name: l }).waitFor();
+    await page.getByRole('link', { name: 'Découvrir l\'assistant →' }).waitFor();
+    assert.equal(await page.getByRole('link', { name: 'Faire le calcul, sans inscription' }).getAttribute('href'), 'outils/plafonnement-amortissement-lmnp-2027.html', 'bandeau LMNP 2027');
     assert.equal(await page.locator('#declarer, #gerer, #decider').count(), 0, 'rubriques détaillées hors de l’accueil');
     await page.screenshot({ path: join(out, '29-site.png'), fullPage: true });
     // l'accueil mène au bon profil, à l'offre société, au contact et aux ressources, chacun sur sa page
-    await page.locator('#pour-qui').getByRole('link', { name: 'Piloter mon parc →' }).click();
+    await page.goto(siteUrl + 'profils.html#p-expert');
     await page.getByRole('heading', { name: /Investisseur expert/ }).waitFor();
-    await page.goto(siteUrl + 'profils.html');
+    await page.goto(siteUrl);
+    await page.getByRole('link', { name: 'Trouver mon profil d\'investisseur' }).click();
     await page.getByRole('heading', { name: /Investisseur débutant/ }).waitFor();
     assert.equal(await page.getByRole('heading', { name: /Investisseur expert/ }).isVisible(), false, 'un seul profil affiché');
     await page.getByRole('tab', { name: /investis en société/ }).click();
@@ -133,7 +139,7 @@ async function main() {
     await page.getByRole('heading', { name: /Investisseur expert/ }).waitFor();
     assert.equal(await page.getByRole('heading', { name: /Investisseur débutant/ }).isVisible(), false, 'changement de profil');
     await page.goto(siteUrl);
-    await page.locator('#pour-qui').getByRole('link', { name: 'Voir l\'offre société →' }).click();
+    await page.locator('#parcours').getByRole('link', { name: 'Voir l’offre société →' }).click();
     await page.getByRole('heading', { name: /Plafond LMNP de 2027 : passez en société/ }).waitFor();
     await page.locator('#societe').getByRole('link', { name: 'Créer ma SCI' }).waitFor();
     await page.locator('#societe').getByRole('link', { name: 'Demander un bilan' }).click();
@@ -155,13 +161,13 @@ async function main() {
     await guideForm.getByRole('button', { name: 'Recevoir le guide' }).click();
     await guideForm.getByRole('link', { name: 'Ouvrir le document maintenant' }).waitFor();
     await page.goto(siteUrl);
-    await page.locator('#fonctionnalites').getByRole('link', { name: 'Préparer sa déclaration →' }).click();
+    await page.locator('#parcours').getByRole('link', { name: 'Voir la déclaration →' }).click();
     await page.getByRole('heading', { name: 'Votre déclaration, case par case' }).waitFor();
     await page.getByText('Un espace pour vos locataires').waitFor();
     // ancien lien vers une rubrique de l'accueil : redirigé vers la page Fonctionnalités
     await page.goto(siteUrl + '#gerer');
     await page.waitForURL(/fonctionnalites\.html#gerer$/);
-    for (const [ancre, but] of [['profils', /profils\.html$/], ['societe', /societe\.html$/], ['accompagnement', /contact\.html$/]] as const) { await page.goto(siteUrl + 'mentions-legales.html'); await page.goto(siteUrl + '#' + ancre); await page.waitForURL(but); }
+    for (const [ancre, but] of [['pour-qui', /profils\.html$/], ['fonctionnalites', /fonctionnalites\.html$/], ['apercu', /fonctionnalites\.html#apercu$/], ['profils', /profils\.html$/], ['societe', /societe\.html$/], ['accompagnement', /contact\.html$/]] as const) { await page.goto(siteUrl + 'mentions-legales.html'); await page.goto(siteUrl + '#' + ancre); await page.waitForURL(but); }
     await page.goto(siteUrl);
     await page.getByRole('link', { name: 'Mentions légales' }).click();
     await page.getByRole('heading', { name: 'Confidentialité et données personnelles' }).waitFor();
