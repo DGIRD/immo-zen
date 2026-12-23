@@ -239,7 +239,7 @@ async function syncUsury(deps: SyncDeps, status: MarketStatus, res: SyncResult) 
     if (!r || !r.ok) {
       // page du trimestre suivant créée mais pas encore publiée : la Banque de France répond 403 (et non 404), que les
       // taux soient publiés ou non : on ne peut pas trancher, donc on le dit et on renvoie vers la saisie manuelle. Incident seulement si le trimestre en cours manque.
-      if (q !== current) { res.pending.push(`Taux d’usure ${q.replace('-Q', ', trimestre ')} : ${r ? `la Banque de France refuse la lecture automatique (HTTP ${r.status})` : 'site de la Banque de France inaccessible'}. S’ils sont déjà publiés, saisissez-les dans Administration → Données de marché`); continue; }
+      if (q !== current) { res.pending.push(`Taux d’usure ${q.replace('-Q', ', trimestre ')} : ${r ? `la Banque de France refuse la lecture automatique (HTTP ${r.status})` : 'site de la Banque de France inaccessible'}. S’ils sont déjà publiés, saisissez-les dans Administration → Réglages → Données de marché`); continue; }
       throw new Error(`Taux d’usure ${q} du trimestre en cours manquants : site de la Banque de France inaccessible (${r ? `HTTP ${r.status}` : 'erreur réseau'}), à saisir manuellement.`);
     }
     const rows = parseUsuryPage(await r.text(), q);
@@ -341,7 +341,7 @@ export function reminderLines(status: MarketStatus, today: string): string[] {
   }
   if (!byTerritory.size || [...byTerritory.keys()].every((t) => t === 'Paris')) lines.push('Plafonds des territoires encadrés hors Paris : aucun chargé, le chargement automatique n’a pas abouti (voir les échecs ci-dessous).');
   if (status.encadrementEnd && status.encadrementEnd >= today && status.encadrementEnd <= soon) {
-    lines.push(`Fin de l’encadrement des loyers prévue le ${frDate(status.encadrementEnd)} sauf nouvelle loi : en cas de prolongation, mettez à jour la date dans Administration → Données de marché → Réglages.`);
+    lines.push(`Fin de l’encadrement des loyers prévue le ${frDate(status.encadrementEnd)} sauf nouvelle loi : en cas de prolongation, mettez à jour la date dans Administration → Réglages → Données de marché → Réglages.`);
   }
   return lines;
 }
@@ -367,7 +367,7 @@ export async function syncMarket(deps: SyncDeps): Promise<SyncResult> {
     res.reminder = await deps.db.queueReminder(
       `Immo-Zen – données de marché à mettre à jour (${MONTHS[Number(deps.today.slice(5, 7)) - 1]} ${deps.today.slice(0, 4)})`,
       ['Bonjour,', '', 'Rappel mensuel des données de marché d’Immo-Zen :', '', ...lines.map((l) => `- ${l}`), ...done, ...failed, '',
-        'Saisie : Administration → Données de marché ({{APP_URL}}#/admin).',
+        'Saisie : Administration → Réglages → Données de marché ({{APP_URL}}#/admin?onglet=marche).',
         'La Carte des loyers, les taux d’usure et les plafonds d’encadrement de tous les territoires sont vérifiés et chargés automatiquement chaque nuit.'].join('\n'),
       `marche:rappel:${deps.today.slice(0, 7)}`,
     );

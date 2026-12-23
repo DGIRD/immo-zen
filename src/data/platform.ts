@@ -63,11 +63,15 @@ export interface AdminUser {
   plan_code: string | null; current_period_end: string | null; cancel_at_period_end: boolean; has_access: boolean; access_reason: string; support_until: string | null;
   tier?: TierCode; fiscal_pack_until?: string | null;
 }
-export interface Incident { kind: 'email' | 'tache' | 'stripe'; at: string; status: string; detail: string; user_id: string | null }
+export interface Incident { kind: 'email' | 'tache' | 'stripe'; at: string; status: string; detail: string; user_id: string | null;
+  /** Référence et date de traitement (absentes avant la migration « À traiter »). */
+  ref?: string; handled_at?: string | null }
+/** Achat ponctuel de l'offre société (table purchases). */
+export interface Purchase { id: string; user_id: string; kind: 'creation_sci' | 'bilan_structuration'; amount_cents: number; note: string | null; used_at: string | null; used_for: string | null; created_at: string }
 export interface AuditEntry { id: number; admin_id: string | null; action: string; target_user: string | null; details: Record<string, unknown>; at: string }
 export interface StripeEventRow { id: string; type: string; received_at: string; status: string; user_id: string | null; error: string | null }
 export interface Lead {
-  id: string; name: string; email: string | null; phone: string | null; source: string | null; status: 'nouveau' | 'contacte' | 'demo' | 'converti' | 'perdu';
+  id: string; name: string; email: string | null; phone: string | null; source: string | null; status: 'nouveau' | 'contacte' | 'demo' | 'converti' | 'perdu' | 'spam';
   notes: string | null; next_follow_up: string | null; version: number; created_at: string; updated_at: string;
 }
 /** Inscrit du site (table site_subscribers) : accord confirmé par e-mail avant tout envoi de conseils ou d'offres. */
@@ -145,6 +149,13 @@ export interface PlatformApi {
     setConfig(enforce: boolean, trialDays: number, supportEmail: string, trialTier?: TierCode, demoTier?: TierCode): Promise<void>;
     updatePlan(code: Plan['code'], patch: Partial<Pick<Plan, 'label' | 'amount_cents' | 'stripe_price_id' | 'active'>>): Promise<void>;
     incidents(): Promise<Incident[]>;
+    /** Marque un incident traité (ou le rouvre). */
+    incidentDone(i: Incident, done: boolean): Promise<void>;
+    /** Remet en file un e-mail abandonné : il repart dans les 5 minutes. */
+    retryEmail(id: string): Promise<void>;
+    purchases(): Promise<Purchase[]>;
+    /** Bilan de structuration envoyé au client. */
+    purchaseDone(id: string): Promise<void>;
     audit(): Promise<AuditEntry[]>;
     stripeEvents(): Promise<StripeEventRow[]>;
     supportSummary(userId: string): Promise<Record<string, number>>;
@@ -311,6 +322,13 @@ export function createSupabasePlatform(sb: SupabaseClient): PlatformApi {
       async setConfig(enforce, trialDays, email, trialTier = 'patrimoine') { check(await sb.rpc('iz_admin_set_config', { p_enforce: enforce, p_trial_days: trialDays, p_support_email: email, p_trial_tier: trialTier })); },
       async updatePlan(code, patch) { check(await sb.from('plans').update({ ...patch, updated_at: new Date().toISOString() }).eq('code', code)); },
       async incidents() { return check(await sb.rpc('iz_admin_incidents')) as Incident[]; },
+      async incidentDone(i, done) { check(await sb.rpc('iz_admin_incident_done', { p_kind: i.kind, p_ref: i.ref, p_done: done })); },
+      async retryEmail(id) { check(await sb.rpc('iz_admin_email_retry', { p_id: id })); },
+      async purchases() {
+        const r = await sb.from('purchases').select('id, user_id, kind, amount_cents, note, used_at, used_for, created_at').order('created_at', { ascending: false }).limit(300);
+        return missing(r.error) ? [] : check(r) as Purchase[];
+      },
+      async purchaseDone(id) { check(await sb.rpc('iz_admin_purchase_done', { p_id: id })); },
       async audit() { return check(await sb.from('admin_audit').select('*').order('at', { ascending: false }).limit(300)) as AuditEntry[]; },
       async stripeEvents() { return check(await sb.from('stripe_events').select('*').order('received_at', { ascending: false }).limit(300)) as StripeEventRow[]; },
       async supportSummary(userId) { return check(await sb.rpc('iz_admin_support_summary', { p_user: userId })) as Record<string, number>; },
@@ -414,6 +432,10 @@ export function createDemoPlatform(storage: Storage, userId: () => string | null
         write(d);
       },
       async incidents() { return []; },
+      async incidentDone() { throw new RepoError('Mode démonstration : aucun incident.'); },
+      async retryEmail() { throw new RepoError('Mode démonstration : aucun e-mail n’est envoyé.'); },
+      async purchases() { return []; },
+      async purchaseDone() { throw new RepoError('Mode démonstration : aucun achat.'); },
       async audit() { return read().audit; },
       async stripeEvents() { return []; },
       async supportSummary() { throw new RepoError('Mode démonstration : pas d’autre compte.'); },

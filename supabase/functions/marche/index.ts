@@ -7,7 +7,7 @@
 //   - plafonds des autres territoires encadrés et contours des zones (jeu ouvert RNLR, data.gouv.fr) : à chaque nouvelle version ;
 //   - le 1er du mois : e-mail de rappel à l'adresse de support (barème des taux, arrêtés à vérifier).
 // Aucune clé d'API n'est nécessaire. Jeton de la planification : coffre « immozen_cron_secret » (ou secret CRON_SECRET).
-// Chaque exécution est inscrite dans job_runs (« marche ») ; une erreur apparaît dans Administration → Incidents
+// Chaque exécution est inscrite dans job_runs (« marche ») ; une erreur apparaît dans Administration → Suivi technique → Incidents
 // et est signalée par e-mail (une fois par semaine au plus pour la même erreur).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { syncMarket, type UsuryRow } from '../_shared/marketSync.ts';

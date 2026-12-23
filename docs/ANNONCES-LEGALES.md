@@ -1,7 +1,7 @@
 # Annonces légales (création de SCI clé en main)
 
 L'annonce légale de constitution des SCI clé en main est commandée chez **Pappers Services** par API,
-depuis **Administration › Dossiers SCI**, dossier ouvert, bloc « Annonce légale ».
+depuis **Administration › Dossiers et achats › Dossiers SCI**, dossier ouvert, bloc « Annonce légale ».
 
 ## Déroulé
 

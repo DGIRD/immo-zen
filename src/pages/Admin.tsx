@@ -1,26 +1,39 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from '../data/store.tsx';
-import { ACCESS_REASONS, STATUS_LABELS, type AdminUser, type AuditEntry, type Incident, type Lead, type LeadInput, type Plan, type SiteSubscriber, type StripeEventRow } from '../data/platform.ts';
+import { ACCESS_REASONS, STATUS_LABELS, type AdminUser, type AuditEntry, type Incident, type Lead, type LeadInput, type Plan, type Purchase, type SiteSubscriber, type StripeEventRow } from '../data/platform.ts';
 import { downloadBlob, toCsv, type ExportColumn } from '../domain/exporting.ts';
 import { describeError } from '../data/repo.ts';
-import { date, dateTime, todayParis } from '../domain/format.ts';
+import { date, dateTime, money2, todayParis } from '../domain/format.ts';
 import { Button, Checkbox, EmptyState, Help, Modal, NotAvailable, NumberInput, PageHeader, Pill, Section, Select, Tabs, TextArea, TextInput, useConfirm } from '../ui/components.tsx';
 import { planPrice } from './Subscription.tsx';
 import { TIERS, tierDef, type TierCode } from '../domain/plans.ts';
 import { MarketAdmin } from './MarketAdmin.tsx';
 import { SciDossiersAdmin } from './SciDossiersAdmin.tsx';
-import { useRoute } from '../ui/router.ts';
+import { navigate, useRoute } from '../ui/router.ts';
+import { adminTodos, isSpamLead, marketDue, type AdminTab, type AdminTodo } from '../domain/adminInbox.ts';
+import type { SciDossierRow } from '../data/sciDossiers.ts';
 
 const TIER_OPTIONS = TIERS.map((t) => [t.code, t.label] as const);
 
-type Tab = 'comptes' | 'offres' | 'acces' | 'dossiers' | 'marche' | 'incidents' | 'journal' | 'prospects' | 'inscrits';
-const LEAD_STATUS: [Lead['status'], string][] = [['nouveau', 'Nouveau'], ['contacte', 'Contacté'], ['demo', 'Démonstration'], ['converti', 'Converti'], ['perdu', 'Perdu']];
+/** Cinq entrées ; chaque onglet garde son adresse directe (#/admin?onglet=…), utilisée par les e-mails au support. */
+type Group = 'traiter' | 'clients' | 'dossiers' | 'reglages' | 'suivi';
+const GROUPS: [Group, string, [AdminTab, string][]][] = [
+  ['traiter', 'À traiter', [['traiter', 'À traiter']]],
+  ['clients', 'Clients', [['comptes', 'Comptes'], ['prospects', 'Prospects commerciaux'], ['inscrits', 'Inscrits du site']]],
+  ['dossiers', 'Dossiers et achats', [['dossiers', 'Dossiers SCI'], ['achats', 'Achats']]],
+  ['reglages', 'Réglages', [['offres', 'Offres et tarifs'], ['acces', 'Application des formules'], ['marche', 'Données de marché']]],
+  ['suivi', 'Suivi technique', [['incidents', 'Incidents'], ['journal', 'Journal']]],
+];
+const groupOf = (tab: AdminTab) => GROUPS.find(([, , tabs]) => tabs.some(([k]) => k === tab))!;
+const LEAD_STATUS: [Lead['status'], string][] = [['nouveau', 'Nouveau'], ['contacte', 'Contacté'], ['demo', 'Démonstration'], ['converti', 'Converti'], ['perdu', 'Perdu'], ['spam', 'Indésirable']];
 
 export function AdminPage() {
   const { platform, refreshPlatform, repo, notify } = useStore();
-  // lien direct (e-mails au support) : #/admin?onglet=dossiers&dossier=<id>
-  const query = useRoute().query;
-  const [tab, setTab] = useState<Tab>(() => (query.get('onglet') === 'dossiers' ? 'dossiers' : 'comptes'));
+  // onglet dans l'adresse : #/admin?onglet=dossiers&dossier=<id> (e-mails au support, retour arrière du navigateur)
+  const asked = useRoute().query.get('onglet');
+  const tab: AdminTab = GROUPS.flatMap(([, , tabs]) => tabs).find(([k]) => k === asked)?.[0] ?? 'traiter';
+  const setTab = (t: AdminTab) => navigate(t === 'traiter' ? '/admin' : `/admin?onglet=${t}`);
+  const [group, , tabs] = groupOf(tab);
   const run = useCallback(async <T,>(fn: () => Promise<T>, ok?: string): Promise<T | null> => {
     try { const r = await fn(); if (ok) notify(ok); return r; } catch (e) { notify(describeError(e), 'error'); return null; }
   }, [notify]);
@@ -33,12 +46,15 @@ export function AdminPage() {
   return (
     <>
       <PageHeader title="Administration" subtitle="Comptes, offres, contrôle d’accès, incidents et journal. Aucune donnée immobilière des abonnés n’est visible ici." />
-      <Tabs tabs={[['comptes', 'Comptes'], ['offres', 'Offres et tarifs'], ['acces', 'Application des formules'], ['dossiers', 'Dossiers SCI'], ['marche', 'Données de marché'], ['incidents', 'Incidents'], ['journal', 'Journal'], ['prospects', 'Prospects commerciaux'], ['inscrits', 'Inscrits du site']]} value={tab} onChange={setTab} />
+      <Tabs tabs={GROUPS.map(([k, l]) => [k, l] as [Group, string])} value={group} onChange={(g) => setTab(GROUPS.find(([k]) => k === g)![2][0]![0])} />
+      {tabs.length > 1 && <div className="subtabs"><Tabs tabs={tabs} value={tab} onChange={setTab} /></div>}
+      {tab === 'traiter' && <Inbox run={run} api={api} open={(t) => navigate(`/admin?onglet=${t.tab}${t.tab === 'dossiers' ? `&dossier=${t.ref}` : ''}`)} />}
       {tab === 'comptes' && <Users run={run} api={api} />}
       {tab === 'offres' && <Plans plans={platform.plans} run={run} onSaved={refreshPlatform} api={api} />}
       {tab === 'acces' && <AccessConfig run={run} onSaved={refreshPlatform} api={api} />}
       {tab === 'dossiers' && <SciDossiersAdmin run={run} />}
-      {tab === 'marche' && <MarketAdmin run={run} />}
+      {tab === 'achats' && <Purchases run={run} api={api} />}
+      {tab === 'marche' && <><MarketDates run={run} /><MarketAdmin run={run} /></>}
       {tab === 'incidents' && <Incidents run={run} api={api} />}
       {tab === 'journal' && <Journal run={run} api={api} />}
       {tab === 'prospects' && <Leads run={run} api={api} />}
@@ -175,18 +191,124 @@ function AccessConfig({ run, onSaved, api }: { run: Run; onSaved: () => Promise<
   );
 }
 
+const INCIDENT_KINDS: Record<Incident['kind'], string> = { email: 'E-mail', tache: 'Tâche serveur', stripe: 'Paiement (Stripe)' };
+
+/** Actions d'un incident : relancer un e-mail abandonné, marquer traité ou rouvrir (absentes tant que la base n'est pas à jour). */
+function useIncidentActions(run: Run, api: Api, reload: () => void) {
+  const { ask, dialog } = useConfirm();
+  const actions = (i: Incident) => (i.ref === undefined ? null : (
+    <div className="row">
+      {i.kind === 'email' && i.status === 'echec' && <Button size="sm" onClick={async () => {
+        if (await ask('Relancer l’e-mail', `L’e-mail repart à son destinataire dans les 5 minutes : ${i.detail}`, 'Relancer') && (await run(() => api.retryEmail(i.ref!), 'E-mail remis en file.')) !== null) reload();
+      }}>Relancer</Button>}
+      <Button size="sm" variant="ghost" onClick={async () => { if (await run(() => api.incidentDone(i, !i.handled_at), i.handled_at ? 'Incident rouvert.' : 'Incident traité.') !== null) reload(); }}>{i.handled_at ? 'Rouvrir' : 'Traité'}</Button>
+    </div>
+  ));
+  return { actions, dialog };
+}
+
 function Incidents({ run, api }: { run: Run; api: Api }) {
   const [list, reload] = useLoad(useCallback(() => api.incidents(), [api]), run);
+  const [all, setAll] = useState(false);
+  const { actions, dialog } = useIncidentActions(run, api, reload);
+  const done = (list ?? []).filter((i) => i.handled_at).length;
+  const shown = (list ?? []).filter((i) => all || !i.handled_at);
   return (
     <Section title="Incidents" actions={<Button size="sm" onClick={reload}>Actualiser</Button>}>
-      {!list ? <p className="muted">Chargement…</p> : list.length === 0 ? <EmptyState title="Aucun incident">E-mails en échec, tâches serveur en erreur et événements Stripe non traités apparaîtront ici.</EmptyState> : (
+      <Help>Un e-mail en échec se relance ici. Un événement de paiement en erreur est renvoyé par Stripe pendant 3 jours. « Traité » retire la ligne de la liste sans rien effacer.</Help>
+      {done > 0 && <Checkbox label={`Afficher les incidents traités (${done})`} checked={all} onChange={setAll} />}
+      {!list ? <p className="muted">Chargement…</p> : shown.length === 0 ? <EmptyState title="Aucun incident">E-mails en échec, tâches serveur en erreur et événements Stripe non traités apparaîtront ici.</EmptyState> : (
         <div className="dt-scroll"><table className="dt-table compact">
-          <thead><tr><th>Date</th><th>Type</th><th>État</th><th>Détail</th></tr></thead>
-          <tbody>{list.map((i: Incident, n) => <tr key={n}><td>{dateTime(i.at)}</td><td>{{ email: 'E-mail', tache: 'Tâche serveur', stripe: 'Stripe' }[i.kind]}</td><td>{i.status}</td><td className="wrap">{i.detail}</td></tr>)}</tbody>
+          <thead><tr><th>Date</th><th>Type</th><th>État</th><th>Détail</th><th /></tr></thead>
+          <tbody>{shown.map((i, n) => <tr key={i.ref ?? n}><td>{dateTime(i.at)}</td><td>{INCIDENT_KINDS[i.kind]}</td><td>{i.handled_at ? `Traité le ${date(i.handled_at)}` : i.status === 'a_envoyer' ? 'nouvel essai automatique' : i.status}</td><td className="wrap">{i.detail}</td><td>{actions(i)}</td></tr>)}</tbody>
         </table></div>
       )}
+      {dialog}
     </Section>
   );
+}
+
+const TODO_KINDS: Record<AdminTodo['kind'], string> = { dossier: 'Dossier SCI', message: 'Message', bilan: 'Bilan', prospect: 'Prospect', incident: 'Incident', marche: 'Données de marché' };
+const TODO_CTA: Record<AdminTodo['kind'], string> = { dossier: 'Ouvrir le dossier', message: 'Répondre', bilan: 'Voir l’achat', prospect: 'Voir la fiche', incident: 'Voir le détail', marche: 'Mettre à jour' };
+
+/** À traiter : ce qui attend une action, toutes rubriques confondues. */
+function Inbox({ run, api, open }: { run: Run; api: Api; open: (t: AdminTodo) => void }) {
+  const { repo } = useStore();
+  const [d, reload] = useLoad(useCallback(async () => {
+    // une source en panne n'empêche pas d'afficher les autres : elle est nommée en haut de la liste
+    const failed: string[] = [];
+    const safe = async <T,>(label: string, p: Promise<T>, empty: T): Promise<T> => p.catch(() => { failed.push(label); return empty; });
+    const [leads, dossiers, purchases, incidents, users, loan, caps] = await Promise.all([
+      safe('prospects', api.leads(), [] as Lead[]), safe('dossiers SCI', repo.platform.sciDossiers.list(), [] as SciDossierRow[]), safe('achats', api.purchases(), [] as Purchase[]),
+      safe('incidents', api.incidents(), [] as Incident[]), safe('comptes', api.users(), [] as AdminUser[]), safe('données de marché', repo.platform.market.loanData(), null), safe('plafonds de loyer', repo.platform.market.admin.caps(), []),
+    ]);
+    return { leads, dossiers, purchases, incidents, users, market: loan ? { usury: loan.usury, benchmarks: loan.benchmarks, caps } : null, failed };
+  }, [api, repo]), run);
+  const { actions, dialog } = useIncidentActions(run, api, reload);
+  const todos = useMemo(() => (d ? adminTodos({ ...d, emailOf: (id) => d.users.find((u) => u.user_id === id)?.email ?? null }, todayParis()) : null), [d]);
+  if (!d || !todos) return <Section title="À traiter"><p className="muted">Chargement…</p></Section>;
+  const waiting = d.dossiers.filter((r) => r.status === 'depose').length;
+  return (
+    <Section title={todos.length ? `À traiter (${todos.length})` : 'À traiter'} actions={<Button size="sm" onClick={reload}>Actualiser</Button>}>
+      {d.failed.length > 0 && <p className="note note-warn" role="alert">Lecture impossible : {d.failed.join(', ')}. La liste peut être incomplète.</p>}
+      {todos.length === 0 ? <EmptyState title="Rien à traiter">Demandes du site, dossiers SCI, bilans payés, incidents et données de marché à mettre à jour apparaissent ici.</EmptyState> : (
+        <ul className="home-list admin-todo">
+          {todos.map((t) => (
+            <li key={t.key}>
+              <div><strong>{t.title}</strong><span className="muted"><Pill tone={t.urgent ? 'warn' : 'neutral'}>{TODO_KINDS[t.kind]}</Pill> {t.kind === 'marche' ? '' : `${date(t.at)} · `}{t.detail}</span></div>
+              <div className="row">
+                {t.incident && actions(t.incident)}
+                {t.kind === 'prospect' && <Button size="sm" variant="ghost" onClick={async () => {
+                  const l = d.leads.find((x) => x.id === t.ref)!;
+                  if (await run(() => api.saveLead(l.id, { name: l.name, email: l.email, phone: l.phone, source: l.source, status: 'spam', notes: l.notes, next_follow_up: null }), 'Prospect classé indésirable.') !== null) reload();
+                }}>Indésirable</Button>}
+                <Button size="sm" onClick={() => open(t)}>{TODO_CTA[t.kind]}</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {waiting > 0 && <p className="muted small">{waiting} dossier{waiting > 1 ? 's' : ''} SCI déposé{waiting > 1 ? 's' : ''} au guichet unique : rien à faire tant que le greffe n’a pas répondu.</p>}
+      {dialog}
+    </Section>
+  );
+}
+
+const PURCHASE_LABELS: Record<Purchase['kind'], string> = { creation_sci: 'Création de SCI', bilan_structuration: 'Bilan de structuration' };
+
+function Purchases({ run, api }: { run: Run; api: Api }) {
+  const [d, reload] = useLoad(useCallback(async () => { const [rows, users] = await Promise.all([api.purchases(), api.users()]); return { rows, users }; }, [api]), run);
+  const { ask, dialog } = useConfirm();
+  return (
+    <Section title="Achats">
+      <Help>Paiements uniques de l’offre société. Les abonnements se suivent dans Comptes, les frais légaux dans chaque dossier SCI.</Help>
+      {!d ? <p className="muted">Chargement…</p> : d.rows.length === 0 ? <EmptyState title="Aucun achat">Les créations de SCI et les bilans de structuration payés apparaissent ici.</EmptyState> : (
+        <div className="dt-scroll"><table className="dt-table compact">
+          <thead><tr><th>Date</th><th>Compte</th><th>Achat</th><th className="num">Montant TTC</th><th>État</th><th /></tr></thead>
+          <tbody>{d.rows.map((p) => (
+            <tr key={p.id}>
+              <td>{date(p.created_at)}</td><td>{d.users.find((u) => u.user_id === p.user_id)?.email ?? '—'}</td><td>{PURCHASE_LABELS[p.kind]}{p.note ? <span className="muted small"> ({p.note})</span> : null}</td>
+              <td className="num">{money2(p.amount_cents / 100)}</td>
+              <td>{p.used_at ? `${p.used_for ?? 'Utilisé'}, le ${date(p.used_at)}` : <Pill tone={p.kind === 'bilan_structuration' ? 'warn' : 'neutral'}>{p.kind === 'bilan_structuration' ? 'À rendre' : 'Pas encore utilisé'}</Pill>}</td>
+              <td>{p.kind === 'bilan_structuration' && !p.used_at && <Button size="sm" onClick={async () => { if (await ask('Bilan rendu', 'À confirmer une fois le bilan envoyé au client. Aucun e-mail ne part d’ici.', 'Marquer rendu') && (await run(() => api.purchaseDone(p.id), 'Bilan marqué rendu.')) !== null) reload(); }}>Marquer rendu</Button>}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+      {dialog}
+    </Section>
+  );
+}
+
+/** Échéance de chaque donnée de marché, en haut de l'onglet. */
+function MarketDates({ run }: { run: Run }) {
+  const { repo } = useStore();
+  const [rows] = useLoad(useCallback(async () => {
+    const [loan, caps] = await Promise.all([repo.platform.market.loanData(), repo.platform.market.admin.caps()]);
+    return loan ? marketDue({ usury: loan.usury, benchmarks: loan.benchmarks, caps }, todayParis()) : [];
+  }, [repo]), run);
+  if (!rows?.length) return null;
+  return <ul className="market-dates">{rows.map((m) => <li key={m.label}><Pill tone={m.late ? 'bad' : m.due ? 'warn' : 'ok'}>{m.late ? 'Périmé' : m.due ? 'Bientôt' : 'À jour'}</Pill> {m.label} : à mettre à jour avant le {date(m.before)}</li>)}</ul>;
 }
 
 function Journal({ run, api }: { run: Run; api: Api }) {
@@ -221,20 +343,25 @@ function Leads({ run, api }: { run: Run; api: Api }) {
   const [edit, setEdit] = useState<{ id: string | null; v: LeadInput } | null>(null);
   const { ask, dialog } = useConfirm();
   const today = todayParis();
+  const [spam, setSpam] = useState(false);
+  const spams = (list ?? []).filter(isSpamLead).length;
+  const shown = (list ?? []).filter((l) => spam || !isSpamLead(l));
   return (
     <Section title="Prospects commerciaux" actions={<Button variant="primary" onClick={() => setEdit({ id: null, v: { ...EMPTY_LEAD } })}>Ajouter</Button>}>
       <Help>Personnes intéressées par Immo-Zen (salons, démonstrations, partenaires). Ces fiches sont séparées des contacts des abonnés.</Help>
-      {!list ? <p className="muted">Chargement…</p> : list.length === 0 ? <EmptyState title="Aucun prospect" /> : (
+      {spams > 0 && <Checkbox label={`Afficher les indésirables (${spams})`} checked={spam} onChange={setSpam} />}
+      {!list ? <p className="muted">Chargement…</p> : shown.length === 0 ? <EmptyState title="Aucun prospect" /> : (
         <div className="dt-scroll"><table className="dt-table compact">
           <thead><tr><th>Nom</th><th>Contact</th><th>Origine</th><th>Statut</th><th>Relance</th><th /></tr></thead>
-          <tbody>{list.map((l) => (
+          <tbody>{shown.map((l) => (
             <tr key={l.id}>
               <td><button type="button" className="link" onClick={() => setEdit({ id: l.id, v: { name: l.name, email: l.email, phone: l.phone, source: l.source, status: l.status, notes: l.notes, next_follow_up: l.next_follow_up } })}>{l.name}</button></td>
               <td>{[l.email, l.phone].filter(Boolean).join(' · ') || '—'}</td>
               <td>{l.source ?? '—'}</td>
-              <td>{LEAD_STATUS.find(([k]) => k === l.status)?.[1]}</td>
+              <td>{isSpamLead(l) ? 'Indésirable' : LEAD_STATUS.find(([k]) => k === l.status)?.[1]}</td>
               <td className={l.next_follow_up && l.next_follow_up <= today ? 'neg' : ''}>{date(l.next_follow_up)}</td>
-              <td><Button size="sm" variant="ghost" onClick={async () => { if (await ask('Supprimer le prospect', `« ${l.name} » sera supprimé.`, 'Supprimer') && (await run(() => api.deleteLead(l.id), 'Prospect supprimé.')) !== null) reload(); }}>Supprimer</Button></td>
+              <td className="row">{!isSpamLead(l) && <Button size="sm" variant="ghost" onClick={async () => { if (await run(() => api.saveLead(l.id, { name: l.name, email: l.email, phone: l.phone, source: l.source, status: 'spam', notes: l.notes, next_follow_up: null }), 'Prospect classé indésirable.') !== null) reload(); }}>Indésirable</Button>}
+                <Button size="sm" variant="ghost" onClick={async () => { if (await ask('Supprimer le prospect', `« ${l.name} » sera supprimé.`, 'Supprimer') && (await run(() => api.deleteLead(l.id), 'Prospect supprimé.')) !== null) reload(); }}>Supprimer</Button></td>
             </tr>
           ))}</tbody>
         </table></div>

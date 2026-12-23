@@ -1,6 +1,7 @@
-import type { AcquisitionSnapshot, Property, Scenario } from '../data/types.ts';
+import type { AcquisitionSnapshot, Property, PropertyType, Scenario } from '../data/types.ts';
 import { amortize, autoProvisionMonthly, autoRecoverableAnnual, normalizeInputs, round2, simulate, summarize, type SimulationInputs, type SimulationResult } from './simulator.ts';
 import { todayParis } from './format.ts';
+import { TYPE_LABELS } from './labels.ts';
 
 export const isOwned = (p: Pick<Property, 'status'>) => p.status === 'acquis';
 /** Résidence principale ou secondaire : détenue, hors gestion locative (ni bail, ni déclaration, ni limite de formule). */
@@ -241,4 +242,11 @@ export function dpeAlerts(dpe: string | null | undefined, today: string): string
   if (d === 'F') return [today < '2028-01-01' ? 'DPE F : logement non décent à partir du 1er janvier 2028 ; plus de nouveau bail ni de renouvellement après cette date.' : 'DPE F : logement non décent depuis le 1er janvier 2028 ; plus de nouveau bail ni de renouvellement.', gel];
   if (d === 'E') return [today < '2034-01-01' ? 'DPE E : logement non décent à partir du 1er janvier 2034 ; travaux à anticiper.' : 'DPE E : logement non décent depuis le 1er janvier 2034.'];
   return [];
+}
+
+/** Titre proposé quand il n'est pas saisi : « Appartement 62 m², Orléans ». Null tant que la ville ou l'adresse manque. */
+export function autoTitle(p: { property_type?: PropertyType | null; surface?: number | null; city?: string | null; address?: string | null }): string | null {
+  const where = p.city?.trim() || p.address?.trim();
+  if (!where) return null;
+  return `${TYPE_LABELS[p.property_type ?? 'appartement']}${p.surface ? ` ${String(p.surface).replace('.', ',')} m²` : ''}, ${where}`.slice(0, 200);
 }

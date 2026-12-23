@@ -23,7 +23,7 @@ L'indicateur en haut à droite montre l'état : *Synchronisé*, *Enregistrement�
 
 Cinq entrées, dix pages :
 
-- **Accueil** : ce qui est à faire et les chiffres clés.
+- **Accueil** : la prochaine action conseillée, ce qui vient ensuite (trois lignes, « Tout voir » pour le reste) et trois chiffres. « Tous les chiffres et le graphique » déplie le détail ; ce choix est mémorisé sur l'appareil.
 - **Mes biens** : Biens détenus, Projets d'achat (la prospection), Sociétés (avec Choisir la structure et Créer une SCI), Documents (avec Signatures).
 - **Locataires** : Locataires et baux, Candidatures.
 - **Loyers et dépenses** : Loyers et paiements, Dépenses.
@@ -33,7 +33,9 @@ Le menu de votre nom, en haut à droite, ouvre Mon compte, l'abonnement, les Con
 
 ## Projets d'achat (prospection)
 
-**Une seule fiche, un seul écran** : « Ajouter un bien » ouvre le simulateur, qui regroupe tout : le bien (titre, statut, adresse, type, pièces, DPE, lien de l'annonce), l'**estimation du prix** (ventes DVF), le **suivi** (agence, agent — créables sur place —, prochaine action, date de relance, visite, commentaires, points de vigilance) et la simulation (prix, surface, travaux, loyer, financement, charges). Enregistrer crée le bien en prospection et son scénario. Sur la fiche, **Modifier la fiche et la simulation** rouvre ce même écran : il n'existe plus de second formulaire. Titre obligatoire, le reste au fil de l'eau.
+**Quatre informations suffisent** : « Ajouter un bien » demande si vous pensez l'acheter ou s'il est déjà à vous, puis où il se trouve, sa surface, son prix et le loyer possible (ou le lien de l'annonce, qui remplit la fiche). « Est-ce une bonne affaire ? » montre aussitôt ce qui reste chaque mois et le prix à partir duquel le bien s'autofinance. Le titre est proposé (« Appartement 62 m², Orléans »). Les autres rubriques sont repliées avec leur résumé ; **Saisie complète** les affiche toutes, et ce choix est mémorisé sur l'appareil.
+
+**Une seule fiche, un seul écran** : la même fiche regroupe tout : le bien (titre, statut, adresse, type, pièces, DPE, lien de l'annonce), l'**estimation du prix** (ventes DVF), le **suivi** (agence, agent — créables sur place —, prochaine action, date de relance, visite, commentaires, points de vigilance) et la simulation (prix, surface, travaux, loyer, financement, charges). Enregistrer crée le bien en prospection et son scénario. Sur la fiche, **Modifier la fiche et la simulation** rouvre ce même écran : il n'existe plus de second formulaire. Un titre ou une ville suffit pour enregistrer, le reste au fil de l'eau.
 
 La prospection et le simulateur ne concernent que la recherche de nouveaux biens : les biens détenus n'y apparaissent pas.
 
@@ -63,7 +65,7 @@ Dans la fiche d'un bien (prospection ou Mes biens), commencez à taper l'adresse
 
 ## Biens détenus
 
-Les biens détenus, acquis depuis la prospection ou ajoutés directement (**Ajouter un bien détenu**) : mode de détention, régime fiscal renseigné, date et coût d'acquisition, occupation, loyer et provision, et **charges annuelles** (taxe foncière, copropriété, assurance du propriétaire, gestion locative, assurance loyers impayés, autres) avec leur total. **Estimation du prix actuel** : une fourchette (calcul DVF ou saisie manuelle) remplace les prix affiché et proposé de la prospection ; le tableau Mes biens peut afficher la plus-value latente (estimation médiane − coût d'acquisition, avant impôts et frais de vente). Section **Crédit** : montant, taux, durée, date de première échéance, assurance (€/mois) ; la mensualité est calculée, ou saisie si vous la connaissez. Le bouton « Reprendre le crédit de la simulation » recopie le crédit du scénario figé à l'acquisition. Le **cash-flow prévisionnel** du bien (fiche, tableau Mes biens, tableau de bord) = loyer charges comprises (celui du bail en cours, sinon le loyer saisi) − charges annuelles / 12 − mensualité de crédit, avant impôts. Sans loyer ni charge saisis, il reprend la simulation principale. Voir plus bas « Mes biens » pour le suivi locatif.
+En saisie essentielle, l'adresse, la surface, l'usage et le loyer suffisent ; charges, achat, crédit et fiscalité sont repliés. Les biens détenus, acquis depuis la prospection ou ajoutés directement (**Ajouter un bien détenu**) : mode de détention, régime fiscal renseigné, date et coût d'acquisition, occupation, loyer et provision, et **charges annuelles** (taxe foncière, copropriété, assurance du propriétaire, gestion locative, assurance loyers impayés, autres) avec leur total. **Estimation du prix actuel** : une fourchette (calcul DVF ou saisie manuelle) remplace les prix affiché et proposé de la prospection ; le tableau Mes biens peut afficher la plus-value latente (estimation médiane − coût d'acquisition, avant impôts et frais de vente). Section **Crédit** : montant, taux, durée, date de première échéance, assurance (€/mois) ; la mensualité est calculée, ou saisie si vous la connaissez. Le bouton « Reprendre le crédit de la simulation » recopie le crédit du scénario figé à l'acquisition. Le **cash-flow prévisionnel** du bien (fiche, tableau Mes biens, tableau de bord) = loyer charges comprises (celui du bail en cours, sinon le loyer saisi) − charges annuelles / 12 − mensualité de crédit, avant impôts. Sans loyer ni charge saisis, il reprend la simulation principale. Voir plus bas « Mes biens » pour le suivi locatif.
 
 ## Simulateur
 
@@ -156,7 +158,7 @@ Par bien : date, fournisseur, montant, catégorie, **nature** (charge, immobilis
 
 **Dépenses → Scanner un ticket ou une facture** (ou **+ Nouveau → Ticket ou facture à scanner**) : sur téléphone, **Prendre une photo** ouvre l'appareil photo (recommencez pour plusieurs tickets) ; **Choisir des fichiers** accepte plusieurs photos et PDF à la fois (jusqu'à 30, ou glissés dans la fenêtre sur ordinateur). Chaque document devient une ligne de dépense : montant TTC, date, fournisseur, objet, catégorie, payée ou à payer, et le bien quand son adresse figure sur le document. Les PDF contenant du texte sont lus sur place ; les photos et les PDF scannés sont lus automatiquement par le serveur (le fichier n'y est pas conservé ; chaque lecture compte dans le quota quotidien de l'assistant). Vérifiez ou complétez chaque ligne, puis **Créer N dépenses**. Une ligne qui ressemble à une dépense déjà enregistrée (« doublon possible ») ou à un autre document du même lot (même fichier ou même dépense, « en double dans le lot ») est décochée d’office : recochez-la s’il s’agit bien d’une autre dépense. Chaque justificatif est rangé dans Documents (catégorie Facture) et joint à sa dépense. Les photos sont réduites (2 000 px) avant envoi et rangement.
 
-Dans **Ajouter une dépense**, choisir un justificatif préremplit de la même façon la date, le montant, le fournisseur et la catégorie (les champs déjà saisis sont gardés).
+Dans **Ajouter une dépense**, le justificatif est demandé en premier, puis le montant, la date, le bien et la catégorie ; le reste est dans « Plus de détails ». Choisir un justificatif préremplit de la même façon la date, le montant, le fournisseur et la catégorie (les champs déjà saisis sont gardés).
 
 ### Importer un relevé
 

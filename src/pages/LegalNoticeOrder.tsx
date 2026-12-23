@@ -1,5 +1,5 @@
 /**
- * Administration › Dossiers SCI › un dossier : commande de l'annonce légale de constitution chez Pappers Services.
+ * Administration › Dossiers et achats › Dossiers SCI › un dossier : commande de l'annonce légale de constitution chez Pappers Services.
  * Texte prérempli (legalNotice), journal du département du siège, devis, commande (débit du solde Pappers en
  * production), suivi du statut. L'attestation et le justificatif sont rangés dans les documents du client.
  */

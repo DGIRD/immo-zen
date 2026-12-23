@@ -41,7 +41,7 @@ Exemples générés : `statuts-type-sci-ir.pdf` et `statuts-type-sci-is.pdf` (do
 Choix de David : Immo-Zen dépose le dossier pour le client, **au même prix** (99 € HT, 79 € HT avec Pro), plus un **forfait de frais légaux de 290 € HT (348 € TTC)** encaissé par Stripe (plan `frais_legaux_sci`). Le forfait est pris haut pour couvrir l'annonce légale (forfait SCI 2026 : 191 € HT), le greffe (60,38 €) et le dépôt des bénéficiaires effectifs. Un forfait n'est pas un débours : il est facturé avec TVA.
 
 - Client : étape « Envoi du dossier à Immo-Zen ». Il télécharge le pouvoir et la déclaration de non-condamnation préremplis, dépose les pièces signées (rangées dans ses documents), puis clique sur « Payer et envoyer le dossier ». La fonction `platform`, action `envoi_sci`, facture les frais légaux, plus la création si elle n'est pas déjà payée pour cette SCI. Le webhook appelle `iz_sci_dossier_paid` : le dossier passe à « envoyé » et le support est prévenu par e-mail.
-- Administrateur : rubrique Administration › Dossiers SCI. Il y trouve les pièces (lisibles seulement pour un dossier envoyé), la fiche PDF, le texte de l'annonce à copier et les étapes « annonce », « déposé », « régularisation », « immatriculée » (avec SIREN) et « clos ». `iz_admin_sci_dossier` envoie un e-mail au client à chaque étape, et la frise du client se met à jour.
+- Administrateur : rubrique Administration › Dossiers et achats › Dossiers SCI. Il y trouve les pièces (lisibles seulement pour un dossier envoyé), la fiche PDF, le texte de l'annonce à copier et les étapes « annonce », « déposé », « régularisation », « immatriculée » (avec SIREN) et « clos ». `iz_admin_sci_dossier` envoie un e-mail au client à chaque étape, et la frise du client se met à jour.
 - Table `sci_dossiers`, migration `20261221000100_dossiers_sci.sql`.
 - Automatisation à venir : API du guichet unique de l'INPI (compte e-procédures, contrat d'interface), et partenaire d'annonces légales avec API.
 
@@ -67,7 +67,7 @@ Choix de David : Immo-Zen dépose le dossier pour le client, **au même prix** (
 ## Contact, documents et traces (22/12/2026)
 
 - En haut de « Créer une SCI », deux boutons :
-  - **💬 Contact** : fil de messages du dossier (table `sci_messages`). Chaque message du client part par e-mail à `app_config.support_email` (contact@immo-zen.fr), avec `reply_to` = e-mail du client. Limite : 20 messages par heure. Immo-Zen répond dans Administration › Dossiers SCI (`iz_admin_sci_message`) et le client est prévenu par e-mail. Un brouillon qui a écrit apparaît dans l'administration, avec la messagerie seule.
+  - **💬 Contact** : fil de messages du dossier (table `sci_messages`). Chaque message du client part par e-mail à `app_config.support_email` (contact@immo-zen.fr), avec `reply_to` = e-mail du client. Limite : 20 messages par heure. Immo-Zen répond dans Administration › Dossiers et achats › Dossiers SCI (`iz_admin_sci_message`) et le client est prévenu par e-mail. Un brouillon qui a écrit apparaît dans l'administration, avec la messagerie seule.
   - **📁 Documents** : statuts et version masquée, fiche du dossier, pouvoir, déclarations des gérants, pièces déposées, et documents reçus d'Immo-Zen (attestation de parution, Kbis : documents du compte qui portent le nom de la SCI).
 - **Traces** : chaque étape enregistrée par Immo-Zen (`iz_admin_sci_dossier`) envoie un e-mail « [Trace SCI] » au support (date, auteur, statut, note).
 - Migration : `20261222000200_messages_sci.sql`, à appliquer après `20261222000100_paiement_sci.sql`.

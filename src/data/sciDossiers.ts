@@ -25,6 +25,8 @@ export interface SciDossierRow {
   refused?: Record<string, { reason: string; at: string }>;
   /** Administration : e-mail du compte. */
   email?: string | null;
+  /** Administration : date du dernier message du client, tant qu'Immo-Zen n'y a pas répondu. */
+  unanswered?: string | null;
 }
 
 /** Message du fil « Contact » d'un dossier : le client écrit, Immo-Zen répond (e-mails des deux côtés). */
@@ -66,6 +68,13 @@ function check<T>(r: { data: T; error: { message: string; code?: string } | null
   return r.data;
 }
 
+/** Dossiers dont le dernier message vient du client (messages du plus récent au plus ancien) : dossier → date. */
+export function unansweredBy(messages: Pick<SciMessage, 'dossier_id' | 'author' | 'created_at'>[]): Map<string, string> {
+  const last = new Map<string, Pick<SciMessage, 'author' | 'created_at'>>();
+  for (const m of messages) if (!last.has(m.dossier_id)) last.set(m.dossier_id, m);
+  return new Map([...last].filter(([, m]) => m.author === 'client').map(([id, m]) => [id, m.created_at]));
+}
+
 export function createSupabaseSciDossiers(sb: SupabaseClient, invoke: (body: Record<string, unknown>) => Promise<Record<string, unknown>>): SciDossiersApi {
   return {
     async get(id) { return check(await sb.from('sci_dossiers').select(COLUMNS).eq('id', id).maybeSingle()) as SciDossierRow | null; },
@@ -89,14 +98,15 @@ export function createSupabaseSciDossiers(sb: SupabaseClient, invoke: (body: Rec
     async list() {
       const sent = check(await sb.from('sci_dossiers').select(COLUMNS).neq('status', 'brouillon').order('submitted_at', { ascending: false }).limit(200)) as SciDossierRow[];
       // brouillons dont le client a écrit à Immo-Zen (bouton « Contact »)
-      const asked = check(await sb.from('sci_messages').select('dossier_id').eq('author', 'client').order('created_at', { ascending: false }).limit(500)) as { dossier_id: string }[];
-      const ids = [...new Set(asked.map((m) => m.dossier_id))].filter((id) => !sent.some((r) => r.id === id));
+      const asked = check(await sb.from('sci_messages').select('dossier_id, author, created_at').order('created_at', { ascending: false }).limit(1000)) as Pick<SciMessage, 'dossier_id' | 'author' | 'created_at'>[];
+      const waiting = unansweredBy(asked);
+      const ids = [...new Set(asked.filter((m) => m.author === 'client').map((m) => m.dossier_id))].filter((id) => !sent.some((r) => r.id === id));
       const drafts = ids.length ? check(await sb.from('sci_dossiers').select(COLUMNS).in('id', ids.slice(0, 100))) as SciDossierRow[] : [];
       const rows = [...drafts, ...sent];
       // e-mail des comptes (liste des comptes de l'administration)
       const users = await sb.rpc('iz_admin_users');
       const emails = new Map(((users.data ?? []) as { user_id: string; email: string }[]).map((u) => [u.user_id, u.email]));
-      return rows.map((r) => ({ ...r, email: emails.get(r.user_id) ?? null }));
+      return rows.map((r) => ({ ...r, email: emails.get(r.user_id) ?? null, unanswered: waiting.get(r.id) ?? null }));
     },
     async step(id, status, note, siren) { check(await sb.rpc('iz_admin_sci_dossier', { p_dossier: id, p_status: status, p_note: note, p_siren: siren })); },
   };
@@ -158,7 +168,7 @@ export function createDemoSciDossiers(storage: Storage, userId: () => string | n
       write(read().map((r) => (r.id === id ? { ...r, refused: { ...(r.refused ?? {}), [key]: { reason: reason.trim(), at: new Date().toISOString() } } } : r)));
       addMsg(id, 'immozen', `Pièce à remplacer : ${row?.pieces[key]?.title ?? key}\nMotif : ${reason.trim()}`);
     },
-    async list() { const asked = new Set(readMsg().map((m) => m.dossier_id)); return read().filter((r) => r.status !== 'brouillon' || asked.has(r.id)); },
+    async list() { const asked = new Set(readMsg().map((m) => m.dossier_id)); const waiting = unansweredBy([...readMsg()].reverse()); return read().filter((r) => r.status !== 'brouillon' || asked.has(r.id)).map((r) => ({ ...r, unanswered: waiting.get(r.id) ?? null })); },
     async step(id, status, note, siren) {
       if (status === 'immatricule' && !/^\d{9}$/.test((siren ?? '').replace(/\s/g, ''))) throw new RepoError('Indiquez le SIREN (9 chiffres).');
       const now = new Date().toISOString();

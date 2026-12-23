@@ -8,7 +8,8 @@ Dans les exemples, remplacez `immo-zen.fr` par votre domaine.
 
 - `https://immo-zen.fr/` : **site vitrine** (dossier `site/` du dépôt) — raison d'être, solution, accompagnement, guides, tarifs, questions, formulaire « Être recontacté ».
 - `https://immo-zen.fr/app/` : **application** (Espace client). Tant que le domaine n'est pas branché : https://dgird.github.io/immo-zen/ et https://dgird.github.io/immo-zen/app/.
-- Les demandes du formulaire arrivent dans **Administration → Prospects commerciaux** (migration `20261018000300_site_contact.sql`) et sont envoyées par e-mail à **contact@immo-zen.fr** (ou à l'« E-mail du support » réglé dans Administration), avec l'adresse du visiteur en « répondre à » (migration `20261020000200_contact_email.sql`, envoi des e-mails activé).
+- Les demandes du formulaire arrivent dans **Administration → Clients → Prospects commerciaux** (migration `20261018000300_site_contact.sql`) et sont envoyées par e-mail à **contact@immo-zen.fr** (ou à l'« E-mail du support » réglé dans Administration), avec l'adresse du visiteur en « répondre à » (migration `20261020000200_contact_email.sql`, envoi des e-mails activé).
+- **Administration → À traiter** (écran d'arrivée) réunit ce qui attend une action : bilans payés, dossiers SCI, messages de clients, demandes du site, incidents, données de marché à renouveler. « Indésirable » écarte un message publicitaire sans l'effacer ; un incident se marque « Traité » ou, pour un e-mail en échec, se relance (migration `20261223000400_admin_a_traiter.sql`).
 - **Mentions légales** (`site/mentions-legales.html`) : éditeur complété d'après le Kbis du 13/11/2026 (valeurs dans `src/domain/legal.ts`, contrôlées par `tests/legal.test.ts`). Reste à ajouter le médiateur de la consommation dès l'adhésion.
 
 ## 0. Avant de commencer (une fois)
@@ -132,10 +133,10 @@ Enregistrez. L'application relit l'abonnement à chaque changement : la nouvelle
 4. Lancez le workflow « Fonctions serveur Supabase » (il redéploie `platform` et `stripe-webhook`).
 
 ### 4.8 Offres dans Immo-Zen
-**Administration → Offres et tarifs** : pour chacune des sept offres, collez l'identifiant `price_…`, vérifiez le prix affiché et cochez « Offre ouverte ». Les limites de chaque formule sont dans la table `plan_tiers` (modifiable en SQL).
+**Administration → Réglages → Offres et tarifs** : pour chacune des sept offres, collez l'identifiant `price_…`, vérifiez le prix affiché et cochez « Offre ouverte ». Les limites de chaque formule sont dans la table `plan_tiers` (modifiable en SQL).
 
 ### 4.9 Recette en mode test (depuis un second compte, non administrateur)
-1. Mon abonnement → Annuel → **Choisir Essentiel** → carte `4242 4242 4242 4242` (date future, CVC quelconque). Mon abonnement doit afficher « Essentiel », puis Administration → Journal : événements « traité ».
+1. Mon abonnement → Annuel → **Choisir Essentiel** → carte `4242 4242 4242 4242` (date future, CVC quelconque). Mon abonnement doit afficher « Essentiel », puis Administration → Suivi technique → Journal : événements « traité ».
 2. **Ajouter le pack fiscal** → la rubrique Déclaration fiscale s'ouvre.
 3. Espace client : passez en Patrimoine (prorata), puis programmez une résiliation.
 4. Second abonnement par **prélèvement SEPA** avec l'IBAN de test `FR1420041010050500013M02606` : l'activation arrive après confirmation de Stripe.
@@ -146,7 +147,7 @@ Enregistrez. L'application relit l'abonnement à chaque changement : la nouvelle
 1. Activez le compte Stripe (identité, IBAN de versement).
 2. En mode **live** : recréez produits, prix, coupon, portail et webhook ; remplacez `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` et les `price_…` ; relancez le workflow.
 3. Conditions générales de vente : abonnement sans engagement, résiliation en ligne, et droit de rétractation de 14 jours d'un service en ligne (renonciation expresse si le service démarre immédiatement). À faire relire.
-4. Seulement ensuite : **Administration → Application des formules** → « Appliquer les limites des formules ». Les comptes de plus de 30 jours sans abonnement passent en Découverte ; les plus récents gardent l'essai Patrimoine jusqu'à son terme.
+4. Seulement ensuite : **Administration → Réglages → Application des formules** → « Appliquer les limites des formules ». Les comptes de plus de 30 jours sans abonnement passent en Découverte ; les plus récents gardent l'essai Patrimoine jusqu'à son terme.
 
 ## 5. Estimation DVF
 
@@ -163,7 +164,7 @@ Enregistrez. L'application relit l'abonnement à chaque changement : la nouvelle
 ## 6 bis. Loyers de marché et taux de crédit
 
 1. Supabase SQL Editor : exécutez `supabase/migrations/20261030000100_loyers_marche_taux.sql` (taux d'usure du 4e trimestre 2026 inclus).
-2. Téléchargez les 4 fichiers CSV de la [Carte des loyers 2025](https://www.data.gouv.fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025/), puis Administration → Données de marché → Carte des loyers : sélectionnez-les ensemble, vérifiez le segment de chacun, « Charger le millésime 2025 ». À refaire chaque décembre.
+2. Téléchargez les 4 fichiers CSV de la [Carte des loyers 2025](https://www.data.gouv.fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025/), puis Administration → Réglages → Données de marché → Carte des loyers : sélectionnez-les ensemble, vérifiez le segment de chacun, « Charger le millésime 2025 ». À refaire chaque décembre.
 3. Plafonds d'encadrement : remplissez le modèle `docs/modeles/plafonds-encadrement.csv` d'après les arrêtés préfectoraux (Paris : jeu « Logement – Encadrement des loyers » de data.gouv.fr), puis chargez-le. Si la prolongation de l'encadrement est adoptée, prolongez la validité de chaque territoire.
 4. Barème des taux : saisissez chaque mois les taux à 10, 15, 20 et 25 ans.
 5. Taux d'usure : chargés automatiquement (voir 6). À défaut, saisissez ceux du trimestre suivant dès leur publication par la Banque de France (fin mars, juin, septembre, décembre).

@@ -4,7 +4,7 @@ Expression de besoin des 29 et 30 octobre 2026. Calculs : `src/domain/marketRent
 
 ## Loyer de marché
 
-**Source.** Carte des loyers (ANIL, ministère chargé du Logement), millésime chargé par l'administrateur (Administration → Données de marché). Loyers d'annonce, charges comprises, location vide, par commune : bas (`lwr.IPm2`), central (`loypredm2`), haut (`upr.IPm2`), en €/m²/mois. Mention affichée : « Estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin ».
+**Source.** Carte des loyers (ANIL, ministère chargé du Logement), millésime chargé par l'administrateur (Administration → Réglages → Données de marché). Loyers d'annonce, charges comprises, location vide, par commune : bas (`lwr.IPm2`), central (`loypredm2`), haut (`upr.IPm2`), en €/m²/mois. Mention affichée : « Estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin ».
 
 **Calcul.** Loyer mensuel CC = indicateur × surface, arrondi à l'euro (bas, central, haut).
 
@@ -48,7 +48,7 @@ Expression de besoin des 29 et 30 octobre 2026. Calculs : `src/domain/marketRent
 | Plafonds des 8 autres territoires et contours des zones (Paris compris) | Jeu ouvert « RNLR » de Loyer Conforme sur data.gouv.fr (`encadrement-des-loyers-loyers-de-reference-de-toutes-les-villes-encadrees-depuis-2019`, licence ODbL, d'après les arrêtés préfectoraux) | À chaque nouvel arrêté | Automatique à chaque nouvelle version des fichiers : grilles en vigueur, à venir ou terminées depuis moins d'un an, une ligne par commune de la zone ; fin de validité « fin de l'expérimentation » remplacée par un an de grille ; contours des découpages en vigueur. Rappel quand la grille la plus récente d'un territoire est terminée. Le modèle CSV reste possible pour corriger un territoire. |
 
 - Garde-fous : fichier jugé incomplet (moins de 1 000 communes, moins de 500 plafonds de Paris, tableau d'usure incomplet) : rien n'est remplacé ; chaque source est indépendante ; remplacement en une transaction (plafonds) ou par lots ordonnés (Carte).
-- Suivi : Administration → Données de marché → « Mises à jour automatiques » (dernier chargement de chaque source) ; journal `job_runs` (« marche ») ; un échec apparaît dans Incidents et est signalé par e-mail, une fois par semaine au plus pour la même erreur.
+- Suivi : Administration → Réglages → Données de marché → « Mises à jour automatiques » (dernier chargement de chaque source) ; journal `job_runs` (« marche ») ; un échec apparaît dans Incidents et est signalé par e-mail, une fois par semaine au plus pour la même erreur.
 - Rappel du 1er du mois (adresse de support) : barème à saisir, usure du trimestre manquante, millésime ancien, arrêtés à vérifier, fin de l'encadrement dans moins de 45 jours, et ce qui a été chargé ou a échoué.
 - Mise en route : migration `20261030000200_donnees_marche_auto.sql`, workflow « Fonctions serveur Supabase » (fonction `marche`), puis `supabase/scheduling-marche.sql` dans le SQL Editor. Aucune clé d'API.
 

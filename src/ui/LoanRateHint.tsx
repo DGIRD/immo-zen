@@ -51,7 +51,7 @@ export function LoanRateHint({ years, rate, onUseRate, amount, insuranceRate, fe
           {ref.stale && <Pill tone="warn">à vérifier</Pill>}
           {onUseRate && Math.abs(ref.rate - rate) >= 0.005 && <Button size="sm" onClick={() => onUseRate(ref.rate)}>Utiliser ce taux</Button>}
         </p>
-      ) : <p className="muted small">{isAdmin ? 'Barème des taux par durée non renseigné (Administration → Données de marché).' : 'Pas de taux de référence pour le moment : saisissez le taux annoncé par votre banque ou votre courtier.'}</p>}
+      ) : <p className="muted small">{isAdmin ? 'Barème des taux par durée non renseigné (Administration → Réglages → Données de marché).' : 'Pas de taux de référence pour le moment : saisissez le taux annoncé par votre banque ou votre courtier.'}</p>}
       {usury ? (
         <p>
           {taeg !== null ? <>TAEG estimé : <strong>{fr(taeg)} %</strong> · </> : null}

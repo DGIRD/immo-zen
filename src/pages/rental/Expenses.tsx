@@ -1,3 +1,4 @@
+import { readSimpleEntry } from '../../ui/entryMode.tsx';
 import { useMemo, useState } from 'react';
 import { usePersistentState } from '../../ui/usePersistentState.ts';
 import { useStore } from '../../data/store.tsx';
@@ -289,24 +290,9 @@ export function ExpenseDialog({ expense, onClose, propertyId }: { expense: Expen
   return (
     <Modal open={!!expense} wide title={existing ? 'Modifier la dépense' : 'Ajouter une dépense'} onClose={onClose}
       footer={<><Button onClick={onClose}>Annuler</Button><Button variant="primary" disabled={busy || reading} onClick={() => void save()}>{busy ? 'Enregistrement…' : dups ? 'Enregistrer quand même' : 'Enregistrer'}</Button></>}>
-      <div className="grid">
-        <Select label="Bien" value={d.property_id || null} onChange={(v) => set('property_id', v ?? '')} allowEmpty="Choisir…" options={owned.map((p) => [p.id, p.title] as const)} />
-        <TextInput label="Date" type="date" value={d.expense_date} onChange={(v) => set('expense_date', v)} />
-        <Select label="Catégorie" value={d.category!} onChange={(v) => setD((x) => ({ ...x, category: v ?? 'autre', nature: existing ? x.nature : defaultNature(v ?? 'autre') }))} options={existing?.category === 'loyer' ? [...CATS, LEGACY_LOYER] : CATS} />
-        <Select label="Nature" value={d.nature!} onChange={(v) => set('nature', v ?? 'charge')} options={NATURES} hint={NATURE_HINT[d.nature!]} />
-        <TextInput label="Fournisseur" value={d.supplier} onChange={(v) => set('supplier', v)} maxLength={200} />
-        <TextInput label="Libellé" value={d.label} onChange={(v) => set('label', v)} maxLength={300} />
-        <NumberInput label={d.category === 'loyer' ? 'Montant reçu' : 'Montant TTC'} suffix="€" value={d.amount ?? null} onChange={(v) => set('amount', v ?? undefined)} />
-        <NumberInput label="Part récupérable sur le locataire" suffix="€" value={d.recoverable_amount ?? 0} onChange={(v) => set('recoverable_amount', v ?? 0)} />
-        {(d.nature === 'immobilisation' || d.category === 'mobilier' || d.category === 'entretien_amortissable' || (d.amortization_years ?? 0) > 0) && (
-          <NumberInput label="Durée d’amortissement" suffix="ans" value={d.amortization_years ?? null} onChange={(v) => set('amortization_years', v)}
-            hint={`Vide : durée par défaut (${d.category === 'mobilier' ? 'meubles 7 ans' : 'travaux 10 ans'}, réglable dans la déclaration fiscale). Les amortissements de l’année s’ajoutent à la déclaration (LMNP au réel).`} />
-        )}
-        <Select label="Statut" value={d.payment_status!} onChange={(v) => set('payment_status', v ?? 'paye')} options={[['paye', 'Payée'], ['a_payer', 'À payer']] as const} />
-        {d.payment_status === 'paye' && <TextInput label="Payée le" type="date" value={d.paid_on} onChange={(v) => set('paid_on', v || null)} />}
-        <div className="field field-wide">
-          <label htmlFor="exp-file">Justificatif {d.document_id && !file ? '(déjà joint, remplacer ?)' : ''}</label>
-          <input id="exp-file" type="file" accept="application/pdf,image/*,.heic" onChange={(e) => {
+      <div className="receipt-first">
+        <label htmlFor="exp-file"><strong>{existing ? `Justificatif ${d.document_id && !file ? '(déjà joint, remplacer ?)' : ''}` : 'Photo ou PDF du justificatif'}</strong></label>
+        <input id="exp-file" type="file" accept="application/pdf,image/*,.heic" onChange={(e) => {
             const f = e.target.files?.[0] ?? null;
             const m = f ? checkFile(f) : null;
             setErr(m);
@@ -314,9 +300,29 @@ export function ExpenseDialog({ expense, onClose, propertyId }: { expense: Expen
             if (f && !m && !existing) void fillFromFile(f);
           }} />
           <small className="muted">{reading ? 'Lecture du justificatif…' : existing ? 'Enregistré dans Documents (catégorie Facture), 20 Mo maximum.' : 'Photo ou PDF : montant, date et fournisseur sont lus pour préremplir la saisie. Enregistré dans Documents (catégorie Facture), 20 Mo maximum.'}</small>
-        </div>
-        <TextArea label="Notes" value={d.notes} onChange={(v) => set('notes', v || null)} rows={2} />
       </div>
+      <div className="grid">
+        <NumberInput label={d.category === 'loyer' ? 'Montant reçu' : 'Montant TTC'} suffix="€" value={d.amount ?? null} onChange={(v) => set('amount', v ?? undefined)} />
+        <TextInput label="Date" type="date" value={d.expense_date} onChange={(v) => set('expense_date', v)} />
+        <Select label="Bien" value={d.property_id || null} onChange={(v) => set('property_id', v ?? '')} allowEmpty="Choisir…" options={owned.map((p) => [p.id, p.title] as const)} />
+        <Select label="Catégorie" value={d.category!} onChange={(v) => setD((x) => ({ ...x, category: v ?? 'autre', nature: existing ? x.nature : defaultNature(v ?? 'autre') }))} options={existing?.category === 'loyer' ? [...CATS, LEGACY_LOYER] : CATS} />
+      </div>
+      <details className="more-fields" key={k ?? 'aucune'} open={!!existing || !readSimpleEntry() || undefined}>
+        <summary>Plus de détails <span className="muted small">fournisseur, nature, part récupérable, paiement, notes</span></summary>
+        <div className="grid">
+          <TextInput label="Fournisseur" value={d.supplier} onChange={(v) => set('supplier', v)} maxLength={200} />
+          <TextInput label="Libellé" value={d.label} onChange={(v) => set('label', v)} maxLength={300} />
+          <Select label="Nature" value={d.nature!} onChange={(v) => set('nature', v ?? 'charge')} options={NATURES} hint={NATURE_HINT[d.nature!]} />
+          <NumberInput label="Part récupérable sur le locataire" suffix="€" value={d.recoverable_amount ?? 0} onChange={(v) => set('recoverable_amount', v ?? 0)} />
+          {(d.nature === 'immobilisation' || d.category === 'mobilier' || d.category === 'entretien_amortissable' || (d.amortization_years ?? 0) > 0) && (
+          <NumberInput label="Durée d’amortissement" suffix="ans" value={d.amortization_years ?? null} onChange={(v) => set('amortization_years', v)}
+            hint={`Vide : durée par défaut (${d.category === 'mobilier' ? 'meubles 7 ans' : 'travaux 10 ans'}, réglable dans la déclaration fiscale). Les amortissements de l’année s’ajoutent à la déclaration (LMNP au réel).`} />
+        )}
+          <Select label="Statut" value={d.payment_status!} onChange={(v) => set('payment_status', v ?? 'paye')} options={[['paye', 'Payée'], ['a_payer', 'À payer']] as const} />
+          {d.payment_status === 'paye' && <TextInput label="Payée le" type="date" value={d.paid_on} onChange={(v) => set('paid_on', v || null)} />}
+          <TextArea label="Notes" value={d.notes} onChange={(v) => set('notes', v || null)} rows={2} />
+        </div>
+      </details>
       {dups && <DupWarning dups={dups} titles={new Map(store.data.properties.map((p) => [p.id, p.title]))} />}
       {err && <p className="form-error" role="alert">{err}</p>}
     </Modal>
