@@ -1,20 +1,27 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../data/store.tsx';
-import { AssistantUnavailable, type ChatMessage } from '../data/platform.ts';
+import { AssistantUnavailable, demoReply, type ChatMessage } from '../data/platform.ts';
 import { describeError } from '../data/repo.ts';
-import type { ExpenseCategory } from '../data/types.ts';
+import type { ExpenseCategory, Receipt } from '../data/types.ts';
 import { HELP_TOPICS, searchHelp, type HelpTopic } from '../../supabase/functions/_shared/help.ts';
-import type { ExpenseProposal, PropertyProposal, Proposal } from '../../supabase/functions/_shared/assistantAgent.ts';
+import type { ExpenseProposal, PaymentProposal, PropertyProposal, Proposal, StepProposal } from '../../supabase/functions/_shared/assistantAgent.ts';
+import type { ScreenLink } from '../../supabase/functions/_shared/assistantScreens.ts';
+import { adviceFor, PAGE_REQUESTS } from '../domain/assistantHints.ts';
+import { homeActions } from '../domain/home.ts';
+import { ledgerRows, ledgerSettings } from '../domain/ledger.ts';
+import { revisionPlan } from '../domain/irl.ts';
 import { chatHistory, expenseFromProposal, expenseProblem, propertyFromProposal } from '../domain/assistantProposals.ts';
-import { EXPENSE_CATEGORY_LABELS, MAIN_EXPENSE_CATEGORIES, OTHER_EXPENSE_CATEGORIES } from '../domain/rental.ts';
+import { EXPENSE_CATEGORY_LABELS, MAIN_EXPENSE_CATEGORIES, OTHER_EXPENSE_CATEGORIES, monthLabel } from '../domain/rental.ts';
 import { STATUS_LABELS } from '../domain/labels.ts';
-import { money, money2 } from '../domain/format.ts';
+import { date, money, money2, todayParis } from '../domain/format.ts';
 import { ReceiptImportDialog } from '../pages/rental/ReceiptImport.tsx';
+import { PaymentDialog, ReceiptDialog, useRental } from '../pages/rental/common.tsx';
+import { issueMonthDocs } from '../pages/rental/ledgerSync.ts';
 import { href, navigate } from './router.ts';
 
 /** Proposition affichée : état (à valider, ajoutée, écartée) et identifiant de la ligne créée. */
 interface Card { p: Proposal; state: 'propose' | 'ajoute' | 'ecarte'; createdId?: string }
-interface Msg { role: 'user' | 'assistant'; text: string; topics?: HelpTopic[]; source?: 'aide' | 'ia'; note?: string; cards?: Card[] }
+interface Msg { role: 'user' | 'assistant'; text: string; topics?: HelpTopic[]; source?: 'aide' | 'ia'; note?: string; cards?: Card[]; links?: ScreenLink[] }
 const CATS = [...MAIN_EXPENSE_CATEGORIES, ...OTHER_EXPENSE_CATEGORIES].filter((k) => k !== 'loyer');
 
 /** Texte d'aide simplifié : **gras**, listes « - » ou « 1. », retours à la ligne. Aucun HTML injecté. */
@@ -51,17 +58,11 @@ const PAGE_LABELS: Record<string, string> = {
   abonnement: 'Mon abonnement', compte: 'Mon compte', parametres: 'Paramètres', admin: 'Administration',
 };
 
-/** Questions sur les données du compte, proposées quand l'assistant IA répond. */
-const DATA_QUESTIONS: Record<string, string> = {
-  dashboard: 'Où en sont mes loyers ce mois-ci ?', loyers: 'Quels loyers restent impayés ?', depenses: 'Combien ai-je dépensé cette année, par bien ?',
-  prospection: 'Résume mes projets d’achat', biens: 'Quels baux arrivent à échéance ?', locataires: 'Quels baux arrivent à échéance ?',
-};
-
 function suggestions(page: string, ia = false): string[] {
   const qs = HELP_TOPICS.filter((t) => t.pages.includes(page)).flatMap((t) => t.questions ?? []);
   const help = (qs.length ? qs : HELP_TOPICS.find((t) => t.id === 'demarrer')!.questions!);
   if (!ia) return help.slice(0, 4);
-  return [DATA_QUESTIONS[page] ?? 'Fais-moi le point sur mes biens et mes loyers', ...help.slice(0, 3)];
+  return PAGE_REQUESTS[page] ?? ['Fais-moi le point sur mes biens et mes loyers', ...help.slice(0, 2)];
 }
 
 function localAnswer(q: string, page: string): Msg {
@@ -87,22 +88,32 @@ export function AssistantButton({ page }: { page: string }) {
 }
 
 function AssistantPanel({ page, onClose }: { page: string; onClose: () => void }) {
-  const { repo } = useStore();
+  const { repo, data } = useStore();
+  const today = todayParis();
+  /** Prochaine chose utile à faire sur l'écran affiché (mêmes actions que l'Accueil). */
+  const advice = useMemo(() => adviceFor(page, homeActions(data, today, ledgerSettings(data.settings?.rental_settings))), [page, data, today]);
+  const [pay, setPay] = useState<{ leaseId: string; month: string } | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [receipts, setReceipts] = useState<File[] | null>(null);
   // conversationnel tant que le serveur n'a pas répondu « non configuré »
-  const [remote, setRemote] = useState<'inconnu' | 'actif' | 'absent'>(repo.mode === 'demo' ? 'absent' : 'inconnu');
+  const [remote, setRemote] = useState<'inconnu' | 'actif' | 'absent'>(repo.mode === 'demo' && !demoReply() ? 'absent' : 'inconnu');
   const end = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { field.current?.focus(); }, []);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs, busy]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !receipts) onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !receipts && !document.querySelector('dialog[open]')) onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, receipts]);
+
+  /** Fiche d'un bien ou d'un bail : bouton gardé seulement si la fiche existe dans le compte. */
+  const known = (l: ScreenLink) => {
+    const m = /^\/(bien|baux)\/([^/?]+)$/.exec(l.path);
+    return !m || m[2] === 'nouveau' || (m[1] === 'bien' ? data.properties : data.leases).some((x) => x.id === m[2]);
+  };
 
   async function ask(question: string) {
     const q = question.trim();
@@ -116,7 +127,7 @@ function AssistantPanel({ page, onClose }: { page: string; onClose: () => void }
       const chat: ChatMessage[] = chatHistory(history);
       const res = await repo.platform.ask(chat, PAGE_LABELS[page] ?? page);
       setRemote('actif');
-      setMsgs([...history, { role: 'assistant', source: 'ia', text: res.answer, topics: res.proposals.length ? [] : searchHelp(q, page, 2),
+      setMsgs([...history, { role: 'assistant', source: 'ia', text: res.answer, links: res.links.filter(known), topics: res.proposals.length || res.links.length ? [] : searchHelp(q, page, 2),
         cards: res.proposals.map((p) => ({ p, state: 'propose' as const })) }]);
     } catch (e) {
       if (e instanceof AssistantUnavailable) { setRemote('absent'); setMsgs([...history, localAnswer(q, page)]); }
@@ -149,14 +160,27 @@ function AssistantPanel({ page, onClose }: { page: string; onClose: () => void }
       <div className="assistant-head">
         <div>
           <h2>Assistant Immo-Zen</h2>
-          <p className="muted small">{remote === 'actif' ? 'Assistant IA (Claude) · ' : 'Aide intégrée · '}rubrique {PAGE_LABELS[page] ?? page}</p>
+          <p className="muted small">{ia ? 'Assistant IA (Claude) · ' : 'Aide intégrée · '}rubrique {PAGE_LABELS[page] ?? page}</p>
         </div>
         <button type="button" className="icon-btn" aria-label="Fermer l’assistant" onClick={onClose}>×</button>
       </div>
       <div className="assistant-body" aria-live="polite">
+        {advice && (
+          <div className="assistant-advice" role="group" aria-label="À faire sur cet écran">
+            <p className="assistant-card-kind">À faire maintenant</p>
+            <p><strong>{advice.title}</strong></p>
+            <p className="small muted">{advice.detail}</p>
+            <div className="assistant-chips">
+              {advice.pay
+                ? <button type="button" className="btn btn-primary btn-sm" onClick={() => setPay(advice.pay!)}>{advice.cta}</button>
+                : <a className="btn btn-primary btn-sm" href={href(advice.to)} onClick={onClose}>{advice.cta}</a>}
+              {advice.kind === 'loyer' && <a className="btn btn-secondary btn-sm" href={href(`${advice.to}?ouvrir=relance`)} onClick={onClose}>Préparer une relance</a>}
+            </div>
+          </div>
+        )}
         <div className="assistant-msg bot">
           <p>{ia
-            ? 'Bonjour ! Je réponds à vos questions sur Immo-Zen et sur vos biens, loyers et dépenses. Je peux aussi préparer l’ajout d’un projet d’achat (collez le lien de l’annonce) ou d’une dépense (joignez la facture). Posez votre question ou choisissez :'
+            ? 'Bonjour ! Je réponds sur vos biens, loyers, crédits et dépenses, et je prépare un paiement, une quittance, une relance, un bail ou une dépense : vous n’avez plus qu’à vérifier. Par exemple :'
             : 'Bonjour ! Je vous explique le fonctionnement d’Immo-Zen. Posez votre question ou choisissez :'}</p>
           <div className="assistant-chips">{suggestions(page, ia).map((q) => <button key={q} type="button" className="chip" onClick={() => void ask(q)}>{q}</button>)}</div>
         </div>
@@ -166,9 +190,16 @@ function AssistantPanel({ page, onClose }: { page: string; onClose: () => void }
             <div key={i} className={`assistant-msg ${m.role === 'user' ? 'me' : 'bot'}`}>
               {m.note && <p className="muted small">{m.note}</p>}
               {m.role === 'user' ? <p>{m.text}</p> : <Rich text={m.text} />}
-              {m.cards?.map((c, j) => (c.p.kind === 'bien'
-                ? <PropertyCard key={j} card={c as Card & { p: PropertyProposal }} onClose={onClose} onChange={(patch, say) => updateCard(i, j, patch, say)} />
-                : <ExpenseCard key={j} card={c as Card & { p: ExpenseProposal }} onChange={(patch, say) => updateCard(i, j, patch, say)} />))}
+              {m.cards?.map((c, j) => {
+                const onChange = (patch: Partial<Card>, say?: string) => updateCard(i, j, patch, say);
+                switch (c.p.kind) {
+                  case 'bien': return <PropertyCard key={j} card={c as Card & { p: PropertyProposal }} onClose={onClose} onChange={onChange} />;
+                  case 'depense': return <ExpenseCard key={j} card={c as Card & { p: ExpenseProposal }} onChange={onChange} />;
+                  case 'paiement': return <PaymentCard key={j} card={c as Card & { p: PaymentProposal }} onChange={onChange} />;
+                  case 'demarche': return <StepCard key={j} card={c as Card & { p: StepProposal }} onClose={onClose} onChange={onChange} />;
+                }
+              })}
+              {!!m.links?.length && <div className="assistant-chips">{m.links.map((l) => <a key={l.path} className="btn btn-secondary btn-sm" href={href(l.path)} onClick={onClose}>{l.label} →</a>)}</div>}
               {t?.actions && <div className="assistant-chips">{t.actions.map((a) => <a key={a.path} className="chip" href={href(a.path)} onClick={onClose}>{a.label} →</a>)}</div>}
               {m.topics && m.topics.length > 0 && (
                 <div className="assistant-more"><span className="muted small">Voir aussi :</span>{m.topics.map((x) => <button key={x.id} type="button" className="chip" onClick={() => showTopic(x)}>{x.title}</button>)}</div>
@@ -180,7 +211,7 @@ function AssistantPanel({ page, onClose }: { page: string; onClose: () => void }
         <div ref={end} />
       </div>
       <form className="assistant-form" onSubmit={(e) => { e.preventDefault(); void ask(input); }}>
-        <textarea ref={field} rows={2} aria-label="Votre question" placeholder={ia ? 'Ex. Combien ai-je dépensé cette année ?' : 'Ex. Comment importer mes loyers ?'} value={input} maxLength={2000}
+        <textarea ref={field} rows={2} aria-label="Votre question" placeholder={ia ? 'Ex. J’ai reçu 726 € de loyer' : 'Ex. Comment importer mes loyers ?'} value={input} maxLength={2000}
           onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void ask(input); } }} />
         <button type="submit" className="btn btn-primary" disabled={busy || !input.trim()}>Envoyer</button>
       </form>
@@ -190,9 +221,10 @@ function AssistantPanel({ page, onClose }: { page: string; onClose: () => void }
         </label>
       </div>
       <p className="assistant-foot muted small">{ia
-        ? 'L’assistant IA lit vos données pour vous répondre, sans rien modifier : chaque ajout attend votre validation. Information générale, pas un conseil fiscal ou juridique.'
+        ? 'L’assistant IA lit vos données pour vous répondre, sans rien modifier : rien n’est enregistré ni envoyé sans votre clic. Information générale, pas un conseil fiscal ou juridique.'
         : 'L’assistant explique l’application ; il ne voit pas vos données et ne remplace pas un conseil fiscal ou juridique.'}</p>
       <ReceiptImportDialog open={!!receipts} initialFiles={receipts ?? undefined} onClose={() => setReceipts(null)} />
+      <PaymentDialog open={!!pay} onClose={() => setPay(null)} leaseId={pay?.leaseId} month={pay?.month} mode="confirmation" />
     </aside>
   );
 }
@@ -278,6 +310,90 @@ function ExpenseCard({ card, onChange }: { card: Card & { p: ExpenseProposal }; 
         <button type="button" className="btn btn-primary btn-sm" disabled={busy || !!problem} onClick={() => void add()}>{busy ? 'Ajout…' : 'Ajouter la dépense'}</button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange({ state: 'ecarte' }, 'Proposition de dépense écartée par l’utilisateur.')}>Écarter</button>
       </div>
+    </div>
+  );
+}
+
+/** Bail concerné : bien et locataires, d'après les données affichées dans l'application. */
+function useLeaseLabel(leaseId: string | null) {
+  const { data } = useStore();
+  const { leaseLabel } = useRental();
+  const lease = data.leases.find((l) => l.id === leaseId) ?? null;
+  return { lease, label: lease ? leaseLabel(lease) : null };
+}
+
+/** Loyer reçu : la fenêtre « Enregistrer un paiement » s'ouvre déjà remplie (doublon, excédent et quittance y sont contrôlés). */
+function PaymentCard({ card, onChange }: { card: Card & { p: PaymentProposal }; onChange: (patch: Partial<Card>, say?: string) => void }) {
+  const p = card.p;
+  const { lease, label } = useLeaseLabel(p.lease_id);
+  const [open, setOpen] = useState(false);
+  const month = p.month ? monthLabel(`${p.month}-01`) : null;
+  return (
+    <div className="assistant-card" role="group" aria-label="Paiement proposé">
+      <p className="assistant-card-kind">Paiement à enregistrer</p>
+      <p><strong>{money2(p.amount)}</strong>{label ? `, ${label}` : ''}</p>
+      <p className="small">{[month ? `loyer de ${month}` : null, p.paid_on ? `reçu le ${date(p.paid_on)}` : null].filter(Boolean).join(', ')}{lease ? '' : ' (bail à choisir)'}</p>
+      {card.state === 'propose' && (
+        <div className="assistant-chips">
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setOpen(true)}>Vérifier et enregistrer</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange({ state: 'ecarte' }, 'Proposition de paiement écartée par l’utilisateur.')}>Écarter</button>
+        </div>
+      )}
+      {card.state === 'ajoute' && <p className="small"><span className="pill pill-ok">Enregistré</span> <a href={href('/loyers')}>Voir les loyers →</a></p>}
+      {card.state === 'ecarte' && <p className="small muted">Écarté.</p>}
+      <PaymentDialog open={open} onClose={() => setOpen(false)} leaseId={lease?.id} month={p.month ?? undefined} initial={{ amount: p.amount, paidOn: p.paid_on }}
+        onSaved={() => onChange({ state: 'ajoute' }, `Paiement enregistré par l’utilisateur (proposé : ${money2(p.amount)}).`)} />
+    </div>
+  );
+}
+
+const STEP_TITLES: Record<StepProposal['step'], string> = { quittance: 'Quittance à émettre', relance: 'Relance à relire', revision: 'Révision du loyer', bail: 'Nouveau bail' };
+
+/** Quittance, relance, révision ou bail : résumé avec les montants de l'application, puis l'écran habituel déjà rempli. */
+function StepCard({ card, onChange, onClose }: { card: Card & { p: StepProposal }; onChange: (patch: Partial<Card>, say?: string) => void; onClose: () => void }) {
+  const store = useStore();
+  const { data } = store;
+  const p = card.p;
+  const today = todayParis();
+  const { lease, label } = useLeaseLabel(p.lease_id);
+  const property = data.properties.find((x) => x.id === (p.property_id ?? lease?.property_id));
+  const [busy, setBusy] = useState(false);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const rows = useMemo(() => (lease ? ledgerRows(data, ledgerSettings(data.settings?.rental_settings), today).filter((r) => r.lease_id === lease.id) : []), [data, lease, today]);
+  const overdue = rows.reduce((s, r) => s + r.overdueRest, 0);
+  const plan = lease && p.step === 'revision' ? revisionPlan(lease, today, property?.dpe ?? null) : null;
+  const row = p.month ? rows.find((r) => r.month === p.month) : undefined;
+  const facts = p.step === 'quittance' ? `${p.month ? monthLabel(`${p.month}-01`) : ''}${row ? `, ${money2(row.due)} réglés` : ''}`
+    : p.step === 'relance' ? `${money2(overdue)} en retard. Le message est rédigé d’après votre modèle ; rien ne part sans vous.`
+    : p.step === 'revision' ? (plan?.newRent ? `${money2(plan.currentRent)} → ${money2(plan.newRent)} hors charges, à partir du ${date(plan.effective)}` : 'Nouveau loyer calculé avec l’indice publié.')
+    : property ? 'Le bien est déjà choisi ; il reste le locataire, les dates et le loyer.' : 'Choisissez le bien, le locataire, les dates et le loyer.';
+  async function issue() {
+    if (!lease || !p.month) return;
+    setBusy(true);
+    try {
+      const done = await store.call((repo) => issueMonthDocs(repo, [{ lease_id: lease.id, month: p.month!, kind: 'quittance' }]));
+      if (!done) return;
+      if (done.issued[0]) { setReceipt(done.issued[0]); onChange({ state: 'ajoute' }, `Quittance de ${monthLabel(`${p.month}-01`)} émise par l’utilisateur.`); }
+      else store.notify('Aucune quittance à émettre : le mois n’est pas entièrement réglé, ou la quittance existe déjà.');
+    } finally { setBusy(false); }
+  }
+  const to = p.step === 'bail' ? `/baux/nouveau${property ? `?bien=${property.id}` : ''}` : `/baux/${lease?.id}?ouvrir=${p.step}`;
+  return (
+    <div className="assistant-card" role="group" aria-label={STEP_TITLES[p.step]}>
+      <p className="assistant-card-kind">{STEP_TITLES[p.step]}</p>
+      <p><strong>{p.step === 'bail' ? property?.title ?? 'Bien à choisir' : label ?? 'Bail introuvable'}</strong></p>
+      <p className="small">{facts}</p>
+      {card.state === 'propose' && (p.step === 'bail' || lease) && (
+        <div className="assistant-chips">
+          {p.step === 'quittance'
+            ? <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void issue()}>{busy ? 'Émission…' : 'Émettre la quittance'}</button>
+            : <button type="button" className="btn btn-primary btn-sm" onClick={() => { onClose(); navigate(to); }}>{p.step === 'relance' ? 'Relire la relance' : p.step === 'revision' ? 'Vérifier le nouveau loyer' : 'Préparer le bail'}</button>}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange({ state: 'ecarte' }, 'Démarche écartée par l’utilisateur.')}>Écarter</button>
+        </div>
+      )}
+      {card.state === 'ajoute' && <p className="small"><span className="pill pill-ok">Émise</span> Vous pouvez l’envoyer au locataire depuis <a href={href('/loyers')} onClick={onClose}>Loyers et paiements →</a></p>}
+      {card.state === 'ecarte' && <p className="small muted">Écartée.</p>}
+      <ReceiptDialog receipt={receipt} onClose={() => setReceipt(null)} />
     </div>
   );
 }

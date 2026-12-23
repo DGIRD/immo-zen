@@ -2,13 +2,16 @@
 
 ## Assistant
 
-Le bouton **? Assistant** (en haut) ouvre l'assistant d'Immo-Zen.
+Le bouton **? Assistant** (en haut) ouvre l'assistant d'Immo-Zen. Il montre d'abord **ce qui est à faire sur l'écran ouvert** (loyer en retard, quittance prête, visite, révision…), puis deux ou trois demandes toutes prêtes.
 
 - **Sans clé d'API** (ou en mode démonstration) : il répond à partir de l'aide intégrée (questions proposées selon la rubrique, étapes, boutons pour s'y rendre).
 - **Avec l'assistant IA** (API Claude, [MISE-EN-SERVICE](MISE-EN-SERVICE.md) §7) : il répond aux questions formulées librement, tient compte de la conversation et :
-  - répond sur **vos données** (lecture seule) : biens détenus et en prospection, baux et locataires, loyers appelés, encaissés et impayés, dépenses par catégorie et par bien, documents rangés (« Quels loyers restent impayés ? », « Combien ai-je dépensé en 2026 pour le studio ? ») ;
+  - répond sur **vos données** (lecture seule) : biens détenus et en prospection, baux et locataires, loyers appelés, encaissés et impayés, quittances à émettre, crédits et capital restant dû, cash-flow, révision des loyers (IRL), rendement des projets d'achat, dépenses par catégorie et par bien, documents rangés (« Quels loyers restent impayés ? », « Combien ai-je dépensé en 2026 pour le studio ? ») ;
   - **prépare un projet d'achat** à partir d'un lien d'annonce (lu comme dans « Ajouter depuis une annonce ») ou d'une description : une fiche s'affiche, **Ajouter à mes projets d'achat** la crée (statut « Repéré »), **Lire l'annonce dans la fiche** ouvre la fiche complète remplie depuis l'annonce ;
   - **prépare une dépense** décrite en quelques mots (« 189 € de serrurier le 2 décembre pour le F3 ») : bien, date, montant, catégorie et paiement restent modifiables avant **Ajouter la dépense** ;
+  - **prépare un paiement reçu, une quittance, une relance, une révision de loyer ou un bail** (« J'ai reçu 726 € de Léa ») : une fiche résume l'opération, puis l'écran habituel s'ouvre déjà rempli ;
+  - donne le **loyer de marché** d'un logement et le plafond d'encadrement ;
+  - ajoute sous sa réponse un **bouton vers l'écran concerné** ;
   - **📎 Joindre une facture** (photo ou PDF, plusieurs à la fois) ouvre la lecture des tickets et factures : la dépense est préparée, rattachée au bien reconnu par l'adresse, et le justificatif rangé dans Documents après **Créer**.
 
 L'assistant ne modifie jamais rien lui-même : chaque ajout attend votre clic. Il donne une information générale, pas un conseil fiscal ou juridique personnalisé. Nombre de demandes par jour selon la formule (Découverte 10, Essentiel 30, Patrimoine 60, Pro 100 ; 40 pour tous pendant la phase de lancement) ; chaque lecture automatique d'annonce ou de justificatif compte pour une demande.

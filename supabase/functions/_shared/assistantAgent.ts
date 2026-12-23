@@ -1,13 +1,19 @@
 // Immo-Zen – assistant IA : consignes, outils, quota par formule, lecture des données du compte et propositions d'ajout.
-// Partagé entre la fonction serveur « assistant » (Deno) et les tests (Node). Aucune dépendance : la boucle d'appel au
+// Partagé entre la fonction serveur « assistant » (Deno) et les tests (Node). Aucun paquet externe : la boucle d'appel au
 // modèle reçoit la fonction d'appel en paramètre (SDK Anthropic côté serveur, faux modèle dans les tests).
+// Les chiffres (quittances, crédits, cash-flow, révision, simulations) viennent de src/domain, comme à l'écran :
+// scripts/build-functions.mjs regroupe le tout avant le déploiement.
 //
 // Principes :
 // - lecture seule : les données sont lues avec la session de l'utilisateur (règles RLS de la base) ;
-// - aucune écriture par le serveur : un ajout (bien, dépense) est renvoyé comme proposition, validée par l'utilisateur
-//   dans l'application, qui l'enregistre comme une saisie ordinaire ;
+// - aucune écriture par le serveur : un ajout (bien, dépense, paiement) ou une démarche (quittance, relance, bail, révision)
+//   est renvoyé comme proposition, validée par l'utilisateur dans l'application, qui l'enregistre comme une saisie ordinaire ;
 // - information générale, jamais de conseil fiscal ou juridique personnalisé.
 import { helpCorpus } from './help.ts';
+import { SCREENS, splitScreens, type ScreenKey, type ScreenLink } from './assistantScreens.ts';
+import {
+  cashflowFigures, leaseStates, loanFigures, projectFigures, receiptFigures, receivedByProperty, revisionFigures, type FigureRows, type LeaseState,
+} from './assistantFigures.ts';
 import { RECEIPT_CATEGORIES, type ReceiptCategory } from './receipt.ts';
 export { ASSISTANT_DAILY, ASSISTANT_LAUNCH_DAILY, assistantDailyLimit } from './assistantQuota.ts';
 
@@ -19,15 +25,19 @@ export const AGENT_RULES = `Tu es l'assistant d'Immo-Zen, application web franç
 
 Ce que tu fais :
 1. Expliquer le fonctionnement de l'application, à partir de la documentation ci-dessous, en citant les noms exacts des menus et boutons.
-2. Répondre aux questions de l'utilisateur sur SES données (biens, prospection, baux, loyers, dépenses, documents) : appelle consulter_mes_donnees, puis réponds avec les chiffres renvoyés. Ne calcule pas de montant qui n'y figure pas, sauf une addition simple que tu montres.
+2. Répondre aux questions de l'utilisateur sur SES données (biens, projets d'achat et leur rendement, baux, loyers, quittances, crédits et capital restant dû, cash-flow, révision des loyers, dépenses, documents) : appelle consulter_mes_donnees, puis réponds avec les chiffres renvoyés, qui sont ceux de l'application. Ne calcule pas de montant qui n'y figure pas, sauf une addition simple que tu montres. Si un champ « a_completer » apparaît, dis ce qui manque et où le saisir.
 3. Préparer l'ajout d'un bien en prospection : à partir d'un lien d'annonce (appelle d'abord lire_annonce) ou d'une description, puis appelle preparer_bien_prospection.
 4. Préparer l'ajout d'une dépense décrite par l'utilisateur : appelle consulter_mes_donnees (sujet « biens ») si tu as besoin de l'identifiant du bien, puis preparer_depense. Pour une photo ou un PDF de facture, invite l'utilisateur à cliquer sur « Joindre une facture », sous la zone de saisie de l'assistant : la facture est lue et la dépense préparée, rattachée au bien reconnu.
+5. Préparer l'enregistrement d'un loyer reçu : appelle consulter_mes_donnees (sujet « baux ») pour trouver le bail, puis preparer_paiement. Si plusieurs baux sont possibles, demande lequel.
+6. Préparer une quittance, une relance d'impayé, une révision de loyer ou un nouveau bail : preparer_demarche. L'utilisateur relit l'écran déjà rempli, puis valide.
+7. Donner un ordre de grandeur du loyer (loyer de marché, plafond d'encadrement) : consulter_loyer_de_marche. Demande la surface, le nombre de pièces et la ville s'ils manquent.
 
 Règles :
-- Tu ne modifies jamais rien toi-même. Une proposition s'affiche avec un bouton de validation : c'est l'utilisateur qui ajoute. Ne dis jamais qu'un bien ou une dépense « a été ajouté » ; dis que la proposition est prête et qu'il peut la vérifier et la valider. Ne le dis que si tu viens d'appeler l'outil dans cette réponse.
-- Une seule fiche par bien ou par dépense : une fiche déjà affichée dans la conversation (signalée entre crochets) reste utilisable, ne la prépare pas une seconde fois, sauf si l'utilisateur demande d'en changer une valeur.
-- Dépense : reprends dans la fiche le montant et la date donnés par l'utilisateur, en calculant les dates relatives (« hier », « lundi dernier ») à partir de la date du jour.
-- N'invente aucune valeur : un champ inconnu reste vide. Si une information indispensable manque (montant ou date d'une dépense), demande-la.
+- Termine chaque réponse par un repère d'écran, seul sur la dernière ligne : l'application le remplace par un bouton. Un seul le plus souvent, deux au plus. Écrans : ${Object.keys(SCREENS).map((k) => `[[ecran:${k}]]`).join(' ')}. Pour une fiche précise : [[bien:identifiant]] ou [[bail:identifiant]], avec un identifiant renvoyé par un outil. N'en parle pas dans le texte. Pas de repère quand tu affiches une fiche à valider.
+- Tu ne modifies jamais rien toi-même. Une proposition s'affiche avec un bouton de validation : c'est l'utilisateur qui enregistre, émet, envoie ou signe. Ne dis jamais qu'un bien, une dépense ou un paiement « a été ajouté », ni qu'une quittance ou une relance « a été envoyée » ; dis que la proposition est prête et qu'il peut la vérifier et la valider. Ne le dis que si tu viens d'appeler l'outil dans cette réponse.
+- Une seule fiche par bien, dépense, paiement ou démarche : une fiche déjà affichée dans la conversation (signalée entre crochets) reste utilisable, ne la prépare pas une seconde fois, sauf si l'utilisateur demande d'en changer une valeur.
+- Dépense ou paiement : reprends dans la fiche le montant et la date donnés par l'utilisateur, en calculant les dates relatives (« hier », « lundi dernier ») à partir de la date du jour.
+- N'invente aucune valeur : un champ inconnu reste vide. Si une information indispensable manque (montant d'une dépense ou d'un paiement), demande-la.
 - Fonction absente de la documentation : ne dis pas qu'elle n'existe pas et ne conseille pas un service concurrent. Dis que tu n'as pas l'information et indique l'écran le plus proche ou la page Contact du site. Si la documentation dit qu'une fonction n'existe pas, dis-le simplement.
 - État des lieux : Immo-Zen ne permet pas de le remplir ni de le signer. Il se fait sur place, sur papier ou avec un autre outil ; le document signé se range ensuite dans Documents, rattaché au bail.
 - Fiscalité, droit, choix d'un régime ou d'une structure : donne une information générale et explique ce que fait l'application ; pas de recommandation personnalisée (« vous devriez… »). Rappelle que ce n'est pas un conseil et renvoie vers les notices officielles, un expert-comptable, un avocat ou un notaire.
@@ -48,7 +58,7 @@ export function agentContext(today: string, page: string): string {
   return `Date du jour : ${today}. Rubrique affichée : ${page || 'inconnue'}.`;
 }
 
-export const DATA_TOPICS = ['vue_ensemble', 'biens', 'prospection', 'baux', 'loyers', 'depenses', 'documents'] as const;
+export const DATA_TOPICS = ['vue_ensemble', 'biens', 'prospection', 'baux', 'loyers', 'quittances', 'credits', 'cash_flow', 'revisions', 'depenses', 'documents'] as const;
 export type DataTopic = typeof DATA_TOPICS[number];
 
 const PROPERTY_TYPES = ['appartement', 'maison', 'immeuble', 'parking', 'local', 'terrain', 'autre'] as const;
@@ -60,14 +70,19 @@ const DPE = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const;
 const optional = (type: string, extra: Record<string, unknown> = {}) => ({ type, ...extra });
 const optionalEnum = (values: readonly string[]) => ({ type: 'string', enum: [...values] });
 
+/** Démarches préparées dans leur écran habituel. */
+export const STEPS = ['quittance', 'relance', 'revision', 'bail'] as const;
+
 /** Définition des outils (format de l'API Messages ; ordre fixe pour le cache). */
 export const AGENT_TOOLS = [
   {
     name: 'consulter_mes_donnees',
     description: 'Lit (sans rien modifier) les données du compte de l\'utilisateur et renvoie un résumé en JSON. '
-      + 'Sujets : vue_ensemble (chiffres clés), biens (biens détenus, avec leur identifiant), prospection (biens suivis avant achat), '
-      + 'baux (baux et locataires), loyers (échéances, encaissé, impayés ; un reste dû reporté sur le mois suivant n\'est compté qu\'une fois, sur le mois qui le porte), depenses (totaux par catégorie et par bien, dernières dépenses), '
-      + 'documents (documents rangés). periode : « AAAA » ou « AAAA-MM » pour loyers et dépenses (défaut : année en cours). '
+      + 'Sujets : vue_ensemble (chiffres clés), biens (biens détenus, avec leur identifiant), prospection (projets d\'achat, avec cash-flow, rendement brut et net simulés), '
+      + 'baux (baux et locataires, avec l\'identifiant du bail), loyers (échéances, encaissé, impayés, loyers reçus et reste après dépenses par bien ; un reste dû reporté sur le mois suivant n\'est compté qu\'une fois, sur le mois qui le porte), quittances (à émettre, émises, envoyées), '
+      + 'credits (mensualités, capital restant dû, fin, patrimoine net), cash_flow (prévisionnel mensuel, total et par bien), '
+      + 'revisions (nouveau loyer selon l\'IRL pour chaque bail en cours), depenses (totaux par catégorie, par bien et par bien et catégorie, dernières dépenses), '
+      + 'documents (documents rangés). periode : « AAAA » ou « AAAA-MM » pour loyers, quittances et dépenses (défaut : année en cours). '
       + 'bien : nom, ville ou adresse pour limiter à un bien (facultatif).',
     strict: true,
     input_schema: {
@@ -142,6 +157,62 @@ export const AGENT_TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'preparer_paiement',
+    description: 'Prépare l\'enregistrement d\'un loyer reçu. N\'enregistre rien : une fiche s\'affiche, l\'utilisateur la vérifie et la valide. '
+      + 'bail_id : identifiant renvoyé par consulter_mes_donnees (sujet baux), à omettre si le bail n\'est pas certain.',
+    strict: true,
+    input_schema: {
+      type: 'object',
+      properties: {
+        bail_id: optional('string'),
+        montant: { type: 'number', description: 'Montant reçu en euros, donné par l\'utilisateur. S\'il manque, le demander avant d\'appeler l\'outil.' },
+        date: { type: 'string', description: 'Date de réception, AAAA-MM-JJ. Date du jour si l\'utilisateur ne la donne pas.' },
+        mois: { type: 'string', description: 'Mois de loyer concerné, AAAA-MM. Mois de la date de réception si l\'utilisateur ne le précise pas.' },
+      },
+      required: ['montant', 'date', 'mois'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'preparer_demarche',
+    description: 'Prépare une démarche que l\'utilisateur relit puis valide lui-même : quittance (mois réglé), relance (impayé), revision (loyer selon l\'IRL), bail (nouveau bail). '
+      + 'Rien n\'est émis, envoyé ni signé. bail_id pour quittance, relance et revision (identifiant renvoyé par consulter_mes_donnees, sujets baux, quittances ou revisions) ; '
+      + 'bien_id pour bail (sujet biens) ; mois (AAAA-MM) pour une quittance.',
+    strict: true,
+    input_schema: {
+      type: 'object',
+      properties: {
+        demarche: { type: 'string', enum: [...STEPS] },
+        bail_id: optional('string'),
+        bien_id: optional('string'),
+        mois: optional('string'),
+      },
+      required: ['demarche'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'consulter_loyer_de_marche',
+    description: 'Donne le loyer de marché d\'un logement (Carte des loyers) et, dans les villes concernées, le plafond d\'encadrement. '
+      + 'Avec l\'adresse, la zone d\'encadrement est trouvée automatiquement.',
+    strict: true,
+    input_schema: {
+      type: 'object',
+      properties: {
+        ville: { type: 'string' },
+        code_postal: { type: 'string', description: 'Code postal ; pour un arrondissement, celui de l\'arrondissement (Paris 19e : 75019).' },
+        adresse: optional('string'),
+        type_bien: { type: 'string', enum: ['appartement', 'maison'] },
+        surface: { type: 'number' },
+        pieces: { type: 'integer' },
+        meuble: { type: 'boolean' },
+        annee_construction: optional('integer'),
+      },
+      required: ['ville', 'code_postal', 'type_bien', 'surface', 'pieces', 'meuble'],
+      additionalProperties: false,
+    },
+  },
 ] as const;
 
 export type AgentToolName = typeof AGENT_TOOLS[number]['name'];
@@ -181,7 +252,13 @@ export interface ExpenseProposal {
   paid: boolean;
 }
 
-export type Proposal = PropertyProposal | ExpenseProposal;
+/** Loyer reçu : vérifié dans la fenêtre « Enregistrer un paiement » (doublons, excédent, quittance). */
+export interface PaymentProposal { kind: 'paiement'; lease_id: string | null; amount: number | null; paid_on: string | null; /** AAAA-MM */ month: string | null }
+
+/** Quittance, relance, révision ou nouveau bail : l'écran habituel s'ouvre déjà rempli. */
+export interface StepProposal { kind: 'demarche'; step: typeof STEPS[number]; lease_id: string | null; property_id: string | null; month: string | null }
+
+export type Proposal = PropertyProposal | ExpenseProposal | PaymentProposal | StepProposal;
 
 const text = (v: unknown, max: number): string | null => {
   const t = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '';
@@ -250,6 +327,43 @@ export function sanitizeExpenseProposal(raw: Record<string, unknown>, owned: { i
   };
 }
 
+const isoMonth = (v: unknown): string | null => (typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v.trim()) ? v.trim() : null);
+
+/** Paiement proposé : bail du compte seulement (un seul bail en cours : rattaché d'office), date jamais dans le futur. */
+export function sanitizePaymentProposal(raw: Record<string, unknown>, leases: LeaseState[], today: string): PaymentProposal {
+  const running = leases.filter((l) => l.running);
+  const lease = leases.find((l) => l.id === raw.bail_id) ?? (running.length === 1 && !raw.bail_id ? running[0]! : null);
+  const day = isoDate(raw.date);
+  const paid_on = day && day <= today ? day : today;
+  return { kind: 'paiement', lease_id: lease?.id ?? null, amount: num(raw.montant, 0.01, 1e7), paid_on, month: isoMonth(raw.mois) ?? paid_on.slice(0, 7) };
+}
+
+/** Démarche proposée ; lève une erreur explicative quand elle est sans objet (le modèle l'explique alors à l'utilisateur). */
+export function sanitizeStepProposal(raw: Record<string, unknown>, leases: LeaseState[], owned: { id: string; title: string }[]): StepProposal {
+  const step = STEPS.find((s) => s === raw.demarche);
+  if (!step) throw new Error('Démarche inconnue.');
+  if (step === 'bail') {
+    if (!owned.length) throw new Error('Aucun bien locatif détenu : il faut d’abord ajouter le bien ([[ecran:nouveau_bien]]).');
+    const prop = owned.find((p) => p.id === raw.bien_id) ?? (owned.length === 1 ? owned[0]! : null);
+    return { kind: 'demarche', step, lease_id: null, property_id: prop?.id ?? null, month: null };
+  }
+  const fits = leases.filter((l) => (step === 'quittance' ? l.toReceipt.length > 0 : step === 'relance' ? l.overdue > 0 : l.running && l.revision.possible));
+  const lease = leases.find((l) => l.id === raw.bail_id) ?? (fits.length === 1 && !raw.bail_id ? fits[0]! : null);
+  if (!lease) throw new Error(fits.length ? `Bail à préciser. Baux possibles : ${fits.map((l) => `${l.title}, ${l.tenants} (bail_id ${l.id})`).join(' ; ')}.`
+    : step === 'quittance' ? 'Aucune quittance à émettre : aucun mois réglé n’est en attente.' : step === 'relance' ? 'Aucun loyer en retard : rien à relancer.' : 'Aucun loyer ne peut être révisé aujourd’hui.');
+  let month: string | null = null;
+  if (step === 'quittance') {
+    const asked = isoMonth(raw.mois);
+    month = asked ?? lease.toReceipt.at(-1) ?? null;
+    if (!month || !lease.toReceipt.includes(month)) throw new Error(lease.toReceipt.length
+      ? `La quittance de ${month} n’est pas à émettre (déjà émise, ou mois pas entièrement réglé). Mois possibles pour ce bail : ${lease.toReceipt.join(', ')}.`
+      : 'Aucune quittance à émettre pour ce bail : elle est déjà émise, ou le mois n’est pas entièrement réglé (enregistrer d’abord le paiement).');
+  }
+  if (step === 'relance' && !(lease.overdue > 0)) throw new Error('Aucun loyer en retard sur ce bail : rien à relancer.');
+  if (step === 'revision' && !lease.revision.possible) throw new Error(lease.revision.reason ?? 'Révision impossible aujourd’hui.');
+  return { kind: 'demarche', step, lease_id: lease.id, property_id: null, month };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Données du compte (lecture seule) → résumé compact pour le modèle
 // ---------------------------------------------------------------------------------------------
@@ -267,10 +381,15 @@ export interface AccountRows {
   charges: { id: string; lease_id: string; kind: string; period_start: string; due_date: string; rent_amount: number; charges_amount: number; cancelled_at: string | null;
     /** Reste dû reporté sur le mois suivant : la dette est portée par la ligne « report » de ce mois. */
     carried_to?: string | null }[];
-  allocations: { charge_id: string; amount: number }[];
+  allocations: { charge_id: string; payment_id?: string; amount: number }[];
   expenses: { property_id: string; expense_date: string; amount: number; category: string; supplier: string | null; label: string | null; payment_status: string }[];
   documents: { property_id: string | null; category: string; title: string; created_at: string }[];
   entities: { id: string; name: string }[];
+  payments: { id: string; lease_id: string; amount: number; paid_on: string; period_month: string | null; created_at: string }[];
+  receipts: { id: string; lease_id: string; charge_id: string; kind: string; number: string; period_start: string; issued_on: string; send_status: string; sent_at: string | null; cancelled_at: string | null; extra_lines?: { charge_id: string }[] | null }[];
+  scenarios: { id: string; property_id: string | null; inputs: Record<string, unknown>; archived_at: string | null }[];
+  /** Valeurs par défaut de la simulation et réglages de la gestion locative (une ligne au plus). */
+  settings: { simulator_defaults: Record<string, unknown> | null; rental_settings: Record<string, unknown> | null }[];
 }
 
 export type AccountTable = keyof AccountRows;
@@ -279,24 +398,34 @@ export type AccountTable = keyof AccountRows;
 export const TOPIC_TABLES: Record<DataTopic, AccountTable[]> = {
   vue_ensemble: ['properties', 'leases', 'charges', 'allocations', 'expenses', 'documents'],
   biens: ['properties', 'leases', 'entities'],
-  prospection: ['properties'],
+  prospection: ['properties', 'scenarios', 'settings'],
   baux: ['properties', 'leases', 'tenants', 'leaseTenants'],
-  loyers: ['properties', 'leases', 'tenants', 'leaseTenants', 'charges', 'allocations'],
+  loyers: ['properties', 'leases', 'tenants', 'leaseTenants', 'charges', 'allocations', 'payments', 'expenses'],
+  quittances: ['properties', 'leases', 'tenants', 'leaseTenants', 'charges', 'allocations', 'payments', 'receipts', 'settings'],
+  credits: ['properties'],
+  cash_flow: ['properties', 'leases', 'scenarios', 'settings'],
+  revisions: ['properties', 'leases', 'tenants', 'leaseTenants'],
   depenses: ['properties', 'expenses'],
   documents: ['properties', 'documents'],
 };
 
 /** Colonnes lues par table (jamais d'e-mail, de téléphone ni de chemin de fichier). */
 export const TABLE_COLUMNS: Record<AccountTable, [string, string]> = {
-  properties: ['properties', 'id,title,status,usage,occupation_status,property_type,address,zip,city,surface,rooms,dpe,asking_price,offer_price,estimated_rent,listing_url,tax_regime,ownership_mode,acquired_at,acquisition_cost,next_action,follow_up_date,visit_at,entity_id'],
-  leases: ['leases', 'id,property_id,label,furnished,start_date,end_date,rent_hc,charges_amount,deposit_amount,payment_day,irl_enabled,last_revision_on'],
+  properties: ['properties', 'id,title,status,usage,occupation_status,property_type,address,zip,city,surface,rooms,dpe,asking_price,offer_price,estimated_rent,listing_url,tax_regime,ownership_mode,acquired_at,acquisition_cost,next_action,follow_up_date,visit_at,entity_id,'
+    + 'works_budget,charges_provision,property_tax_annual,copro_charges_annual,pno_annual,management_annual,gli_annual,other_charges_annual,estimate_low,estimate_high,estimate_median,'
+    + 'loan_amount,loan_rate,loan_years,loan_start_date,loan_insurance_monthly,loan_monthly_payment,primary_scenario_id'],
+  leases: ['leases', 'id,property_id,label,furnished,start_date,end_date,rent_hc,charges_amount,deposit_amount,payment_day,irl_enabled,irl_base_label,irl_base_value,last_revision_on'],
   tenants: ['tenants', 'id,first_name,last_name,archived_at'],
   leaseTenants: ['lease_tenants', 'lease_id,tenant_id,left_on'],
-  charges: ['rent_charges', 'id,lease_id,kind,period_start,due_date,rent_amount,charges_amount,cancelled_at,carried_to'],
-  allocations: ['payment_allocations', 'charge_id,amount'],
+  charges: ['rent_charges', 'id,lease_id,kind,period_start,due_date,rent_amount,charges_amount,cancelled_at,carried_to,received_at,excess_mode'],
+  allocations: ['payment_allocations', 'charge_id,payment_id,amount'],
   expenses: ['expenses', 'property_id,expense_date,amount,category,supplier,label,payment_status'],
   documents: ['documents', 'property_id,category,title,created_at'],
   entities: ['entities', 'id,name'],
+  payments: ['payments', 'id,lease_id,amount,paid_on,period_month,created_at'],
+  receipts: ['receipts', 'id,lease_id,charge_id,kind,number,period_start,issued_on,send_status,sent_at,cancelled_at,extra_lines'],
+  scenarios: ['scenarios', 'id,property_id,inputs,archived_at'],
+  settings: ['user_settings', 'simulator_defaults,rental_settings'],
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -329,6 +458,24 @@ function filterProperties(rows: AccountRows['properties'], filter: string | null
   });
 }
 
+/** Lignes lues → forme attendue par src/domain. Les colonnes non lues n'entrent dans aucun des calculs utilisés. */
+function figureRows(rows: Partial<AccountRows>, properties: AccountRows['properties'], leases: AccountRows['leases']): FigureRows {
+  return {
+    properties, leases, charges: rows.charges ?? [], allocations: rows.allocations ?? [], payments: rows.payments ?? [], receipts: rows.receipts ?? [],
+    scenarios: rows.scenarios ?? [], settings: rows.settings?.[0] ?? null,
+  } as unknown as FigureRows;
+}
+
+const namesOf = (rows: Partial<AccountRows>) => (leaseId: string): string[] => {
+  const t = new Map((rows.tenants ?? []).map((x) => [x.id, `${x.first_name ? `${x.first_name} ` : ''}${x.last_name}`]));
+  return (rows.leaseTenants ?? []).filter((lt) => lt.lease_id === leaseId && !lt.left_on).map((lt) => t.get(lt.tenant_id)).filter((x): x is string => !!x);
+};
+
+/** Tables nécessaires pour savoir ce qui peut être préparé sur chaque bail. */
+export const LEASE_STATE_TABLES: AccountTable[] = [...TOPIC_TABLES.quittances];
+export const accountLeases = (rows: Partial<AccountRows>, today: string): LeaseState[] =>
+  leaseStates(figureRows(rows, rows.properties ?? [], rows.leases ?? []), today, (id) => namesOf(rows)(id).join(', '));
+
 /** Résumé JSON d'un sujet, à partir des lignes lues avec la session de l'utilisateur. */
 export function accountView(rows: Partial<AccountRows>, topic: DataTopic, opts: { periode?: string | null; bien?: string | null; today: string }): string {
   const all = rows.properties ?? [];
@@ -343,10 +490,11 @@ export function accountView(rows: Partial<AccountRows>, topic: DataTopic, opts: 
   const note = opts.bien && !props.length ? `Aucun bien ne correspond à « ${opts.bien} ».` : undefined;
   const out = (o: Record<string, unknown>) => JSON.stringify(note ? { remarque: note, ...o } : o);
 
-  const tenantNames = (leaseId: string) => {
-    const t = new Map((rows.tenants ?? []).map((x) => [x.id, `${x.first_name ? `${x.first_name} ` : ''}${x.last_name}`]));
-    return (rows.leaseTenants ?? []).filter((lt) => lt.lease_id === leaseId && !lt.left_on).map((lt) => t.get(lt.tenant_id)).filter(Boolean);
-  };
+  const tenantNames = namesOf(rows);
+
+  // lignes telles que lues en base, pour les calculs partagés avec les écrans (src/domain)
+  const figures = figureRows(rows, props, leases);
+  const names = (leaseId: string) => tenantNames(leaseId).join(', ');
 
   const rentStatus = () => {
     const leaseIds = new Set(leases.map((l) => l.id));
@@ -376,6 +524,11 @@ export function accountView(rows: Partial<AccountRows>, topic: DataTopic, opts: 
     return {
       periode: period.label, total: sum(ex), nombre: ex.length, a_payer: sum(ex.filter((e) => e.payment_status === 'a_payer')),
       par_categorie: group((e) => e.category), par_bien: group((e) => title.get(e.property_id) ?? '?'),
+      par_bien_et_categorie: Object.fromEntries(Object.keys(group((e) => e.property_id)).map((id) => {
+        const m: Record<string, number> = {};
+        for (const e of ex.filter((x) => x.property_id === id)) m[e.category] = round2((m[e.category] ?? 0) + Number(e.amount));
+        return [title.get(id) ?? '?', m];
+      })),
       dernieres: [...ex].sort((a, b) => b.expense_date.localeCompare(a.expense_date)).slice(0, limit)
         .map((e) => ({ date: e.expense_date, bien: title.get(e.property_id) ?? '?', montant: Number(e.amount), categorie: e.category, fournisseur: e.supplier, libelle: e.label, statut: e.payment_status })),
     };
@@ -408,24 +561,36 @@ export function accountView(rows: Partial<AccountRows>, topic: DataTopic, opts: 
         biens_en_prospection: prospects.length,
       });
     }
-    case 'prospection':
+    case 'prospection': {
+      const projects = projectFigures(figures, prospects as unknown as FigureRows['properties']);
       return out({
         biens_en_prospection: prospects.map((p) => ({
-          nom: p.title, statut: p.status, ville: p.city, type: p.property_type, surface: p.surface, pieces: p.rooms, dpe: p.dpe ?? null, prix_affiche: p.asking_price ?? null,
+          id: p.id, nom: p.title, ...projects.get(p.id), statut: p.status, ville: p.city, type: p.property_type, surface: p.surface, pieces: p.rooms, dpe: p.dpe ?? null, prix_affiche: p.asking_price ?? null,
           offre: p.offer_price ?? null, loyer_estime: p.estimated_rent ?? null, prochaine_action: p.next_action ?? null, relance: p.follow_up_date ?? null, visite: p.visit_at ?? null,
           annonce: p.listing_url ?? null,
         })),
+        calcul: 'résultats avant impôts, d’après la simulation de chaque projet',
       });
+    }
     case 'baux':
       return out({
         baux: leases.map((l) => ({
-          bien: title.get(l.property_id) ?? '?', libelle: l.label, meuble: l.furnished, debut: l.start_date, fin: l.end_date, en_cours: activeLease(l),
+          bail_id: l.id, bien: title.get(l.property_id) ?? '?', libelle: l.label, meuble: l.furnished, debut: l.start_date, fin: l.end_date, en_cours: activeLease(l),
           locataires: tenantNames(l.id), loyer_hc: Number(l.rent_hc), charges: Number(l.charges_amount), depot_de_garantie: Number(l.deposit_amount),
           jour_de_paiement: l.payment_day, revision_irl: l.irl_enabled ?? false, derniere_revision: l.last_revision_on ?? null,
         })),
       });
     case 'loyers':
-      return out(rentStatus());
+      return out({ ...rentStatus(), par_bien: receivedByProperty(figures, period, (id) => round2((rows.expenses ?? [])
+        .filter((e) => e.property_id === id && e.category !== 'loyer' && e.payment_status === 'paye' && e.expense_date >= period.from && e.expense_date <= period.to).reduce((s, e) => s + Number(e.amount), 0))) });
+    case 'quittances':
+      return out(receiptFigures(figures, opts.today, period, names));
+    case 'credits':
+      return out(loanFigures(figures, opts.today));
+    case 'cash_flow':
+      return out(cashflowFigures(figures, opts.today));
+    case 'revisions':
+      return out(revisionFigures(figures, opts.today, names));
     case 'depenses':
       return out(expenseStatus(15));
     case 'documents': {
@@ -459,11 +624,24 @@ export interface AgentDeps {
   readListing: (url: string) => Promise<string>;
   /** Biens détenus du compte (pour contrôler le bien d'une dépense). */
   ownedProperties: () => Promise<{ id: string; title: string }[]>;
+  /** Baux du compte et ce qui peut être préparé pour chacun (quittance, relance, révision). */
+  leases: () => Promise<LeaseState[]>;
+  /** consulter_loyer_de_marche */
+  marketRent: (input: MarketRentInput) => Promise<string>;
+  today: string;
   /** Nombre maximal d'appels au modèle pour une question. */
   maxSteps?: number;
 }
 
-export interface AgentResult { answer: string; proposals: Proposal[]; steps: number; refused?: boolean }
+export interface MarketRentInput { city: string; zip: string; address: string | null; property_type: 'appartement' | 'maison'; surface: number; rooms: number; furnished: boolean; construction_year: number | null }
+
+export interface AgentResult { answer: string; proposals: Proposal[]; /** Boutons vers les écrans concernés. */ links: ScreenLink[]; steps: number; refused?: boolean }
+
+/** Écran proposé d'office quand la réponse vient d'un sujet et ne contient pas de repère. */
+const TOPIC_SCREEN: Record<DataTopic, ScreenKey> = {
+  vue_ensemble: 'accueil', biens: 'biens', prospection: 'projets', baux: 'locataires', loyers: 'loyers', quittances: 'quittances', credits: 'biens', cash_flow: 'biens',
+  revisions: 'locataires', depenses: 'depenses', documents: 'documents',
+};
 
 /** Conversation envoyée par l'application → messages pour le modèle (texte seulement, 12 derniers, alternance garantie). */
 export function chatToMessages(raw: unknown): AgentMessage[] {
@@ -487,6 +665,7 @@ export function chatToMessages(raw: unknown): AgentMessage[] {
 export async function runAgent(history: AgentMessage[], deps: AgentDeps): Promise<AgentResult> {
   const messages = [...history];
   const proposals: Proposal[] = [];
+  const seen: ScreenKey[] = [];
   const max = deps.maxSteps ?? 6;
   let steps = 0;
   let answer = '';
@@ -494,7 +673,7 @@ export async function runAgent(history: AgentMessage[], deps: AgentDeps): Promis
     steps++;
     const res = await deps.call(messages);
     if (res.stop_reason === 'refusal') {
-      return { answer: 'Je ne peux pas répondre à cette demande. Reformulez-la, ou consultez l’aide intégrée.', proposals, steps, refused: true };
+      return { answer: 'Je ne peux pas répondre à cette demande. Reformulez-la, ou consultez l’aide intégrée.', proposals, links: [], steps, refused: true };
     }
     const said = res.content.filter((b) => b.type === 'text' && b.text).map((b) => b.text!.trim()).filter(Boolean).join('\n');
     if (said) answer = said;
@@ -508,6 +687,7 @@ export async function runAgent(history: AgentMessage[], deps: AgentDeps): Promis
       const input = (c.input && typeof c.input === 'object' ? c.input : {}) as Record<string, unknown>;
       try {
         const content = await runTool(c.name as AgentToolName, input, deps, proposals);
+        if (c.name === 'consulter_mes_donnees' && DATA_TOPICS.includes(input.sujet as DataTopic)) seen.unshift(TOPIC_SCREEN[input.sujet as DataTopic]);
         return { type: 'tool_result', tool_use_id: c.id, content };
       } catch (e) {
         return { type: 'tool_result', tool_use_id: c.id, is_error: true, content: e instanceof Error ? e.message : 'Erreur de l’outil.' };
@@ -516,8 +696,11 @@ export async function runAgent(history: AgentMessage[], deps: AgentDeps): Promis
     messages.push({ role: 'user', content: results });
     answer = '';
   }
+  // une fiche à valider porte déjà son bouton : pas d'écran proposé d'office
+  const { text: clean, links } = splitScreens(answer, proposals.length ? [] : seen.slice(0, 1));
+  answer = clean;
   if (!answer) answer = proposals.length ? 'Voici ma proposition : vérifiez-la, puis validez-la.' : 'Je n’ai pas pu terminer la réponse. Reformulez votre question, plus courte.';
-  return { answer, proposals, steps };
+  return { answer, proposals, links, steps };
 }
 
 async function runTool(name: AgentToolName, input: Record<string, unknown>, deps: AgentDeps, proposals: Proposal[]): Promise<string> {
@@ -549,6 +732,28 @@ async function runTool(name: AgentToolName, input: Record<string, unknown>, deps
       const missing = [!p.property_id && 'bien'].filter(Boolean);
       return JSON.stringify({ affichee: true, consigne: 'La dépense est affichée avec un bouton « Ajouter la dépense ». Rien n’est enregistré tant que l’utilisateur ne l’a pas validée.'
         + (missing.length ? ` À compléter par l’utilisateur dans la fiche : ${missing.join(', ')}.` : ''), fiche: p });
+    }
+    case 'preparer_paiement': {
+      if (proposals.filter((p) => p.kind === 'paiement').length >= 5) throw new Error('Cinq paiements au plus par réponse.');
+      const p = sanitizePaymentProposal(input, await deps.leases(), deps.today);
+      if (!p.amount) throw new Error('Fiche non affichée : il manque le montant reçu. Demande-le à l’utilisateur.');
+      if (!proposals.some((x) => x.kind === 'paiement' && x.lease_id === p.lease_id && x.amount === p.amount && x.month === p.month)) proposals.push(p);
+      return JSON.stringify({ affichee: true, consigne: 'Le paiement est affiché avec un bouton « Vérifier et enregistrer ». Rien n’est enregistré tant que l’utilisateur ne l’a pas validé.'
+        + (p.lease_id ? '' : ' Le bail reste à choisir par l’utilisateur.'), fiche: p });
+    }
+    case 'preparer_demarche': {
+      const p = sanitizeStepProposal(input, await deps.leases(), await deps.ownedProperties());
+      if (!proposals.some((x) => x.kind === 'demarche' && x.step === p.step && x.lease_id === p.lease_id && x.month === p.month)) {
+        if (proposals.filter((x) => x.kind === 'demarche').length >= 5) throw new Error('Cinq démarches au plus par réponse.');
+        proposals.push(p);
+      }
+      return JSON.stringify({ affichee: true, consigne: 'La démarche est affichée avec un bouton. Rien n’est émis, envoyé ni enregistré tant que l’utilisateur ne l’a pas validée.', fiche: p });
+    }
+    case 'consulter_loyer_de_marche': {
+      const surface = num(input.surface, 5, 2000);
+      if (!surface) throw new Error('Surface manquante : demande-la à l’utilisateur.');
+      return deps.marketRent({ city: text(input.ville, 120) ?? '', zip: text(input.code_postal, 10) ?? '', address: text(input.adresse, 300), property_type: input.type_bien === 'maison' ? 'maison' : 'appartement',
+        surface, rooms: Math.round(num(input.pieces, 1, 50) ?? 1), furnished: input.meuble === true, construction_year: num(input.annee_construction, 1200, 2100) });
     }
     default:
       throw new Error(`Outil inconnu : ${String(name)}`);

@@ -1,5 +1,5 @@
 /**
- * Propositions de l'assistant IA (bien en prospection, dépense) → lignes à enregistrer, une fois validées par l'utilisateur.
+ * Propositions de l'assistant IA (bien en prospection, dépense, paiement, démarche) → lignes à enregistrer, une fois validées par l'utilisateur.
  * L'enregistrement passe par les mêmes règles que la saisie à la main (droits, limites de la formule, contrôles de la base).
  */
 import type { Expense, Insert, Property } from '../data/types.ts';
@@ -11,6 +11,8 @@ export function proposalNote(p: Proposal, state: 'propose' | 'ajoute' | 'ecarte'
   const status = state === 'ajoute' ? 'ajoutée par l’utilisateur' : state === 'ecarte' ? 'écartée par l’utilisateur' : 'affichée, en attente de validation';
   const what = p.kind === 'bien'
     ? `bien « ${p.title} »`
+    : p.kind === 'paiement' ? `paiement reçu de ${p.amount} €, reçu le ${p.paid_on}, loyer de ${p.month}`
+    : p.kind === 'demarche' ? `démarche « ${p.step} »${p.month ? `, ${p.month}` : ''}`
     : ['dépense', p.amount === null ? null : `de ${p.amount} €`, p.expense_date ? `du ${p.expense_date}` : null, `catégorie ${p.category}`, p.supplier ?? p.label, p.property_title].filter(Boolean).join(', ');
   return `[Fiche ${status} : ${what}]`;
 }
