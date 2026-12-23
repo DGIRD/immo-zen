@@ -24,6 +24,14 @@ export function shouldProposeNewsletter(args: { mode: string; providers?: string
   return (args.now ?? Date.now()) - new Date(args.createdAt).getTime() < RECENT_DAYS * 86_400_000;
 }
 
+/** La proposition de la lettre est-elle affichée (ou sur le point de l'être) ? Les autres sollicitations attendent. */
+export function useNewsletterProposed(): boolean {
+  const { repo, session, data } = useStore();
+  if (!data.settings || !session) return false;
+  const answer = (data.settings.ui_prefs as Record<string, unknown> | undefined)?.newsletter_prompt;
+  return shouldProposeNewsletter({ mode: repo.mode, providers: session.providers, createdAt: session.createdAt, answer, askedOnSignup: askedHere() });
+}
+
 export function NewsletterPrompt() {
   const { repo, session, data, saveSettings, notify } = useStore();
   const [busy, setBusy] = useState(false);

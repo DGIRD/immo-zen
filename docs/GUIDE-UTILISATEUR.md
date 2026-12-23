@@ -176,6 +176,10 @@ Pour chaque bien détenu : locataire actif, « Loué » dès qu'un bail est en c
 
 **Offre Découverte** : gratuite et sans limite de durée, sans carte bancaire (1 bien détenu, 5 biens en prospection, 2 scénarios par bien, 100 Mo de documents). **Essentiel** : 6,90 €/mois ou 69 €/an, jusqu'à 5 biens. **Patrimoine** : 12,90 €/mois ou 129 €/an, biens illimités et cash-flow consolidé. **Pro** : 24,90 €/mois ou 249 €/an, déclaration fiscale et une société incluses. Option société : 4,90 €/mois par structure supplémentaire. Pack fiscal : 49 € pour 12 mois. Offre fondateurs : −30 % à vie sur l'abonnement annuel pour les 300 premiers abonnés.
 
+## Donner votre avis
+
+Après votre première quittance ou votre première simulation chiffrée, le tableau de bord vous propose de partager votre expérience sur Trustpilot. « Donner mon avis » ouvre Trustpilot dans un nouvel onglet ; « Plus tard » repose la question 30 jours après ; « Ne plus demander » la retire définitivement. La demande est la même pour tous et votre réponse suit votre compte sur tous vos appareils.
+
 ## Contacts
 
 Agences, agents, artisans, notaires, banques… avec coordonnées, organisme, secteur, notes, date de relance, biens liés et échanges.

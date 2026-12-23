@@ -13,6 +13,7 @@ import { patrimonyLines, patrimonyTotals } from '../domain/patrimony.ts';
 import { missingFields } from '../domain/personalInfo.ts';
 import { href, navigate } from '../ui/router.ts';
 import { CashChart, cashByMonth } from '../ui/CashChart.tsx';
+import { ReviewPrompt } from '../ui/ReviewPrompt.tsx';
 import { householdLmnp } from '../domain/entities.ts';
 
 const PIPELINE: PropertyStatus[] = ['repere', 'a_contacter', 'informations_demandees', 'visite_a_programmer', 'visite_programmee', 'visite', 'offre_envisagee', 'offre_transmise', 'negociation', 'offre_acceptee', 'sous_compromis'];
@@ -235,6 +236,7 @@ export function DashboardPage() {
               )}
             </Section>
           </div>
+          <ReviewPrompt />
         </div>
       )}
       <PaymentDialog open={!!pay} onClose={() => setPay(null)} leaseId={pay?.leaseId} month={pay?.month} mode="confirmation" />
