@@ -10,11 +10,12 @@
  *  - une relance est re-vérifiée juste avant l'envoi : si la dette est réglée, elle est annulée.
  */
 import { buildReceiptPdf, type ReceiptData } from './receiptPdf.ts';
+import { renderReviewHtml, type ReviewData } from './reviewEmail.ts';
 import { renderWelcomeHtml, type WelcomeData } from './welcomeEmail.ts';
 
 export interface OutboxRow {
   id: string;
-  kind: 'confirmation_paiement' | 'quittance' | 'relance' | 'relance_a_valider' | 'invitation_locataire' | 'contact_site' | 'facture_abonnement' | 'alerte_exploitation' | 'inscription_site' | 'alerte_irl' | 'bienvenue' | 'alerte_bailleur' | 'attestation_assurance' | 'dossier_sci';
+  kind: 'confirmation_paiement' | 'quittance' | 'relance' | 'relance_a_valider' | 'invitation_locataire' | 'contact_site' | 'facture_abonnement' | 'alerte_exploitation' | 'inscription_site' | 'alerte_irl' | 'bienvenue' | 'alerte_bailleur' | 'attestation_assurance' | 'dossier_sci' | 'demande_avis';
   to_emails: string[];
   subject: string;
   body_text: string;
@@ -24,7 +25,7 @@ export interface OutboxRow {
   reply_to?: string | null;
   /** Facture Stripe à joindre (confirmation d'abonnement ou de pack). */
   stripe_invoice_id?: string | null;
-  /** Gabarit HTML illustré (« bienvenue ») et ses données ; sinon, HTML déduit du texte. */
+  /** Gabarit HTML illustré (« bienvenue », « avis ») et ses données ; sinon, HTML déduit du texte. */
   template?: string | null;
   template_data?: unknown;
 }
@@ -111,6 +112,7 @@ export async function buildMessage(row: OutboxRow, deps: Pick<OutboxDeps, 'recei
     try { html = renderWelcomeHtml(row.subject, row.template_data as WelcomeData, logoUrl(deps.appUrl)); }
     catch (e) { deps.log?.('Gabarit de bienvenue inutilisable : version simple envoyée', { id: row.id, error: e instanceof Error ? e.message : String(e) }); }
   }
+  if (row.template === 'avis') html = renderReviewHtml(row.subject, row.template_data as ReviewData); // jamais envoyé sans lien de désinscription
   const m: MailMessage = { to, subject: row.subject, text, html, attachments: [], ...(row.reply_to && EMAIL.test(row.reply_to) ? { replyTo: row.reply_to } : {}) };
   if (row.kind === 'quittance') {
     if (!row.receipt_id) throw new Error('Quittance absente.');
