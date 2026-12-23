@@ -24,17 +24,40 @@ interface Scene {
   /** Hauteur à partir de laquelle commencer la capture de la page (défilement), en pixels de l'application. */
   scrollTo?: string;
   email?: boolean;
+  /** Menu de gauche visible (par défaut masqué, pour garder des textes lisibles en petit). */
+  menu?: boolean;
+  /** Écran de téléphone, présenté dans un cadre de téléphone. */
+  phone?: boolean;
+  /** Document PDF incliné sur le fond, comme une feuille posée. */
+  tilt?: boolean;
 }
-interface Ids { prospect: string; lyon: string; lyonLease: string }
+interface Ids { prospect: string; lyon: string; lyonLease: string; lille: string; lilleLease: string }
 
 const SCENES: Scene[] = [
   { name: 'tableau-de-bord', email: true, title: 'Tout votre parc d’un coup d’œil', subtitle: 'Loyers, cash-flow, impayés et prochaines actions',
-    go: async (p) => { await p.goto('#/'); await p.getByRole('heading', { name: 'Tableau de bord' }).waitFor(); } },
+    menu: true,
+    go: async (p) => { await p.goto('#/'); await p.getByRole('heading', { name: /^Bonjour/ }).waitFor(); } },
+  { name: 'assistant', title: 'Dites-le, l’assistant le prépare', subtitle: 'Loyer reçu, facture, annonce : vous vérifiez, puis vous validez',
+    go: async (p, ids) => {
+      await p.goto('#/');
+      await p.evaluate(([lease, day, month]) => localStorage.setItem('immozen:demo:assistant', JSON.stringify({
+        answer: 'Le loyer en retard de Hugo est prêt à être enregistré. Vérifiez-le, puis validez.', links: [],
+        proposals: [{ kind: 'paiement', lease_id: lease, amount: 630, paid_on: day, month }],
+      })), [ids.lilleLease, today(), previousMonth()] as const);
+      await openAssistant(p);
+      const panel = p.getByRole('dialog', { name: 'Assistant Immo-Zen' });
+      await panel.getByLabel('Votre question').fill('J’ai reçu 630 € de Hugo');
+      await panel.getByLabel('Votre question').press('Enter');
+      await panel.getByRole('group', { name: 'Paiement proposé' }).getByText('630,00').waitFor();
+      await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await panel.getByText('J’ai reçu 630 € de Hugo').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    } },
   { name: 'simulation', email: true, title: 'Chiffrez chaque bien avant l’offre', subtitle: 'Coût total, crédit, cash-flow et rendement',
     go: async (p, ids) => { await p.goto(`#/bien/${ids.prospect}`); await p.getByRole('tab', { name: 'Simulation' }).click(); } },
   { name: 'dossier-banque', title: 'Un dossier prêt pour votre banque', subtitle: 'Chiffres clés, financement et taux d’endettement en PDF',
     go: async (p, ids) => {
       await p.goto(`#/bien/${ids.prospect}/modifier`);
+      await p.getByRole('button', { name: /^Documents/ }).click();
       await p.getByRole('button', { name: 'Dossier banque particulier' }).click();
       const d = p.getByRole('dialog', { name: 'Dossier de financement · particulier' });
       await d.getByLabel('Emprunteur(s)').fill('Alex et Sam Exemple');
@@ -56,11 +79,35 @@ const SCENES: Scene[] = [
     go: async (p, ids) => { await p.goto(`#/baux/${ids.lyonLease}/contrat`); await p.getByRole('heading', { name: 'Contrat de bail' }).waitFor(); } },
   { name: 'loyers', email: true, title: 'Loyers suivis, impayés repérés', subtitle: 'Paiements rapprochés, quittances envoyées seules',
     go: async (p) => { await p.goto('#/loyers'); await p.locator('table.dt-table').first().waitFor(); } },
+  { name: 'quittance', email: true, title: 'Une quittance dès le loyer réglé', subtitle: 'PDF au nom de vos locataires, envoi si vous l’activez', tilt: true,
+    go: async (p, ids) => {
+      await p.goto(`#/baux/${ids.lyonLease}`);
+      await p.getByRole('button', { name: /^Quittance Q-/ }).first().click();
+      const d = p.locator('dialog[open]');
+      const [dl] = await Promise.all([p.waitForEvent('download'), d.getByRole('button', { name: /PDF/ }).first().click()]);
+      const pdf = join(tmp, 'quittance.pdf'); await dl.saveAs(pdf);
+      await d.getByRole('button', { name: 'Fermer' }).first().click();
+      execFileSync('pdftoppm', ['-png', '-r', '150', '-f', '1', '-l', '1', '-singlefile', pdf, join(tmp, 'quittance-p1')]);
+      return join(tmp, 'quittance-p1.png');
+    } },
   { name: 'depenses', email: true, title: 'Les dépenses classées par bien', subtitle: 'Saisie rapide ou import de vos relevés bancaires',
     go: async (p) => { await p.goto('#/depenses'); await p.locator('table.dt-table').first().waitFor(); } },
   { name: 'declaration', email: true, title: 'Votre déclaration, étape par étape', subtitle: 'Points à vérifier, montants case par case selon le régime',
-    go: async (p) => { await p.goto('#/declaration'); await p.getByRole('tab', { name: /Mes chiffres/ }).click(); } },
+    go: async (p) => { await p.goto('#/declaration'); await p.getByLabel('Année des revenus').selectOption(today().slice(0, 4)); await p.getByRole('tab', { name: /Mes chiffres/ }).click(); } },
+  { name: 'comparateur-structures', title: 'LMNP, SCI ou holding ?', subtitle: 'Impôts, effort mensuel et revente comparés avec vos chiffres',
+    go: async (p) => { await p.goto('#/structures?prix=180000&apport=50000&loyer_meuble=13800&loyer_nu=11760&tmi=41&autres_amort=9000&sortie=revente'); await p.getByRole('heading', { name: 'Ensuite' }).waitFor(); }, scrollTo: 'h2:text-is("Résultat")' },
+  { name: 'creer-sci', title: 'Votre SCI, du questionnaire au Kbis', subtitle: 'Statuts, signature, annonce légale et dépôt au même endroit',
+    go: async (p) => { await p.goto('#/creer-sci'); await p.getByRole('navigation', { name: 'Avancement du dossier' }).waitFor(); } },
+  { name: 'telephone', title: 'Tout votre parc dans la poche', subtitle: 'La prochaine action, dès l’ouverture', phone: true,
+    go: async (p) => { await p.goto('#/'); await p.getByRole('heading', { name: /^Bonjour/ }).waitFor(); } },
 ];
+/** Mois précédent, AAAA-MM : celui du loyer impayé dans le parc d'exemple. */
+const previousMonth = () => { const [y, m] = today().split('-').map(Number); return new Date(Date.UTC(y!, m! - 2, 1)).toISOString().slice(0, 7); };
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+async function openAssistant(p: Page) {
+  await p.keyboard.press('Control+k');
+  await p.getByText('Ouvrir l’assistant').first().click();
+}
 
 async function main() {
   const only = process.argv.slice(2);
@@ -73,13 +120,14 @@ async function main() {
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--lang=fr-FR'], env: { ...process.env, LANGUAGE: 'fr', LANG: 'fr_FR.UTF-8' } as Record<string, string> });
 
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
-  const store = await seedDemo(today);
+  const store = await seedDemo(today());
   const db = JSON.parse(store['immozen:demo:v1']!);
   const lyon = db.properties.find((x: { title: string }) => x.title.startsWith('T2 Lyon'));
+  const lille = db.properties.find((x: { title: string }) => x.title.startsWith('Studio Lille'));
   const ids: Ids = {
+    lille: lille.id, lilleLease: db.leases.find((l: { property_id: string }) => l.property_id === lille.id).id,
     prospect: db.properties.find((x: { title: string }) => x.title.startsWith('T2 Paris')).id,
     lyon: lyon.id, lyonLease: db.leases.find((l: { property_id: string }) => l.property_id === lyon.id).id,
   };
@@ -92,6 +140,8 @@ async function main() {
     for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v);
     localStorage.setItem('immozen:vue:mes-biens', 'cartes');
     localStorage.setItem('immozen:demarrage-masque', '1');
+    localStorage.setItem('immozen:accueil-chiffres', '1');
+    localStorage.setItem('immozen:saisie-simple', '0');
     sessionStorage.setItem('seeded', '1');
   }, store);
   const page = await ctx.newPage();
@@ -102,8 +152,12 @@ async function main() {
 
   const frame = await browser.newPage({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 1 });
   for (const s of SCENES.filter((x) => !only.length || only.includes(x.name))) {
+    await page.setViewportSize(s.phone ? { width: 390, height: 844 } : { width: 1100, height: 900 });
+    await page.goto(`?scene=${s.name}`); // chaque scène repart d'un écran neuf (fenêtres et assistant fermés)
     const ready = await s.go(page, ids);
-    await page.addStyleTag({ content: '.sidenav{display:none!important} .topbar .brand,.nav-toggle,.demo-banner{display:none!important} .body{grid-template-columns:1fr!important} .toasts,.toast{display:none!important} *{scroll-behavior:auto!important}' });
+    await page.addStyleTag({ content: '.demo-banner,.toasts,.toast,a[href="#/gestion"]{display:none!important} *{scroll-behavior:auto!important}' });
+    // un seul style par écran : le menu revient pour les scènes qui le montrent
+    await page.evaluate((hide) => { const id = 'captures-menu'; document.getElementById(id)?.remove(); if (!hide) return; const st = document.createElement('style'); st.id = id; st.textContent = '.sidenav{display:none!important} .nav-toggle{display:none!important} .body{grid-template-columns:1fr!important}'; document.head.append(st); }, !s.menu && !s.phone);
     await page.waitForTimeout(600);
     let shot: string;
     let isDoc = false;
@@ -125,8 +179,11 @@ async function main() {
       .win img{display:block;width:1072px}
       .doc{position:absolute;left:150px;top:206px;width:900px;height:760px;background:#fff;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.28);border-radius:6px 6px 0 0}
       .doc img{display:block;width:900px}
-    </style></head><body><h1>${s.title}</h1><p>${s.subtitle}</p>${isDoc
-      ? `<div class="doc"><img src="${base}${img}"></div>`
+      .tilt{left:240px;width:720px;transform:rotate(-1.6deg);transform-origin:top left;top:226px;height:900px}.tilt img{width:720px}
+      .tel{position:absolute;left:420px;top:206px;width:360px;height:760px;box-sizing:border-box;background:#fff;border:9px solid #0f211e;border-radius:44px 44px 0 0;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+      .tel img{display:block;width:342px}
+    </style></head><body><h1>${s.title}</h1><p>${s.subtitle}</p>${s.phone ? `<div class="tel"><img src="${base}${img}"></div>` : isDoc
+      ? `<div class="doc${s.tilt ? ' tilt' : ''}"><img src="${base}${img}"></div>`
       : `<div class="win"><div class="bar"><i></i><i></i><i></i></div><img src="${base}${img}"></div>`}</body></html>`, { waitUntil: 'load' });
     await frame.evaluate(() => document.fonts.ready);
     const png = join(tmp, `${s.name}.png`);
