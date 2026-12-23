@@ -79,7 +79,8 @@ export async function seedDemo(today: string): Promise<Record<string, string>> {
   const prospect = await repo.insert('properties', {
     title: 'T2 Paris 18e, Jules Joffrin', status: 'offre_envisagee', property_type: 'appartement', city: 'Paris', zip: '75018', surface: 38, rooms: 2, dpe: 'D', furnished: true,
     asking_price: 240000, offer_price: 220000, works_budget: 8000, estimated_rent: 1200, property_tax_annual: 650, copro_charges_annual: 1300, pno_annual: 130,
-    next_action: 'Faire l’offre à 220 000 € après la 2e visite', follow_up_date: iso(0, 28),
+    next_action: 'Faire l’offre à 220 000 € après la 2e visite', follow_up_date: today,
+    estimate_low: 214000, estimate_high: 238000, estimate_median: 226000, estimate_on: today, estimate_source: 'Ventes publiques (DVF) autour du bien',
   } as never) as { id: string };
   const inputs: SimulationInputs = { ...DEFAULT_INPUTS, rentMode: 'manuel', surface: 38, askingPrice: 240000, price: 220000, works: 8000, monthlyRent: 1200, downPayment: 70000, pnoAnnual: 130, propertyTaxAnnual: 650, coproChargesAnnual: 1300, coproRecoverableAnnual: 600, chargesProvisionMonthly: 70, vacancyAnnual: 575 };
   const out = simulate(inputs);
