@@ -7,7 +7,7 @@ Le bouton **? Assistant** (en haut) ouvre l'assistant d'Immo-Zen.
 - **Sans clé d'API** (ou en mode démonstration) : il répond à partir de l'aide intégrée (questions proposées selon la rubrique, étapes, boutons pour s'y rendre).
 - **Avec l'assistant IA** (API Claude, [MISE-EN-SERVICE](MISE-EN-SERVICE.md) §7) : il répond aux questions formulées librement, tient compte de la conversation et :
   - répond sur **vos données** (lecture seule) : biens détenus et en prospection, baux et locataires, loyers appelés, encaissés et impayés, dépenses par catégorie et par bien, documents rangés (« Quels loyers restent impayés ? », « Combien ai-je dépensé en 2026 pour le studio ? ») ;
-  - **prépare un bien en prospection** à partir d'un lien d'annonce (lu comme dans « Ajouter depuis une annonce ») ou d'une description : une fiche s'affiche, **Ajouter à ma prospection** la crée (statut « Repéré »), **Lire l'annonce dans la fiche** ouvre la fiche complète remplie depuis l'annonce ;
+  - **prépare un projet d'achat** à partir d'un lien d'annonce (lu comme dans « Ajouter depuis une annonce ») ou d'une description : une fiche s'affiche, **Ajouter à mes projets d'achat** la crée (statut « Repéré »), **Lire l'annonce dans la fiche** ouvre la fiche complète remplie depuis l'annonce ;
   - **prépare une dépense** décrite en quelques mots (« 189 € de serrurier le 2 décembre pour le F3 ») : bien, date, montant, catégorie et paiement restent modifiables avant **Ajouter la dépense** ;
   - **📎 Joindre une facture** (photo ou PDF, plusieurs à la fois) ouvre la lecture des tickets et factures : la dépense est préparée, rattachée au bien reconnu par l'adresse, et le justificatif rangé dans Documents après **Créer**.
 
@@ -19,7 +19,19 @@ Utilisez le même e-mail et le même mot de passe qu'avec l'ancienne version : v
 
 L'indicateur en haut à droite montre l'état : *Synchronisé*, *Enregistrement…*, *Hors connexion* ou *Erreur*. Cliquez dessus pour resynchroniser. Hors connexion, vous consultez la dernière version chargée mais ne pouvez rien modifier.
 
-## Prospection
+## Le menu
+
+Cinq entrées, dix pages :
+
+- **Accueil** : ce qui est à faire et les chiffres clés.
+- **Mes biens** : Biens détenus, Projets d'achat (la prospection), Sociétés (avec Choisir la structure et Créer une SCI), Documents (avec Signatures).
+- **Locataires** : Locataires et baux, Candidatures.
+- **Loyers et dépenses** : Loyers et paiements, Dépenses.
+- **Impôts** : Déclaration fiscale.
+
+Le menu de votre nom, en haut à droite, ouvre Mon compte, l'abonnement, les Contacts, les Paramètres et le thème.
+
+## Projets d'achat (prospection)
 
 **Une seule fiche, un seul écran** : « Ajouter un bien » ouvre le simulateur, qui regroupe tout : le bien (titre, statut, adresse, type, pièces, DPE, lien de l'annonce), l'**estimation du prix** (ventes DVF), le **suivi** (agence, agent — créables sur place —, prochaine action, date de relance, visite, commentaires, points de vigilance) et la simulation (prix, surface, travaux, loyer, financement, charges). Enregistrer crée le bien en prospection et son scénario. Sur la fiche, **Modifier la fiche et la simulation** rouvre ce même écran : il n'existe plus de second formulaire. Titre obligatoire, le reste au fil de l'eau.
 
@@ -27,13 +39,13 @@ La prospection et le simulateur ne concernent que la recherche de nouveaux biens
 
 ### Estimation du prix (DVF)
 
-« Estimer avec les ventes DVF » calcule une fourchette à partir des ventes publiques « Demandes de valeurs foncières » (DGFiP / Etalab) des trois dernières années publiées dans la commune : ventes d'un seul appartement ou d'une seule maison, les plus proches de l'adresse (rayon élargi de 300 m à 2 km jusqu'à au moins 16 ventes), surfaces de moitié au double de celle du bien, valeurs extrêmes écartées. Fourchette = 1er et 3e quartiles du prix au m² × surface. Il faut le type, la surface et l'adresse (au moins code postal et ville). Les ventes retenues sont consultables ; la fourchette peut aussi être saisie à la main. Le tableau Prospection affiche l'estimation et l'écart entre le prix proposé et l'estimation médiane. Les données publiées s'arrêtent fin 2025 et ne sont pas indexées : c'est un repère, pas une expertise.
+« Estimer avec les ventes DVF » calcule une fourchette à partir des ventes publiques « Demandes de valeurs foncières » (DGFiP / Etalab) des trois dernières années publiées dans la commune : ventes d'un seul appartement ou d'une seule maison, les plus proches de l'adresse (rayon élargi de 300 m à 2 km jusqu'à au moins 16 ventes), surfaces de moitié au double de celle du bien, valeurs extrêmes écartées. Fourchette = 1er et 3e quartiles du prix au m² × surface. Il faut le type, la surface et l'adresse (au moins code postal et ville). Les ventes retenues sont consultables ; la fourchette peut aussi être saisie à la main. Le tableau Projets d'achat affiche l'estimation et l'écart entre le prix proposé et l'estimation médiane. Les données publiées s'arrêtent fin 2025 et ne sont pas indexées : c'est un repère, pas une expertise.
 
 Le tableau se recherche, se trie (clic sur un en-tête), se filtre (en cours, refusés, archivés, statut précis, relances dues), se pagine. **Colonnes** choisit les colonnes affichées (mémorisé sur l'appareil). Cochez des lignes pour changer leur statut, les comparer (2 à 4) ou les exporter. Le menu « ⋯ » de chaque ligne : ouvrir, modifier la fiche et la simulation, dupliquer, marquer comme acquis, archiver, supprimer.
 
 La **fiche** regroupe caractéristiques, éléments de vigilance, commentaires, simulations, historique et échanges (appel, e-mail, visite… avec le contact concerné), tâches à échéance.
 
-**Ajouter un bien depuis une annonce** : dans Prospection, « Ajouter depuis une annonce » demande le lien de l'annonce, puis ouvre une nouvelle fiche déjà remplie (titre, type, prix FAI, surface, pièces, adresse, DPE, charges, taxe foncière, honoraires). Le loyer de marché et l'estimation se calculent ensuite comme pour une saisie à la main. Vérifiez chaque valeur : une annonce peut être incomplète ou ancienne. Sur une fiche existante, « Remplir depuis l'annonce » propose les valeurs trouvées, avec la valeur actuelle en regard, et rien n'est remplacé sans être coché.
+**Ajouter un bien depuis une annonce** : dans Projets d'achat, « Ajouter depuis une annonce » demande le lien de l'annonce, puis ouvre une nouvelle fiche déjà remplie (titre, type, prix affiché, surface, pièces, adresse, DPE, charges, taxe foncière, honoraires). Le loyer de marché et l'estimation se calculent ensuite comme pour une saisie à la main. Vérifiez chaque valeur : une annonce peut être incomplète ou ancienne. Sur une fiche existante, « Remplir depuis l'annonce » propose les valeurs trouvées, avec la valeur actuelle en regard, et rien n'est remplacé sans être coché.
 
 Immo-Zen lit les données de la page, puis, si des informations clés manquent, une **lecture assistée** (IA) complète ce qui manque : ces valeurs portent la mention « IA ». Chaque lecture compte dans le quota quotidien de l'assistant.
 
@@ -49,25 +61,25 @@ Bouton **Marquer comme acquis** (ou statut « Acquis »). Après confirmation, l
 
 Dans la fiche d'un bien (prospection ou Mes biens), commencez à taper l'adresse : des suggestions de la Base Adresse Nationale s'affichent ; en choisir une remplit le code postal et la ville. Un code postal saisi seul propose sa ou ses communes. Sans connexion au service, la saisie manuelle reste possible.
 
-## Mes biens
+## Biens détenus
 
-Les biens détenus, acquis depuis la prospection ou ajoutés directement (**Ajouter un bien détenu**) : mode de détention, régime fiscal renseigné, date et coût d'acquisition, occupation, loyer et provision, et **charges annuelles** (taxe foncière, copropriété, assurance PNO, gestion locative, GLI, autres) avec leur total. **Estimation du prix actuel** : une fourchette (calcul DVF ou saisie manuelle) remplace les prix affiché et proposé de la prospection ; le tableau Mes biens peut afficher la plus-value latente (estimation médiane − coût d'acquisition, avant impôts et frais de vente). Section **Crédit** : montant, taux, durée, date de première échéance, assurance (€/mois) ; la mensualité est calculée, ou saisie si vous la connaissez. Le bouton « Reprendre le crédit de la simulation » recopie le crédit du scénario figé à l'acquisition. Le **cash-flow prévisionnel** du bien (fiche, tableau Mes biens, tableau de bord) = loyer charges comprises (celui du bail en cours, sinon le loyer saisi) − charges annuelles / 12 − mensualité de crédit, avant impôts. Sans loyer ni charge saisis, il reprend la simulation principale. Voir plus bas « Mes biens » pour le suivi locatif.
+Les biens détenus, acquis depuis la prospection ou ajoutés directement (**Ajouter un bien détenu**) : mode de détention, régime fiscal renseigné, date et coût d'acquisition, occupation, loyer et provision, et **charges annuelles** (taxe foncière, copropriété, assurance du propriétaire, gestion locative, assurance loyers impayés, autres) avec leur total. **Estimation du prix actuel** : une fourchette (calcul DVF ou saisie manuelle) remplace les prix affiché et proposé de la prospection ; le tableau Mes biens peut afficher la plus-value latente (estimation médiane − coût d'acquisition, avant impôts et frais de vente). Section **Crédit** : montant, taux, durée, date de première échéance, assurance (€/mois) ; la mensualité est calculée, ou saisie si vous la connaissez. Le bouton « Reprendre le crédit de la simulation » recopie le crédit du scénario figé à l'acquisition. Le **cash-flow prévisionnel** du bien (fiche, tableau Mes biens, tableau de bord) = loyer charges comprises (celui du bail en cours, sinon le loyer saisi) − charges annuelles / 12 − mensualité de crédit, avant impôts. Sans loyer ni charge saisis, il reprend la simulation principale. Voir plus bas « Mes biens » pour le suivi locatif.
 
 ## Simulateur
 
 Accessible seul ou depuis un bien en prospection ; seuls les biens en prospection y sont proposés. **Le simulateur alimente la prospection** : une simulation enregistrée sans bien choisi crée un bien « Repéré » (donnez-lui un titre), avec les prix, la surface, les travaux et le loyer simulés ; pour un bien déjà en prospection, le scénario principal met à jour ces valeurs sur sa fiche. Les résultats se mettent à jour à chaque saisie. Indiquez si le prix inclut les honoraires d'agence pour éviter de les compter deux fois. Enregistrez plusieurs scénarios par bien ; le premier devient le **scénario principal** (modifiable dans l'onglet Simulations de la fiche), utilisé dans les tableaux et la comparaison. Le tableau d'amortissement s'affiche par année ou par mois et s'exporte en Excel. « Méthode de calcul » détaille les formules. Les valeurs par défaut se règlent dans **Paramètres**.
 
-Le **prix de présentation FAI** permet de calculer la négociation (en euros et en %) par rapport au prix proposé, frais d'agence compris. Le **loyer hors charges** se calcule à partir de la surface et d'un loyer au m² **bas** ou **haut** (sélecteur), ou se saisit librement ; le **loyer charges comprises** y ajoute la provision. En saisissant les charges de copropriété, la part récupérable et la provision sont proposées à 80 % (arrondies à l'euro supérieur) et restent modifiables. L'assurance PNO est proposée à 99 € par an. Le **cash-flow** n'est simulé qu'une fois le loyer connu (loyer au m² et surface, ou loyer saisi) : sans loyer, il s'affiche « — » au lieu d'un montant négatif fait des seules charges.
+Le **prix affiché, frais d'agence inclus**, permet de calculer la négociation (en euros et en %) par rapport au prix proposé, frais d'agence compris. Le **loyer hors charges** se calcule à partir de la surface et d'un loyer au m² **bas** ou **haut** (sélecteur), ou se saisit librement ; le **loyer charges comprises** y ajoute la provision. En saisissant les charges de copropriété, la part récupérable et la provision sont proposées à 80 % (arrondies à l'euro supérieur) et restent modifiables. L'assurance PNO est proposée à 99 € par an. Le **cash-flow** n'est simulé qu'une fois le loyer connu (loyer au m² et surface, ou loyer saisi) : sans loyer, il s'affiche « — » au lieu d'un montant négatif fait des seules charges.
 
 Les résultats sont avant impôts et ne constituent pas un conseil financier.
 
 ## Locataires et baux
 
-**Nouveau bail** : choisissez un bien détenu, cochez le ou les titulaires (ou créez-les), indiquez les dates, le loyer hors charges, la provision ou le forfait de charges, le jour de paiement et le dépôt de garantie. Une ligne mensuelle est créée pour chaque mois passé (depuis le début du bail, ou depuis la date choisie dans **Paramètres → Gestion locative**), puis une nouvelle ligne le 1er de chaque mois.
+**Nouveau bail** : choisissez un bien détenu, cochez le ou les locataires (ou créez-les), indiquez les dates, le loyer hors charges, la provision ou le forfait de charges, le jour de paiement et le dépôt de garantie. Une ligne mensuelle est créée pour chaque mois passé (depuis le début du bail, ou depuis la date choisie dans **Paramètres → Gestion locative**), puis une nouvelle ligne le 1er de chaque mois.
 
-Colocation : **bail solidaire** (plusieurs titulaires sur un même bail, une seule ligne par mois, les virements des colocataires s'additionnent) ou **baux distincts** (un bail par colocataire, une ligne par mois et par bail) ; un logement peut porter plusieurs baux en même temps. Au départ d'un colocataire, indiquez sa date de départ dans l'onglet Titulaires. Au départ du locataire, renseignez la fin du bail : les échéances suivantes non réglées sont annulées. Un nouveau bail peut ensuite être créé pour le même bien ; l'historique des anciens baux reste consultable.
+Colocation : **bail solidaire** (plusieurs locataires sur un même bail, une seule ligne par mois, les virements des colocataires s'additionnent) ou **baux distincts** (un bail par colocataire, une ligne par mois et par bail) ; un logement peut porter plusieurs baux en même temps. Au départ d'un colocataire, indiquez sa date de départ dans l'onglet Locataires. Au départ du locataire, renseignez la fin du bail : les échéances suivantes non réglées sont annulées. Un nouveau bail peut ensuite être créé pour le même bien ; l'historique des anciens baux reste consultable.
 
-La fiche du bail regroupe ses lignes mensuelles (paiements, quittances et reçus), relances, dépôt de garantie, titulaires et documents. Pour un bail terminé, le **solde de sortie** rapproche le reste dû du dépôt de garantie détenu.
+La fiche du bail regroupe ses lignes mensuelles (paiements, quittances et reçus), relances, dépôt de garantie, locataires et documents. Pour un bail terminé, le **solde de sortie** rapproche le reste dû du dépôt de garantie détenu.
 
 ### Contrat de bail
 
@@ -81,7 +93,7 @@ Loyer, charges, dépôt, dates et révision IRL viennent du bail ; nom et adress
 
 Chaque locataire peut consulter en ligne, en lecture seule, son logement, ses quittances et reçus (PDF) et les documents que vous partagez.
 1. Renseignez son adresse e-mail (fiche locataire).
-2. **Inviter à l'espace locataire** (liste des locataires, menu « ⋯ », ou onglet Titulaires du bail) : un e-mail lui envoie un lien valable 30 jours, utilisable uniquement avec son adresse e-mail. Le lien et le code s'affichent aussi pour lui être transmis autrement.
+2. **Inviter à l'espace locataire** (liste des locataires, menu « ⋯ », ou onglet Locataires du bail) : un e-mail lui envoie un lien valable 30 jours, utilisable uniquement avec son adresse e-mail. Le lien et le code s'affichent aussi pour lui être transmis autrement.
 3. Il crée son compte (ou se connecte) avec cette adresse : son espace s'ouvre.
 
 Partage d'un document : case « Visible dans l'espace locataire » à l'ajout, ou menu « ⋯ » → Partager avec le locataire (document rattaché à son bail). **Aperçu de l'espace locataire** montre exactement ce qu'il voit. **Révoquer l'accès** le ferme immédiatement ; une nouvelle invitation le rouvre. Le locataire ne voit ni vos autres biens, ni vos dépenses, ni les documents non partagés.
@@ -168,13 +180,13 @@ Ajout et suppression rapides : la ligne au-dessus du tableau ajoute une dépense
 
 PDF, images, Word, Excel ou texte, 20 Mo maximum, rattachés à un bien, un bail ou une dépense. Ils sont privés : chaque ouverture passe par un lien valable 60 secondes. Un document rattaché à un bail peut être partagé avec le locataire (colonne « Espace locataire »). Supprimer un document supprime aussi le fichier.
 
-## Mes biens
+## Biens détenus
 
 Pour chaque bien détenu : locataire actif, « Loué » dès qu'un bail est en cours, loyers encaissés et dépenses payées depuis le 1er janvier, solde locatif et cash-flow réel (encaissements − dépenses payées, avant impôts, hors dépôt de garantie).
 
 ## Mon abonnement
 
-**Offre Découverte** : gratuite et sans limite de durée, sans carte bancaire (1 bien détenu, 5 biens en prospection, 2 scénarios par bien, 100 Mo de documents). **Essentiel** : 6,90 €/mois ou 69 €/an, jusqu'à 5 biens. **Patrimoine** : 12,90 €/mois ou 129 €/an, biens illimités et cash-flow consolidé. **Pro** : 24,90 €/mois ou 249 €/an, déclaration fiscale et une société incluses. Option société : 4,90 €/mois par structure supplémentaire. Pack fiscal : 49 € pour 12 mois. Offre fondateurs : −30 % à vie sur l'abonnement annuel pour les 300 premiers abonnés.
+**Offre Découverte** : gratuite et sans limite de durée, sans carte bancaire (1 bien détenu, 5 projets d'achat, 100 Mo de documents). **Essentiel** : 6,90 €/mois ou 69 €/an, jusqu'à 5 biens. **Patrimoine** : 12,90 €/mois ou 129 €/an, biens illimités et cash-flow consolidé. **Pro** : 24,90 €/mois ou 249 €/an, déclaration fiscale et une société incluses. Option société : 4,90 €/mois par structure supplémentaire. Pack fiscal : 49 € pour 12 mois. Offre fondateurs : −30 % à vie sur l'abonnement annuel pour les 300 premiers abonnés.
 
 ## Donner votre avis
 
@@ -182,7 +194,7 @@ Après votre première quittance ou votre première simulation chiffrée, le tab
 
 ## Contacts
 
-Agences, agents, artisans, notaires, banques… avec coordonnées, organisme, secteur, notes, date de relance, biens liés et échanges.
+Menu de votre nom, en haut à droite. Agences, agents, artisans, notaires, banques… avec coordonnées, organisme, secteur, notes, date de relance, biens liés et échanges.
 
 ## Sauvegarde, export, import
 

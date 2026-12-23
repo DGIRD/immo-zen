@@ -65,7 +65,7 @@ export const MANDATE_STATUS_LABELS: Record<MandateStatus, string> = { brouillon:
 export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
   recue: 'Reçue', incomplete: 'Incomplète', refusee: 'Refusée', prevalidee: 'Prévalidée', retenue: 'Retenue',
 };
-export const GUARANTEE_LABELS: Record<Guarantee, string> = { aucune: 'Aucune', visale: 'Visale', garant: 'Garant physique', gli: 'Éligible GLI' };
+export const GUARANTEE_LABELS: Record<Guarantee, string> = { aucune: 'Aucune', visale: 'Visale', garant: 'Garant physique', gli: 'Éligible à l’assurance loyers impayés' };
 export const REQUEST_KIND_LABELS: Record<RequestKind, string> = {
   documents_paiements: 'Documents et paiements', administratif: 'Demande administrative', technique: 'Intervention technique',
 };
@@ -107,7 +107,7 @@ export function mandateErrors(m: MandateInput): Partial<Record<'mandant_name' | 
   if (m.mandant_company_id && !/^\d{9}$/.test(m.mandant_company_id)) e.mandant_company_id = 'Le SIREN compte 9 chiffres.';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(m.start_date)) e.start_date = 'Date de prise d’effet requise.';
   if (m.status === 'resilie' && !m.terminated_on) e.terminated_on = 'Date de résiliation requise.';
-  if (m.fee_gestion_pct > 0.3 || m.fee_location_pct > 2 || m.fee_gli_pct > 0.1) e.fees = 'Taux d’honoraires hors des limites (gestion ≤ 30 %, location ≤ 200 %, GLI ≤ 10 %).';
+  if (m.fee_gestion_pct > 0.3 || m.fee_location_pct > 2 || m.fee_gli_pct > 0.1) e.fees = 'Taux d’honoraires hors des limites (gestion ≤ 30 %, location ≤ 200 %, assurance loyers impayés ≤ 10 %).';
   if (!m.mission_location && !m.mission_gestion) e.fees = 'Cochez au moins la mise en location ou la gestion.';
   return e;
 }

@@ -1123,6 +1123,12 @@ h1 .info-tip, h2 .info-tip, h3 .info-tip { margin-left: .5rem; }
 .section-tabs a { border-bottom: 2px solid transparent; padding: .6rem .8rem; color: var(--ink-soft); font-weight: 600; white-space: nowrap; text-decoration: none; }
 .section-tabs a:hover { color: var(--ink); }
 .section-tabs a.active { color: var(--sapin); border-bottom-color: var(--sapin); }
+/* pages rattachées à un onglet (Sociétés, Documents) */
+.sub-tabs { display: flex; gap: .4rem; margin: 0 0 1rem; overflow-x: auto; scrollbar-width: none; }
+.sub-tabs::-webkit-scrollbar { display: none; }
+.sub-tabs a { padding: .35rem .75rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-soft); font-size: .88rem; white-space: nowrap; text-decoration: none; }
+.sub-tabs a:hover { color: var(--ink); }
+.sub-tabs a.active { color: var(--sapin); border-color: var(--sapin); font-weight: 600; }
 
 /* ---------- ergonomie des pages (05/12/2026) */
 .export-row.menu { position: relative; display: inline-flex; margin-top: .75rem; }

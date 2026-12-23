@@ -29,7 +29,7 @@ export function LeasesPage({ tab: initialTab }: { tab?: 'baux' | 'locataires' })
   const owned = data.properties.filter((p) => p.status === 'acquis' && (p.usage ?? 'locatif') === 'locatif');
   return (
     <>
-      <PageHeader title="Locataires et baux" subtitle="Baux successifs de vos biens détenus, titulaires, colocations et périodes sans occupation."
+      <PageHeader title="Locataires et baux" subtitle="Baux successifs de vos biens détenus, locataires, colocations et périodes sans occupation."
         actions={tab === 'baux'
           ? <Button variant="primary" disabled={!owned.length} title={owned.length ? undefined : 'Ajoutez d’abord un bien dans Mes biens'} onClick={() => navigate('/baux/nouveau')}>Nouveau bail</Button>
           : <Button variant="primary" onClick={() => setTenantEdit('new')}>Nouveau locataire</Button>} />
@@ -238,7 +238,7 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
     for (const k of ['rent_hc', 'charges_amount', 'deposit_amount'] as const) if (!(Number.isFinite(d[k]) && (d[k] as number) >= 0)) e[k] = 'Montant positif attendu.';
     if (!(Number.isInteger(d.payment_day) && d.payment_day! >= 1 && d.payment_day! <= 28)) e.payment_day = 'Jour entre 1 et 28.';
     if (!(Number.isInteger(d.reminder_delay_days) && d.reminder_delay_days! >= 1 && d.reminder_delay_days! <= 90)) e.reminder_delay_days = 'Entre 1 et 90 jours.';
-    if (!tenantIds.length) e.tenants = 'Ajoutez au moins un titulaire.';
+    if (!tenantIds.length) e.tenants = 'Ajoutez au moins un locataire.';
     // plafonds légaux (loi du 6 juillet 1989) contrôlés dès la saisie, pas seulement à l'édition du contrat
     const legal = leaseFormIssues(d, tenantIds.length);
     if (legal.deposit_amount && !e.deposit_amount) e.deposit_amount = legal.deposit_amount;
@@ -335,7 +335,7 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
       )}
       {Object.keys(errors).length > 0 && <p className="form-error" role="alert">Corrigez les champs signalés.</p>}
 
-      {show(0) && <Section title="Bien et titulaires">
+      {show(0) && <Section title="Bien et locataires">
         <div className="grid">
           <Select label="Bien" wide value={d.property_id ?? null} error={errors.property_id} allowEmpty="Choisir…"
             onChange={(v) => {
@@ -347,7 +347,7 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
           <TextInput label="Libellé (facultatif)" value={d.label} onChange={(v) => set('label', v)} maxLength={120} placeholder="Ex. Chambre 2 en colocation" />
         </div>
         <div className="tenant-picker">
-          <p className="label">Titulaire(s) du bail{errors.tenants && <span className="field-error"> – {errors.tenants}</span>}</p>
+          <p className="label">Locataire(s) du bail{errors.tenants && <span className="field-error"> – {errors.tenants}</span>}</p>
           {tenantsList.length === 0 && <p className="muted small">Aucun locataire enregistré.</p>}
           <div className="chips">
             {tenantsList.map((t) => (
@@ -358,7 +358,7 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
             ))}
             <Button size="sm" onClick={() => setNewTenant(true)}>+ Nouveau locataire</Button>
           </div>
-          <p className="muted small">Colocation : cochez plusieurs titulaires sur un même bail, ou créez un bail par chambre.</p>
+          <p className="muted small">Colocation : cochez plusieurs locataires sur un même bail, ou créez un bail par chambre.</p>
         </div>
       </Section>}
 

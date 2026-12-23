@@ -2,7 +2,7 @@ import { NotAvailable, PageHeader, Section } from '../ui/components.tsx';
 import type { NavItem } from '../ui/Layout.tsx';
 
 const CONTENT: Record<string, string[]> = {
-  locataires: ['Fiches locataires et titulaires du bail, colocations', 'Baux successifs : dates, location vide ou meublée, loyer hors charges, provisions', 'Dépôt de garantie suivi à part des loyers', 'Changements de locataire et périodes sans occupation'],
+  locataires: ['Fiches des locataires du bail, colocations', 'Baux successifs : dates, location vide ou meublée, loyer hors charges, provisions', 'Dépôt de garantie suivi à part des loyers', 'Changements de locataire et périodes sans occupation'],
   loyers: ['Échéances mensuelles générées depuis le bail', 'Paiements multiples, partiels, trop-perçus ; solde calculé uniquement depuis les mouvements', 'Confirmation mensuelle par e-mail au propriétaire (l’absence de réponse ne vaut jamais paiement)', 'Quittances PDF pour les seules périodes intégralement réglées, relances d’impayés avec aperçu'],
   depenses: ['Dépenses par bien : copropriété, taxe foncière, assurances, intérêts, travaux, mobilier, entretien, gestion', 'Justificatif, part récupérable, statut de paiement', 'Distinction trésorerie, charges, immobilisations et remboursement de capital'],
   documents: ['Stockage privé par bien, bail ou dépense', 'Classement, recherche, téléchargement par lien temporaire sécurisé', 'Contrôle des types et des tailles, politique de suppression'],

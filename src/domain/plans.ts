@@ -125,7 +125,7 @@ export function planViolation(plan: PlanInfo | null | undefined, data: Snapshot,
         owned++;
       } else if (rentalOwned(after)) owned++;
       if (countsAsProspect(st) && !countsAsProspect(before?.status as string)) {
-        if (l.prospects !== null && prospects >= l.prospects) return refusal(plan, `${l.prospects} biens en prospection au plus (hors biens archivés, refusés ou abandonnés)`);
+        if (l.prospects !== null && prospects >= l.prospects) return refusal(plan, `${l.prospects} projets d’achat au plus (hors biens archivés, refusés ou abandonnés)`);
         prospects++;
       } else if (countsAsProspect(st)) prospects++;
     }

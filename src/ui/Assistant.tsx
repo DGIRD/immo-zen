@@ -45,8 +45,8 @@ function Rich({ text }: { text: string }) {
 }
 
 const PAGE_LABELS: Record<string, string> = {
-  dashboard: 'Tableau de bord', prospection: 'Prospection', structures: 'Choisir la structure', 'creer-sci': 'Créer une SCI', societes: 'Sociétés et indivisions',
-  candidatures: 'Candidatures', signatures: 'Signatures', gestion: 'Gestion déléguée', simulateur: 'Simulateur', biens: 'Mes biens', locataires: 'Locataires et baux',
+  dashboard: 'Accueil', prospection: 'Projets d’achat', structures: 'Choisir la structure', 'creer-sci': 'Créer une SCI', societes: 'Sociétés et indivisions',
+  candidatures: 'Candidatures', signatures: 'Signatures', gestion: 'Gestion déléguée', simulateur: 'Simulateur', biens: 'Biens détenus', locataires: 'Locataires et baux',
   loyers: 'Loyers et paiements', depenses: 'Dépenses', contacts: 'Contacts', documents: 'Documents', fiscal: 'Déclaration fiscale',
   abonnement: 'Mon abonnement', compte: 'Mon compte', parametres: 'Paramètres', admin: 'Administration',
 };
@@ -54,7 +54,7 @@ const PAGE_LABELS: Record<string, string> = {
 /** Questions sur les données du compte, proposées quand l'assistant IA répond. */
 const DATA_QUESTIONS: Record<string, string> = {
   dashboard: 'Où en sont mes loyers ce mois-ci ?', loyers: 'Quels loyers restent impayés ?', depenses: 'Combien ai-je dépensé cette année, par bien ?',
-  prospection: 'Résume les biens que je suis en prospection', biens: 'Quels baux arrivent à échéance ?', locataires: 'Quels baux arrivent à échéance ?',
+  prospection: 'Résume mes projets d’achat', biens: 'Quels baux arrivent à échéance ?', locataires: 'Quels baux arrivent à échéance ?',
 };
 
 function suggestions(page: string, ia = false): string[] {
@@ -156,7 +156,7 @@ function AssistantPanel({ page, onClose }: { page: string; onClose: () => void }
       <div className="assistant-body" aria-live="polite">
         <div className="assistant-msg bot">
           <p>{ia
-            ? 'Bonjour ! Je réponds à vos questions sur Immo-Zen et sur vos biens, loyers et dépenses. Je peux aussi préparer l’ajout d’un bien en prospection (collez le lien de l’annonce) ou d’une dépense (joignez la facture). Posez votre question ou choisissez :'
+            ? 'Bonjour ! Je réponds à vos questions sur Immo-Zen et sur vos biens, loyers et dépenses. Je peux aussi préparer l’ajout d’un projet d’achat (collez le lien de l’annonce) ou d’une dépense (joignez la facture). Posez votre question ou choisissez :'
             : 'Bonjour ! Je vous explique le fonctionnement d’Immo-Zen. Posez votre question ou choisissez :'}</p>
           <div className="assistant-chips">{suggestions(page, ia).map((q) => <button key={q} type="button" className="chip" onClick={() => void ask(q)}>{q}</button>)}</div>
         </div>
@@ -197,7 +197,7 @@ function AssistantPanel({ page, onClose }: { page: string; onClose: () => void }
   );
 }
 
-/** Bien proposé par l'assistant : « Ajouter à ma prospection » crée la fiche ; le lien d'annonce peut aussi être lu dans la fiche. */
+/** Bien proposé par l'assistant : « Ajouter à mes projets d’achat » crée la fiche ; le lien d'annonce peut aussi être lu dans la fiche. */
 function PropertyCard({ card, onChange, onClose }: { card: Card & { p: PropertyProposal }; onChange: (patch: Partial<Card>, say?: string) => void; onClose: () => void }) {
   const store = useStore();
   const [busy, setBusy] = useState(false);
@@ -209,21 +209,21 @@ function PropertyCard({ card, onChange, onClose }: { card: Card & { p: PropertyP
     try {
       const row = await store.create('properties', propertyFromProposal(p));
       if (row) {
-        store.notify(`« ${row.title} » ajouté à la prospection (${STATUS_LABELS.repere}).`);
-        onChange({ state: 'ajoute', createdId: row.id }, `Bien « ${row.title} » ajouté à la prospection par l’utilisateur.`);
+        store.notify(`« ${row.title} » ajouté à vos projets d’achat (${STATUS_LABELS.repere}).`);
+        onChange({ state: 'ajoute', createdId: row.id }, `Bien « ${row.title} » ajouté aux projets d’achat par l’utilisateur.`);
       }
     } finally { setBusy(false); }
   }
   return (
     <div className="assistant-card" role="group" aria-label={`Bien proposé : ${p.title}`}>
-      <p className="assistant-card-kind">Bien à ajouter en prospection</p>
+      <p className="assistant-card-kind">Projet d’achat à ajouter</p>
       <p><strong>{p.title}</strong></p>
       {facts && <p className="small">{facts}</p>}
       {(p.asking_price || p.estimated_rent) && <p className="small">{[p.asking_price ? `Prix ${money(p.asking_price)}` : null, p.estimated_rent ? `loyer estimé ${money(p.estimated_rent)} / mois` : null].filter(Boolean).join(' · ')}</p>}
       {p.comments && <p className="small muted">{p.comments}</p>}
       {card.state === 'propose' && (
         <div className="assistant-chips">
-          <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void add()}>{busy ? 'Ajout…' : 'Ajouter à ma prospection'}</button>
+          <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void add()}>{busy ? 'Ajout…' : 'Ajouter à mes projets d’achat'}</button>
           {p.listing_url && <button type="button" className="btn btn-secondary btn-sm" onClick={() => { onClose(); navigate(`/bien/nouveau?annonce=${encodeURIComponent(p.listing_url!)}`); }}>Lire l’annonce dans la fiche</button>}
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange({ state: 'ecarte' }, 'Proposition de bien écartée par l’utilisateur.')}>Écarter</button>
         </div>

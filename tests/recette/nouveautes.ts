@@ -80,7 +80,7 @@ async function main() {
     assert.match(h, /Bien démarrer \(\d\/5\)/);
     const links = await sec.locator('li a').count();
     await sec.getByRole('button', { name: 'Masquer' }).click();
-    await page.reload(); await page.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
+    await page.reload(); await page.getByRole('heading', { name: 'Accueil' }).waitFor();
     assert.equal(await page.locator('section.start-list').count(), 0, 'liste réaffichée après « Masquer »');
     await page.evaluate(() => localStorage.removeItem('immozen:demarrage-masque'));
     return `« ${h} » : 4 étapes dont ${links} à faire (liens) ; « Masquer » conservé après rechargement`;
@@ -268,7 +268,7 @@ async function main() {
     assert.equal(steps.length, 4, steps.join(' | '));
     await page.getByLabel('Bien', { exact: true }).selectOption({ label: 'T3 nouveautés' });
     await leaseNext();
-    await page.getByText('Ajoutez au moins un titulaire.').waitFor();
+    await page.getByText('Ajoutez au moins un locataire.').waitFor();
     assert.equal(await page.locator('.stepper li[aria-current="step"]').innerText().then((t) => /Bien et locataires/.test(t)), true, 'passage à l’étape 2 sans locataire');
     await page.getByRole('button', { name: '+ Nouveau locataire' }).click();
     const dlg = page.locator('dialog[open]');
@@ -359,7 +359,7 @@ async function main() {
   // ---------- dossier banque
   await c('SIM-10', async () => {
     await page.goto(url + '#/bien/nouveau');
-    await page.getByLabel('Prix de présentation FAI').fill('250000');
+    await page.getByLabel('Prix affiché, frais d’agence inclus').fill('250000');
     await page.getByLabel('Surface du logement').fill('40');
     await page.getByLabel('Prix proposé', { exact: true }).fill('220000');
     await page.getByLabel('Loyer au m² bas').fill('20');

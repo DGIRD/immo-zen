@@ -1,5 +1,5 @@
 import { NewsletterPrompt } from './NewsletterPrompt.tsx';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../data/store.tsx';
 import { Button, Help, Modal, SectionTabsSlot } from './components.tsx';
 import { href, useRoute } from './router.ts';
@@ -8,17 +8,37 @@ import { AccountMenu, AddMenu, BottomTabs, HistoryMenu, SearchButton, SectionIco
 import { NAV, SECTIONS, sectionOf } from './nav.ts';
 export { NAV, type NavItem } from './nav.ts';
 
-/** Sous-onglets d'un menu qui regroupe plusieurs pages (Mes biens, Loyers et dépenses). */
+/** Onglets du menu courant et, sous l'onglet actif, les pages qui lui sont rattachées (Sociétés, Documents). */
 function SectionTabs({ active }: { active: string }) {
-  const section = sectionOf(active);
-  const pages = NAV.filter((n) => n.section && n.section === section);
+  // téléphone : l'onglet actif est amené à l'écran quand la barre défile
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const on = bar.current?.querySelector<HTMLElement>('a.active');
+    if (!bar.current || !on) return;
+    const box = bar.current.getBoundingClientRect(), tab = on.getBoundingClientRect();
+    bar.current.scrollLeft += tab.left - box.left - (box.width - tab.width) / 2;
+  }, [active]);
+  const current = NAV.find((n) => n.key === active);
+  if (!current?.section) return null;
+  const pages = NAV.filter((n) => n.section === current.section && !n.parent);
+  const tab = current.parent ?? current.key;
+  const attached = NAV.filter((n) => n.parent === tab);
   if (pages.length < 2) return null;
   return (
-    <nav className="section-tabs tabs" aria-label="Rubriques">
-      {pages.map((n) => (
-        <a key={n.key} href={href(n.path)} className={active === n.key ? 'active' : ''} aria-current={active === n.key ? 'page' : undefined}>{n.label}</a>
-      ))}
-    </nav>
+    <>
+      <nav ref={bar} className="section-tabs tabs" aria-label="Rubriques">
+        {pages.map((n) => (
+          <a key={n.key} href={href(n.path)} className={tab === n.key ? 'active' : ''} aria-current={active === n.key ? 'page' : undefined}>{n.label}</a>
+        ))}
+      </nav>
+      {attached.length > 0 && (
+        <nav className="sub-tabs" aria-label="Dans cette rubrique">
+          {[NAV.find((n) => n.key === tab)!, ...attached].map((n) => (
+            <a key={n.key} href={href(n.path)} className={active === n.key ? 'active' : ''} aria-current={active === n.key ? 'page' : undefined}>{n.parent ? n.label : `Mes ${n.label.toLowerCase()}`}</a>
+          ))}
+        </nav>
+      )}
+    </>
   );
 }
 
@@ -49,9 +69,7 @@ export function Layout({ active, children }: { active: string; children: ReactNo
 
       {platform && !platform.access.has_access && (
         <div className="offline-banner" role="alert">
-          {platform.access.reason === 'decouverte_terminee'
-            ? <>Votre offre Découverte de 30 jours est terminée : vos données restent consultables et exportables. Choisissez une formule pour continuer à les modifier. </>
-            : <>Votre accès est en consultation seule (abonnement terminé ou absent) : vos données restent consultables et exportables. </>}
+          Votre accès est en consultation seule (abonnement terminé ou absent) : vos données restent consultables et exportables.{' '}
           <a href={href('/abonnement')}>Voir mon abonnement</a>
         </div>
       )}
@@ -62,7 +80,7 @@ export function Layout({ active, children }: { active: string; children: ReactNo
         <button type="button" className="icon-btn nav-toggle" aria-expanded={open} aria-controls="main-nav" onClick={() => setOpen(!open)}>
           <span aria-hidden="true">☰</span><span className="sr-only">Menu</span>
         </button>
-        <a href={href('/')} className="brand" title="Tableau de bord">
+        <a href={href('/')} className="brand" title="Accueil">
           <svg viewBox="0 0 32 32" aria-hidden="true" className="brand-mark"><path d="M4 17 16 6l12 11" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/><path d="M9 26h14" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/><circle cx="16" cy="19" r="2.4" fill="currentColor"/></svg>
           <span>Immo-Zen</span>
         </a>
@@ -79,9 +97,7 @@ export function Layout({ active, children }: { active: string; children: ReactNo
         <nav id="main-nav" className={`sidenav${open ? ' open' : ''}`} aria-label="Navigation principale" style={open && navTop !== null ? { top: navTop, height: `calc(100dvh - ${navTop}px)` } : undefined}>
           <div className="nav-group">
             <ul>
-              {/* profil « propriétaire » ou « déclaration » : la prospection passe en fin de menu */}
-              {(['proprietaire', 'declaration'].includes(String((data.settings?.ui_prefs as Record<string, unknown> | undefined)?.profil ?? ''))
-                ? [...SECTIONS.filter((x) => x.key !== 'prospection'), ...SECTIONS.filter((x) => x.key === 'prospection')] : SECTIONS)
+              {SECTIONS
                 .filter((x) => !x.adminOnly || platform?.access.is_admin).map((x) => {
                 const on = sectionOf(active) === x.key;
                 return (

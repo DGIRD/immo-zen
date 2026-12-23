@@ -139,7 +139,7 @@ export function PropertyFormPage({ id, mode }: { id?: string; mode: 'prospect' |
 
   return (
     <form onSubmit={submit} noValidate>
-      <PageHeader title={existing ? `Modifier « ${existing.title} »` : mode === 'owned' ? 'Ajouter un bien détenu' : 'Ajouter un bien en prospection'}
+      <PageHeader title={existing ? `Modifier « ${existing.title} »` : mode === 'owned' ? 'Ajouter un bien détenu' : 'Ajouter un projet d’achat'}
         actions={<>
           {/* enregistrement automatique : « Fermer » garde ce qui est saisi (rien n'est annulé) */}
           <Button onClick={() => (existing ? navigate(`/bien/${existing.id}`) : history.back())} title="Les modifications sont enregistrées automatiquement">Fermer</Button>

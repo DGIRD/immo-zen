@@ -79,7 +79,7 @@ export function prospectColumns(): Column<PropertyRow>[] {
     { id: 'surface', label: 'Surface du logement', value: (r) => r.p.surface, kind: 'number', align: 'right', render: (r) => (r.p.surface ? `${number(r.p.surface)} m²` : '—'), mobile: true },
     { id: 'rooms', label: 'Pièces', value: (r) => r.p.rooms, kind: 'number', align: 'right', defaultHidden: true },
     { id: 'dpe', label: 'DPE', value: (r) => r.p.dpe, render: (r) => (r.p.dpe ? <span className={`dpe dpe-${r.p.dpe}`}>{r.p.dpe}</span> : '—') },
-    { id: 'asking', label: 'Prix de présentation FAI', value: (r) => r.p.asking_price, kind: 'money', align: 'right', render: (r) => money(r.p.asking_price), mobile: true },
+    { id: 'asking', label: 'Prix affiché', value: (r) => r.p.asking_price, kind: 'money', align: 'right', render: (r) => money(r.p.asking_price), mobile: true },
     { id: 'offer', label: 'Prix proposé', value: (r) => r.p.offer_price, kind: 'money', align: 'right', render: (r) => money(r.p.offer_price) },
     { id: 'offers', label: 'Scénarios d’offre', value: (r) => readOfferScenarios(r.p.offer_scenarios).length || null, kind: 'number', align: 'right',
       render: (r) => <a href={href(`/bien/${r.p.id}?onglet=simulation`)} onClick={(e) => e.stopPropagation()}>{offerScenariosSummary(readOfferScenarios(r.p.offer_scenarios), money) || 'Comparer des offres'}</a> },

@@ -72,7 +72,7 @@ export function PropertyCards({ rows, kind, onOpen, actions, search, onSearch, e
                     <div><dt>Cash-flow {y}</dt><dd className={tone(cf)}>{money(cf)}</dd></div>
                     <div><dt>Estimation</dt><dd>{r.p.estimate_low != null && r.p.estimate_high != null ? estimateRange(r.p) : fill(r.p.id, 'Estimer')}</dd></div>
                   </> : <>
-                    <div><dt>Prix FAI</dt><dd>{r.p.asking_price ? money(r.p.asking_price) : fill(r.p.id, 'Saisir le prix')}</dd></div>
+                    <div><dt>Prix affiché</dt><dd>{r.p.asking_price ? money(r.p.asking_price) : fill(r.p.id, 'Saisir le prix')}</dd></div>
                     <div><dt>Rendement</dt><dd>{r.m.result?.grossYield ? pct(r.m.result.grossYield) : fill(r.p.id, 'Simuler')}</dd></div>
                     <div><dt>Cash-flow / mois</dt><dd className={tone(cf)}>{money(cf)}</dd></div>
                   </>}

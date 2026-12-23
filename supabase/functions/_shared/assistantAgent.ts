@@ -95,7 +95,7 @@ export const AGENT_TOOLS = [
   },
   {
     name: 'preparer_bien_prospection',
-    description: 'Prépare l\'ajout d\'un bien dans Prospection. N\'enregistre rien : une fiche s\'affiche et l\'utilisateur la valide. '
+    description: 'Prépare l\'ajout d\'un projet d\'achat (Mes biens → Projets d\'achat). N\'enregistre rien : une fiche s\'affiche et l\'utilisateur la valide. '
       + 'Montants en euros (prix frais d\'agence inclus), surface en m². Omettre toute valeur inconnue.',
     strict: true,
     input_schema: {
