@@ -32,6 +32,7 @@ export function LoanRateHint({ years, rate, onUseRate, amount, insuranceRate, fe
   years: number; rate: number; onUseRate?: (r: number) => void; amount: number; insuranceRate: number; fees: number; borrower: Borrower;
 }) {
   const data = useLoanData();
+  const isAdmin = !!useStore().platform?.access.is_admin;
   const today = todayParis();
   if (data === undefined) return null;
   if (data === null) return <Help>Taux de référence indisponibles : la base de données n’est pas à jour (migration du 30/10/2026).</Help>;
@@ -50,7 +51,7 @@ export function LoanRateHint({ years, rate, onUseRate, amount, insuranceRate, fe
           {ref.stale && <Pill tone="warn">à vérifier</Pill>}
           {onUseRate && Math.abs(ref.rate - rate) >= 0.005 && <Button size="sm" onClick={() => onUseRate(ref.rate)}>Utiliser ce taux</Button>}
         </p>
-      ) : <p className="muted small">Barème des taux par durée non renseigné (Administration → Données de marché).</p>}
+      ) : <p className="muted small">{isAdmin ? 'Barème des taux par durée non renseigné (Administration → Données de marché).' : 'Pas de taux de référence pour le moment : saisissez le taux annoncé par votre banque ou votre courtier.'}</p>}
       {usury ? (
         <p>
           {taeg !== null ? <>TAEG estimé : <strong>{fr(taeg)} %</strong> · </> : null}

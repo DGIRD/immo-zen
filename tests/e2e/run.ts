@@ -2128,6 +2128,19 @@ async function main() {
     await page.screenshot({ path: join(out, '16-loyers.png'), fullPage: true });
     await page.goto(url);
     await page.getByText('Loyers impayés échus').waitFor();
+    // mêmes compteurs sur le tableau de bord et dans Loyers et paiements, même si un mois y était resté sélectionné
+    const figure = (label: string) => page.locator('.figure', { hasText: label }).first();
+    const unpaidMonths = Number(/(\d+) mois échu/.exec(await figure('Loyers impayés échus').innerText())![1]);
+    const receipts = Number(await figure('Quittances à émettre').locator('.figure-value').innerText());
+    await page.evaluate(() => localStorage.setItem('immozen:filtre:loyers-mois', JSON.stringify('2020-01')));
+    await figure('Loyers impayés échus').click();
+    await page.getByRole('heading', { name: 'Loyers et paiements' }).waitFor();
+    assert.equal(Number(await figure('Loyers impayés').locator('.figure-value').innerText()), unpaidMonths, 'impayés identiques');
+    assert.equal(Number(await figure('Quittances à émettre').locator('.figure-value').innerText()), receipts, 'quittances identiques');
+    const blocks = (await page.locator('tr.dt-group .dt-group-title').allInnerTexts()).join(' ');
+    if (unpaidMonths) assert.match(blocks, new RegExp(`Loyers impayés \\(${unpaidMonths}\\)`), 'liste complète');
+    await page.goto(url);
+    await page.getByText('Loyers impayés échus').waitFor();
   });
 
   await step('abonnement et administration : formules, offres Stripe, prospects, accès support', async () => {

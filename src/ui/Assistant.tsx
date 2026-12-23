@@ -5,7 +5,7 @@ import { describeError } from '../data/repo.ts';
 import type { ExpenseCategory } from '../data/types.ts';
 import { HELP_TOPICS, searchHelp, type HelpTopic } from '../../supabase/functions/_shared/help.ts';
 import type { ExpenseProposal, PropertyProposal, Proposal } from '../../supabase/functions/_shared/assistantAgent.ts';
-import { expenseFromProposal, expenseProblem, propertyFromProposal } from '../domain/assistantProposals.ts';
+import { chatHistory, expenseFromProposal, expenseProblem, propertyFromProposal } from '../domain/assistantProposals.ts';
 import { EXPENSE_CATEGORY_LABELS, MAIN_EXPENSE_CATEGORIES, OTHER_EXPENSE_CATEGORIES } from '../domain/rental.ts';
 import { STATUS_LABELS } from '../domain/labels.ts';
 import { money, money2 } from '../domain/format.ts';
@@ -45,7 +45,8 @@ function Rich({ text }: { text: string }) {
 }
 
 const PAGE_LABELS: Record<string, string> = {
-  dashboard: 'Tableau de bord', prospection: 'Prospection', simulateur: 'Simulateur', biens: 'Mes biens', locataires: 'Locataires et baux',
+  dashboard: 'Tableau de bord', prospection: 'Prospection', structures: 'Choisir la structure', 'creer-sci': 'Créer une SCI', societes: 'Sociétés et indivisions',
+  candidatures: 'Candidatures', signatures: 'Signatures', gestion: 'Gestion déléguée', simulateur: 'Simulateur', biens: 'Mes biens', locataires: 'Locataires et baux',
   loyers: 'Loyers et paiements', depenses: 'Dépenses', contacts: 'Contacts', documents: 'Documents', fiscal: 'Déclaration fiscale',
   abonnement: 'Mon abonnement', compte: 'Mon compte', parametres: 'Paramètres', admin: 'Administration',
 };
@@ -112,7 +113,7 @@ function AssistantPanel({ page, onClose }: { page: string; onClose: () => void }
     if (remote === 'absent') { setMsgs([...history, localAnswer(q, page)]); return; }
     setBusy(true);
     try {
-      const chat: ChatMessage[] = history.slice(-12).map((m) => ({ role: m.role, content: m.text }));
+      const chat: ChatMessage[] = chatHistory(history);
       const res = await repo.platform.ask(chat, PAGE_LABELS[page] ?? page);
       setRemote('actif');
       setMsgs([...history, { role: 'assistant', source: 'ia', text: res.answer, topics: res.proposals.length ? [] : searchHelp(q, page, 2),

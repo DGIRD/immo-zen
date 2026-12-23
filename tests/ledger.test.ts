@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Allocation, Lease, Payment, Receipt, RentCharge } from '../src/data/types.ts';
-import { addMonths, emptyPlan, ledgerPlan, ledgerRows, ledgerSettings, monthQuittance, paymentMonth, reportLabel, type LedgerPlan, type LedgerSettings } from '../src/domain/ledger.ts';
+import { addMonths, emptyPlan, ledgerPlan, ledgerRows, ledgerSettings, ledgerTodo, monthQuittance, paymentMonth, reportLabel, type LedgerPlan, type LedgerSettings } from '../src/domain/ledger.ts';
 import { chargeViews, periodFix, planCharges } from '../src/domain/rental.ts';
 
 const T = '2026-01-01T00:00:00Z';
@@ -331,4 +331,22 @@ test('bail prolongé : un mois coupé déjà quittancé reste figé', () => {
   d.receipts.push({ id: 'q1', charge_id: apr.id, kind: 'quittance', cancelled_at: null } as Receipt);
   const plan = ledgerPlan({ lease: d.leases[0]!, charges: d.charges, payments: d.payments, allocations: d.allocations, receipts: d.receipts, settings: S, today: '2026-04-30' });
   assert.ok(!plan.updateCharges.some((u) => u.charge.id === apr.id && 'period_end' in u.patch));
+});
+
+test('compteurs : Loyers et tableau de bord comptent pareil (échéance du jour, report, autre somme due)', () => {
+  const c = (id: string, month: string, amount: number, o: object = {}) => ({ id, lease_id: 'L', kind: 'loyer', period_start: `${month}-01`, due_date: `${month}-05`, rent_amount: amount, charges_amount: 0, cancelled_at: null, carried_to: null, ...o }) as unknown as Db['charges'][number];
+  const d = {
+    leases: [{ id: 'L', start_date: '2026-09-01', end_date: null }], payments: [], receipts: [],
+    charges: [c('s', '2026-09', 900), c('o', '2026-10', 900, { carried_to: 'r' }), c('r', '2026-11', 50, { kind: 'report' }), c('n', '2026-11', 900), c('d', '2026-12', 900)],
+    allocations: [{ charge_id: 's', payment_id: 'x', amount: 900 }, { charge_id: 'o', payment_id: 'x', amount: 850 }],
+  } as unknown as Db;
+  const todo = (today: string) => ledgerTodo(rows(d, today), d.allocations, d.receipts, S);
+  const dash = (today: string) => chargeViews(d.charges, d.allocations, today).filter((v) => v.overdue).reduce((s, v) => s + v.remaining, 0);
+  assert.deepEqual(todo('2026-12-05').unpaid.map((r) => r.month), ['2026-11'], 'échéance du jour pas encore en retard, mois reporté non compté');
+  assert.equal(todo('2026-12-05').unpaidSum, 950);
+  assert.equal(row(d, '2026-12-05', '2026-12').status, 'a_venir');
+  assert.equal(row(d, '2026-12-06', '2026-12').status, 'impayee');
+  for (const day of ['2026-11-05', '2026-11-06', '2026-12-05', '2026-12-06', '2027-02-01']) assert.equal(todo(day).unpaidSum, dash(day), day);
+  assert.deepEqual(todo('2026-12-06').toReceipt.map((r) => r.month), ['2026-09'], 'seul le mois intégralement réglé');
+  assert.equal(ledgerTodo(rows(d, '2026-12-06'), d.allocations, d.receipts, { ...S, receiptsFrom: '2026-10' }).toReceipt.length, 0, 'mois écartés dans les réglages');
 });
