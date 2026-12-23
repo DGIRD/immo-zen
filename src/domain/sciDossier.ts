@@ -164,6 +164,13 @@ export interface Piece {
   step: StepKey;
 }
 
+const ID_DETAIL = 'Carte d’identité ou passeport en cours de validité ; titre de séjour recto verso le cas échéant.';
+/** Mention demandée par l'INPI quand un mandataire dépose pour le gérant (FAQ de l'INPI ; dictionnaire de données, pièce PJ_11). */
+export const CONFORMITY_MENTION = 'J’atteste sur l’honneur que cette copie est conforme à l’original';
+const MANAGER_ID_DETAIL = `${ID_DETAIL} Copie recto verso du gérant : écrivez à la main dessus « ${CONFORMITY_MENTION} », puis datez et signez.`;
+/** Les associés déposent leur pièce avant le choix du gérant : la mention est annoncée dès cette étape. */
+const MAYBE_MANAGER_ID_DETAIL = `${ID_DETAIL} Si cette personne sera gérante : copie recto verso, avec la mention écrite à la main « ${CONFORMITY_MENTION} », datée et signée.`;
+
 /** Pièces à réunir pour le dépôt au guichet unique (guide Infogreffe, sociétés civiles). */
 export function requiredPieces(d: SciDossier): Piece[] {
   const out: Piece[] = [];
@@ -176,10 +183,10 @@ export function requiredPieces(d: SciDossier): Piece[] {
   d.partners.forEach((p) => {
     const n = fullName(p);
     if (isCompany(p)) out.push({ key: `kbis-${n}`, step: 'associes', label: `Extrait Kbis de moins de 3 mois de ${n} (associée)` });
-    else out.push({ key: `id-${n}`, step: 'associes', label: `Pièce d’identité de ${n} (${managers.has(n) ? 'associé et gérant' : 'associé'})`, detail: 'Carte d’identité ou passeport en cours de validité ; titre de séjour recto verso le cas échéant.' });
+    else out.push({ key: `id-${n}`, step: 'associes', label: `Pièce d’identité de ${n} (${managers.has(n) ? 'associé et gérant' : 'associé'})`, detail: managers.has(n) ? MANAGER_ID_DETAIL : managers.size ? ID_DETAIL : MAYBE_MANAGER_ID_DETAIL });
   });
   for (const g of managerPeople(d)) {
-    if (g.partner === null) out.push({ key: `id-${g.name}`, step: 'gerance', label: `Pièce d’identité de ${g.name} (gérant)`, detail: 'Carte d’identité ou passeport en cours de validité ; titre de séjour recto verso le cas échéant.' });
+    if (g.partner === null) out.push({ key: `id-${g.name}`, step: 'gerance', label: `Pièce d’identité de ${g.name} (gérant)`, detail: MANAGER_ID_DETAIL });
     out.push({ key: `dnc-${g.name}`, step: 'gerance', label: `Déclaration de non-condamnation et de filiation de ${g.name}`, detail: 'Téléchargez le modèle prérempli, signez-le et déposez-le.' });
   }
   out.push({ key: 'pouvoir', step: 'gerance', label: 'Pouvoir signé par le ou les gérants', detail: 'Autorise Immo-Zen à publier l’annonce et à déposer le dossier en votre nom : téléchargez-le, signez-le et déposez-le.' });

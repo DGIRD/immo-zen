@@ -12,6 +12,7 @@ import { downloadBlob } from '../domain/exporting.ts';
 import { dateTime } from '../domain/format.ts';
 import { dossierErrors, dossierSheet, legalNotice, managerPeople, requiredPieces, type SciDossier } from '../domain/sciDossier.ts';
 import { pendingClauses } from '../domain/sciStatutes.ts';
+import { InpiPreparation } from './InpiPreparation.tsx';
 import { LegalNoticeOrder } from './LegalNoticeOrder.tsx';
 import { useRoute } from '../ui/router.ts';
 import { checkablePiece, checkPiece, checkSummary, type PieceCheck } from '../domain/pieceCheck.ts';
@@ -208,6 +209,7 @@ function DossierDetail({ row, run, onSaved, notify }: { row: SciDossierRow; run:
           <input ref={kbisRef} type="file" hidden accept="application/pdf" aria-label="Kbis reçu" onChange={(e) => { const f = e.target.files?.[0]; if (f) void sendKbis(f); }} />
         </>}
       </div>
+      {['envoye', 'annonce', 'regularisation'].includes(row.status) && <><h4>Dépôt à l’INPI</h4><InpiPreparation row={row} /></>}
       <h4>Historique</h4>
       <ol className="timeline">{row.events.map((e, k) => <li key={k}><time>{dateTime(e.at)}</time><div><strong>{SCI_STATUS_LABELS[e.status]}</strong>{e.note && <p className="small">{e.note}</p>}</div></li>)}</ol>
       <h4>Étape suivante</h4>
