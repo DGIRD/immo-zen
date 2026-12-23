@@ -108,6 +108,8 @@ test('pièces : codes, statuts masqués, mention de conformité du gérant', () 
   const detail = (k: string) => requiredPieces(d0).find((x) => x.key === k)!.detail!;
   assert.match(detail('id-M. Jean Marie DUPONT'), /conforme à l’original/);
   assert.doesNotMatch(detail('id-Mme Anne DUPONT'), /conforme à l’original/);
+  // gérant pas encore choisi : la mention est annoncée à chaque associé, qui dépose sa pièce à cette étape
+  assert.match(requiredPieces(dossier({ managers: [] })).find((x) => x.key === 'id-Mme Anne DUPONT')!.detail!, /Si cette personne sera gérante.*conforme à l’original/);
 });
 
 test('contrôle avant dépôt', async () => {
