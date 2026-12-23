@@ -2490,6 +2490,99 @@ async function main() {
     await panel.waitFor({ state: 'detached' });
   });
 
+  await step('assistant : action conseillée, paiement, quittance et relance préparés puis validés par l’utilisateur', async () => {
+    // compte à part : un bail, un mois réglé sans quittance, un mois en retard ; réponses de l'assistant IA écrites à l'avance
+    const ctx = await browser.newContext({ locale: 'fr-FR', viewport: { width: 1280, height: 900 } });
+    // fonctions nommées transmises à la page par evaluate (aide ajoutée par la compilation de ce fichier)
+    await ctx.addInitScript({ content: 'globalThis.__name = (f) => f' });
+    try {
+      const p = await ctx.newPage();
+      p.on('pageerror', (e) => errors.push(e.message));
+      await p.goto(url + '#/parametres');
+      await p.getByRole('button', { name: 'Ajouter des données d’exemple' }).click();
+      await p.getByText('Données d’exemple ajoutées.').waitFor();
+      await p.evaluate(() => {
+        const k = 'immozen:demo:v1';
+        const d = JSON.parse(localStorage.getItem(k)!);
+        const t = new Date().toISOString();
+        const user_id = d.properties[0].user_id;
+        const base = { user_id, version: 1, created_at: t, updated_at: t };
+        const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+        const month = (n: number) => { const [y, m] = day.split('-').map(Number) as [number, number]; return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
+        const end = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)), 0)).toISOString().slice(0, 10);
+        d.properties.push({ ...d.properties[0], id: 'as-b', title: 'T2 des Lilas', status: 'acquis', usage: 'locatif', follow_up_date: null, visit_at: null, next_action: null, primary_scenario_id: null });
+        d.leases.push({ ...base, id: 'as-l', property_id: 'as-b', label: null, furnished: false, start_date: `${month(-2)}-01`, end_date: null, rent_hc: 666, charges_amount: 60, charges_mode: 'provision', deposit_amount: 666, payment_day: 1,
+          landlord_name: 'Bailleur Exemple', landlord_address: '1 rue du Test, 45000 Orléans', owner_confirmation_email: false, receipt_auto_send: false, reminder_enabled: false, reminder_delay_days: 10, notes: null });
+        d.tenants.push({ ...base, id: 'as-t', first_name: 'Léa', last_name: 'Exemple', email: null, phone: null, notes: null, archived_at: null });
+        d.lease_tenants.push({ lease_id: 'as-l', tenant_id: 'as-t', user_id, left_on: null, created_at: t });
+        const charge = (id: string, m: string) => ({ ...base, id, lease_id: 'as-l', kind: 'loyer', period_start: `${m}-01`, period_end: end(m), due_date: `${m}-01`, rent_amount: 666, charges_amount: 60, label: null, cancelled_at: null });
+        d.rent_charges.push(charge('as-c1', month(-2)), charge('as-c2', month(-1)));
+        d.payments.push({ ...base, id: 'as-p1', lease_id: 'as-l', amount: 726, paid_on: `${month(-2)}-02`, date_defaulted: false, method: 'virement', reference: null, comment: null, source: 'saisie', period_month: `${month(-2)}-01` });
+        d.payment_allocations.push({ ...base, id: 'as-a1', payment_id: 'as-p1', charge_id: 'as-c1', amount: 726 });
+        localStorage.setItem(k, JSON.stringify(d));
+        localStorage.setItem('immozen:demo:assistant', JSON.stringify({ answer: 'Le paiement de Léa est prêt, et la quittance du mois précédent peut partir.', links: [], proposals: [
+          { kind: 'paiement', lease_id: 'as-l', amount: 726, paid_on: day, month: month(-1) },
+          { kind: 'demarche', step: 'quittance', lease_id: 'as-l', property_id: null, month: month(-2) },
+          { kind: 'demarche', step: 'relance', lease_id: 'as-l', property_id: null, month: null },
+        ] }));
+      });
+      await p.goto(url + '#/loyers');
+      await p.reload();
+      const count = (table: string) => p.evaluate((x) => (JSON.parse(localStorage.getItem('immozen:demo:v1')!)[x] as { lease_id: string }[]).filter((r) => r.lease_id === 'as-l').length, table);
+      const dlg = p.locator('dialog.modal[open]');
+      await p.getByRole('button', { name: 'Assistant' }).click();
+      const panel = p.getByRole('dialog', { name: 'Assistant Immo-Zen' });
+      // les fenêtres se remplissent juste après leur ouverture : on attend la valeur, puis on la vérifie
+      const filled = async (label: string) => {
+        const field = dlg.getByLabel(label);
+        for (let i = 0; i < 100 && !(await field.inputValue()); i++) await p.waitForTimeout(50);
+        return field.inputValue();
+      };
+      // 1. ce qui est à faire sur l'écran, sans poser de question
+      const advice = panel.getByRole('group', { name: 'À faire sur cet écran' });
+      await advice.getByRole('button', { name: 'Je l’ai reçu' }).click();
+      await dlg.getByRole('heading', { name: 'Confirmer un paiement reçu' }).waitFor();
+      // reste dû du mois dernier, reporté sur le mois en cours
+      assert.ok(Number(await filled('Montant reçu')) >= 726, 'montant dû déjà rempli');
+      await dlg.getByRole('button', { name: 'Annuler' }).click();
+      // 2. demande en langage courant : fiches préparées, rien d'enregistré
+      await panel.getByLabel('Votre question').fill('J’ai reçu 726 € de Léa');
+      await panel.getByLabel('Votre question').press('Enter');
+      const pay = panel.getByRole('group', { name: 'Paiement proposé' });
+      await pay.getByText('726,00').waitFor();
+      await p.screenshot({ path: join(out, '28c-assistant-fiches.png') });
+      assert.deepEqual([await count('payments'), await count('receipts')], [1, 0], 'rien n’est enregistré sans clic');
+      await pay.getByRole('button', { name: 'Vérifier et enregistrer' }).click();
+      await dlg.getByText(/après ce paiement/).waitFor();
+      assert.equal(await filled('Montant reçu'), '726');
+      await dlg.getByRole('button', { name: 'Enregistrer le paiement' }).click();
+      await pay.getByText('Enregistré').waitFor();
+      assert.equal(await count('payments'), 2);
+      const receipt = panel.getByRole('group', { name: 'Quittance à émettre' });
+      await receipt.getByRole('button', { name: 'Émettre la quittance' }).click();
+      await dlg.getByRole('heading', { name: /Quittance/ }).waitFor();
+      await p.screenshot({ path: join(out, '28d-assistant-quittance.png') });
+      assert.equal(await count('receipts'), 1);
+      await dlg.getByRole('button', { name: 'Fermer' }).first().click();
+      await receipt.getByText('Émise').waitFor();
+      // 3. bouton vers l'écran concerné ; la fiche d'un bail inconnu n'a pas de bouton
+      await p.evaluate(() => localStorage.setItem('immozen:demo:assistant', JSON.stringify({ answer: 'Voici vos dépenses.', links: [{ label: 'Ouvrir le bail', path: '/baux/inconnu' }, { label: 'Dépenses', path: '/depenses' }] })));
+      await panel.getByLabel('Votre question').fill('Mes dépenses ?');
+      await panel.getByLabel('Votre question').press('Enter');
+      assert.equal(await panel.getByRole('link', { name: 'Ouvrir le bail' }).count(), 0);
+      await panel.getByRole('link', { name: 'Dépenses →' }).click();
+      await p.waitForURL(/#\/depenses$/);
+      await panel.waitFor({ state: 'detached' });
+      // 4. relance déjà rédigée, ouverte une seule fois
+      await p.evaluate(() => { const k = 'immozen:demo:v1'; const d = JSON.parse(localStorage.getItem(k)!); d.payment_allocations = d.payment_allocations.filter((a: { charge_id: string }) => a.charge_id !== 'as-c2'); d.payments = d.payments.filter((x: { lease_id: string; id: string }) => x.lease_id !== 'as-l' || x.id === 'as-p1'); localStorage.setItem(k, JSON.stringify(d)); });
+      await p.goto(url + '#/baux/as-l?ouvrir=relance');
+      await p.reload();
+      await dlg.getByRole('heading', { name: 'Relance amiable : aperçu avant envoi' }).waitFor();
+      assert.match(await filled('Message'), /Léa Exemple[\s\S]*\d+,\d{2}\s€/, 'locataire et montant dû dans le message');
+      assert.ok(!p.url().includes('ouvrir='), 'la fenêtre ne se rouvre pas au rechargement');
+    } finally { await ctx.close(); }
+  });
+
   await step('bail : date de début erronée (1990) signalée, puis corrigée avec suppression confirmée des lignes', async () => {
     await page.goto(url + '#/locataires');
     await page.getByRole('button', { name: 'Nouveau bail' }).click();

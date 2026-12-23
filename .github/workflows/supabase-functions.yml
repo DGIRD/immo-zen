@@ -88,6 +88,14 @@ jobs:
         run: supabase functions deploy stripe-webhook --yes --project-ref "$PROJECT_REF" --no-verify-jwt
       - name: Fonction platform (paiement, espace client, invitations)
         run: supabase functions deploy platform --yes --project-ref "$PROJECT_REF"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Regrouper le cœur des fonctions assistant et tdfc (réutilise src/domain)
+        run: |
+          npm ci --no-audit --no-fund
+          node scripts/build-functions.mjs
       - name: Fonction assistant (aide conversationnelle)
         run: supabase functions deploy assistant --yes --project-ref "$PROJECT_REF"
       - name: Fonction dvf (estimation, repli serveur)
@@ -104,14 +112,6 @@ jobs:
         run: supabase functions deploy assurance --yes --project-ref "$PROJECT_REF" --no-verify-jwt
       - name: Fonction annonce-legale (annonces légales des SCI clé en main, Pappers Services)
         run: supabase functions deploy annonce-legale --yes --project-ref "$PROJECT_REF"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - name: Regrouper le cœur de la fonction tdfc (réutilise src/domain)
-        run: |
-          npm ci --no-audit --no-fund
-          node scripts/build-functions.mjs
       - name: Fonction tdfc (télétransmission EDI-TDFC de la liasse LMNP)
         run: supabase functions deploy tdfc --yes --project-ref "$PROJECT_REF"
       - name: Adresses à utiliser

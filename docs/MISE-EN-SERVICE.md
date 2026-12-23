@@ -186,6 +186,8 @@ Sans clé, l'assistant répond à partir de l'aide intégrée (gratuit). Avec un
 
 Coût indicatif (Claude Opus 5.5, effort `low`, consignes mises en cache) : de l'ordre de 2 centimes par question quand les consignes sont en cache (questions rapprochées), 4 à 5 centimes pour la première question après 5 minutes sans activité. Soit environ 20 € pour 1 000 questions. Le plafond mensuel de la console borne la dépense totale. Pour vérifier : posez une question dans l'assistant, puis Supabase → Edge Functions → `assistant` → Logs.
 
+La fonction `assistant` réutilise les calculs de `src/domain` : lancez `node scripts/build-functions.mjs` avant un déploiement à la main (le workflow le fait). Après chaque mise en ligne, rejouez les questions de [ASSISTANT-QUESTIONS](ASSISTANT-QUESTIONS.md).
+
 ## Récapitulatif des réglages GitHub (Settings → Secrets and variables → Actions)
 
 | Nom | Type | Valeur |

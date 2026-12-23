@@ -1,9 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  accountView, agentSystem, AGENT_TOOLS, assistantDailyLimit, ASSISTANT_DAILY, ASSISTANT_LAUNCH_DAILY, chatToMessages, parsePeriod, runAgent,
-  sanitizeExpenseProposal, sanitizePropertyProposal, TABLE_COLUMNS, TOPIC_TABLES, type AccountRows, type AgentMessage, type AgentResponse,
+  accountLeases, accountView, agentSystem, AGENT_TOOLS, assistantDailyLimit, ASSISTANT_DAILY, ASSISTANT_LAUNCH_DAILY, chatToMessages, parsePeriod, runAgent,
+  sanitizeExpenseProposal, sanitizePaymentProposal, sanitizePropertyProposal, sanitizeStepProposal, TABLE_COLUMNS, TOPIC_TABLES, type AccountRows, type AgentMessage, type AgentResponse,
 } from '../supabase/functions/_shared/assistantAgent.ts';
+import { marketRentView } from '../supabase/functions/_shared/assistantMarket.ts';
+import { loanInfo } from '../src/domain/property.ts';
+import { revisionPlan } from '../src/domain/irl.ts';
+import { DEFAULT_INPUTS, simulate } from '../src/domain/simulator.ts';
+import type { RentCap } from '../src/domain/marketRent.ts';
 import { chatHistory, expenseFromProposal, expenseProblem, propertyFromProposal } from '../src/domain/assistantProposals.ts';
 
 test('quota par formule : grille appliquée seulement quand les formules sont en vigueur', () => {
@@ -18,7 +23,7 @@ test('quota par formule : grille appliquée seulement quand les formules sont en
 });
 
 test('outils : schémas stricts acceptés par l’API (pas de propriété en plus, peu de types multiples)', () => {
-  assert.deepEqual(AGENT_TOOLS.map((t) => t.name), ['consulter_mes_donnees', 'lire_annonce', 'preparer_bien_prospection', 'preparer_depense']);
+  assert.deepEqual(AGENT_TOOLS.map((t) => t.name), ['consulter_mes_donnees', 'lire_annonce', 'preparer_bien_prospection', 'preparer_depense', 'preparer_paiement', 'preparer_demarche', 'consulter_loyer_de_marche']);
   for (const t of AGENT_TOOLS) {
     assert.equal(t.strict, true);
     assert.equal(t.input_schema.additionalProperties, false);
@@ -121,7 +126,7 @@ const ROWS: AccountRows = {
     { id: 'c3', lease_id: 'l1', kind: 'loyer', period_start: '2027-01-01', due_date: '2027-01-05', rent_amount: 1000, charges_amount: 100, cancelled_at: null },
     { id: 'c4', lease_id: 'l2', kind: 'loyer', period_start: '2026-05-01', due_date: '2026-05-01', rent_amount: 600, charges_amount: 50, cancelled_at: '2026-05-02' },
   ],
-  allocations: [{ charge_id: 'c1', amount: 1100 }, { charge_id: 'c2', amount: 400 }],
+  allocations: [{ charge_id: 'c1', payment_id: 'pay1', amount: 1100 }, { charge_id: 'c2', payment_id: 'pay2', amount: 400 }],
   expenses: [
     { property_id: 'b1', expense_date: '2026-03-10', amount: 1200, category: 'taxe_fonciere', supplier: 'DGFiP', label: null, payment_status: 'paye' },
     { property_id: 'b1', expense_date: '2026-12-02', amount: 189, category: 'entretien', supplier: 'Serrurerie', label: 'Cylindre', payment_status: 'a_payer' },
@@ -131,6 +136,11 @@ const ROWS: AccountRows = {
   ],
   documents: [{ property_id: 'b1', category: 'facture', title: 'Facture serrurier', created_at: '2026-12-02T10:00:00Z' }, { property_id: null, category: 'fiscal', title: 'Avis 2026', created_at: '2026-09-01T10:00:00Z' }],
   entities: [{ id: 'e1', name: 'SCI DG Invest' }],
+  payments: [
+    { id: 'pay1', lease_id: 'l1', amount: 1100, paid_on: '2026-11-04', period_month: '2026-11-01', created_at: '2026-11-04T10:00:00Z' },
+    { id: 'pay2', lease_id: 'l1', amount: 400, paid_on: '2026-12-06', period_month: '2026-12-01', created_at: '2026-12-06T10:00:00Z' },
+  ],
+  receipts: [], scenarios: [], settings: [],
 };
 const view = (topic: Parameters<typeof accountView>[1], o: { periode?: string | null; bien?: string | null } = {}) =>
   JSON.parse(accountView(ROWS, topic, { today: '2026-12-19', ...o })) as Record<string, any>;
@@ -192,6 +202,82 @@ test('données du compte : biens, prospection, baux, documents, vue d’ensemble
   assert.equal(all.loyers.total_impayes_a_ce_jour, 700);
 });
 
+test('données du compte : quittances, loyers reçus et reste par bien', () => {
+  const q = view('quittances');
+  assert.deepEqual(q.quittances_a_emettre, [{ bail_id: 'l1', bien: 'F3 Pasteur', locataires: 'Léa Martin', mois: '2026-11', montant: 1100 }], 'novembre réglé, décembre partiel');
+  const receipt = { id: 'r1', lease_id: 'l1', charge_id: 'c1', kind: 'quittance', number: 'Q-1', period_start: '2026-11-01', issued_on: '2026-11-05', send_status: 'envoye', sent_at: '2026-11-05T09:00:00Z', cancelled_at: null, extra_lines: [] };
+  const done = JSON.parse(accountView({ ...ROWS, receipts: [receipt] }, 'quittances', { today: '2026-12-19' }));
+  assert.deepEqual([done.nombre_a_emettre, done.nombre_emis, done.documents_emis[0].envoi], [0, 1, 'envoyé le 2026-11-05']);
+  const by = view('loyers').par_bien as { bien: string; loyers_recus: number; depenses_payees: number; reste: number }[];
+  assert.deepEqual(by, [{ bien: 'Studio Vincennes', loyers_recus: 0, depenses_payees: 300, reste: -300 }, { bien: 'F3 Pasteur', loyers_recus: 1500, depenses_payees: 1200, reste: 300 }], 'du moins rentable au plus rentable');
+  assert.deepEqual(view('depenses').par_bien_et_categorie['F3 Pasteur'], { taxe_fonciere: 1200, entretien: 189 });
+});
+
+test('données du compte : crédits, cash-flow, révision et projets, mêmes montants que les écrans', () => {
+  const today = '2026-12-19';
+  const loan = { loan_amount: 200000, loan_rate: 3.5, loan_years: 20, loan_start_date: '2024-01-05', loan_insurance_monthly: 20 };
+  const rows = { ...ROWS,
+    properties: ROWS.properties.map((p) => (p.id === 'b1' ? { ...p, ...loan, property_tax_annual: 1200 } : p.id === 'p1' ? { ...p, estimated_rent: 900 } : p)),
+    leases: ROWS.leases.map((l) => (l.id === 'l1' ? { ...l, irl_enabled: true, irl_base_label: '2025-T2', irl_base_value: 146.68 } : l)) } as AccountRows;
+  const see = (t: Parameters<typeof accountView>[1], bien?: string) => JSON.parse(accountView(rows, t, { today, bien })) as Record<string, any>;
+  const info = loanInfo(loan, today)!;
+  const c = see('credits');
+  assert.equal(c.credits.length, 1);
+  assert.deepEqual([c.credits[0].mensualite_assurance_comprise, c.credits[0].capital_restant_du, c.credits[0].fin], [info.monthlyTotal, info.remaining, '2044-01-05']);
+  assert.equal(c.total_capital_restant_du, info.remaining);
+  assert.deepEqual(c.biens_sans_credit_renseigne, ['Studio Vincennes']);
+  const f = see('cash_flow');
+  assert.equal(f.par_bien[0].cash_flow_par_mois, Math.round((1100 - 100 - info.monthlyTotal) * 100) / 100);
+  assert.deepEqual(f.biens_non_calcules, ['Studio Vincennes'], 'sans loyer, charges ni crédit : signalé, pas compté pour zéro');
+  const r = see('revisions').revisions;
+  const plan = revisionPlan(rows.leases[0]!, today, null);
+  assert.equal(r.length, 1, 'bail terminé exclu');
+  assert.equal(r[0].possible_maintenant, !plan.block);
+  assert.equal(r[0].nouveau_loyer_hc, plan.newRent);
+  assert.ok(plan.newRent! > 1000);
+  assert.match(r[0].indices, /2e trimestre 2026/);
+  const project = see('prospection').biens_en_prospection[0];
+  const out = simulate({ ...DEFAULT_INPUTS, askingPrice: 165000, surface: 35, price: 165000, rentMode: 'manuel', monthlyRent: 900 });
+  assert.ok(out.ok);
+  if (out.ok) assert.equal(project.resultat.cash_flow_par_mois_avant_impots, Math.round(out.result.cashflowMonthlyYear1 * 100) / 100);
+  assert.equal(view('prospection').biens_en_prospection[0].resultat, null, 'sans loyer : rien d’inventé');
+});
+
+test('paiement et démarches : bail du compte, mois et motif contrôlés', () => {
+  const today = '2026-12-19';
+  const leases = accountLeases(ROWS, today);
+  assert.deepEqual(leases.map((l) => [l.id, l.running, l.toReceipt, l.overdue]), [['l1', true, ['2026-11'], 700], ['l2', false, [], 0]]);
+  assert.deepEqual(sanitizePaymentProposal({ montant: 726, date: '2026-12-19', mois: '2026-12' }, leases, today), { kind: 'paiement', lease_id: 'l1', amount: 726, paid_on: today, month: '2026-12' }, 'un seul bail en cours');
+  assert.equal(sanitizePaymentProposal({ bail_id: 'autre', montant: 726, date: today, mois: '2026-12' }, leases, today).lease_id, null, 'bail inconnu : à choisir');
+  assert.deepEqual([sanitizePaymentProposal({ montant: 5, date: '2027-02-01', mois: 'x' }, leases, today)].map((p) => [p.paid_on, p.month]), [[today, '2026-12']], 'jamais dans le futur');
+  const owned = [{ id: 'b1', title: 'F3 Pasteur' }, { id: 'b2', title: 'Studio Vincennes' }];
+  assert.deepEqual(sanitizeStepProposal({ demarche: 'quittance' }, leases, owned), { kind: 'demarche', step: 'quittance', lease_id: 'l1', property_id: null, month: '2026-11' });
+  assert.throws(() => sanitizeStepProposal({ demarche: 'quittance', bail_id: 'l1', mois: '2026-12' }, leases, owned), /Mois possibles pour ce bail : 2026-11/);
+  assert.equal(sanitizeStepProposal({ demarche: 'relance' }, leases, owned).lease_id, 'l1');
+  assert.throws(() => sanitizeStepProposal({ demarche: 'relance', bail_id: 'l2' }, leases, owned), /Aucun loyer en retard/);
+  assert.throws(() => sanitizeStepProposal({ demarche: 'revision', bail_id: 'l1' }, leases, owned), /révision annuelle/);
+  assert.deepEqual(sanitizeStepProposal({ demarche: 'bail', bien_id: 'b2' }, leases, owned).property_id, 'b2');
+  assert.throws(() => sanitizeStepProposal({ demarche: 'bail' }, leases, []), /Aucun bien/);
+});
+
+test('loyer de marché : plafond exact avec l’adresse, écart sinon, jamais de montant inventé', async () => {
+  const cap = (zone: string, max: number, o: Partial<RentCap> = {}): RentCap => ({ territory: 'Paris', insee: '75119', zone, rooms: 2, year_min: null, year_max: null, furnished: false, ref: max / 1.2, max, min: 10,
+    valid_from: '2026-07-01', valid_to: '2027-06-30', kind: 'tous', zone_code: zone, ...o });
+  const data = { indicators: [{ vintage: 2025, segment: 'appart_t1t2' as const, insee: '75119', libgeo: 'Paris 19e', low: 22, mid: 27, high: 32, level: 'commune' as const, r2: .8, nb_obs_commune: 500, nb_obs_maille: 500 }],
+    caps: [cap('1', 28.5), cap('2', 31.2), cap('1', 40, { furnished: true })], config: { rent_wide_threshold: 0.5, furnished_coef: 1.15, renegotiation_gap: 0.7 } };
+  const locate = async () => ({ citycode: '75119', lat: null, lon: null, label: 'Paris 19e', precise: false });
+  const ask = { city: 'Paris', zip: '75019', address: null, property_type: 'appartement' as const, surface: 40, rooms: 2, furnished: false, construction_year: null };
+  const v = JSON.parse(await marketRentView(ask, '2026-12-19', { locate, rentData: async () => data }));
+  assert.equal(v.commune, 'Paris 19e');
+  assert.deepEqual(v.encadrement.plafond_hors_charges_entre, [1140, 1248]);
+  assert.equal(v.loyer_de_marche_charges_comprises.moyen, 1080);
+  const exact = JSON.parse(await marketRentView(ask, '2026-12-19', { locate, rentData: async () => ({ ...data, caps: [cap('1', 28.5)] }) }));
+  assert.equal(exact.encadrement.plafond_hors_charges, 1140);
+  const none = JSON.parse(await marketRentView(ask, '2026-12-19', { locate: async () => null, rentData: async () => data }));
+  assert.equal(none.calcul, null);
+  assert.match(none.raison, /Adresse introuvable/);
+});
+
 /** Faux modèle : rejoue des réponses écrites à l'avance et garde les messages reçus. */
 function fakeModel(script: AgentResponse[]) {
   const seen: AgentMessage[][] = [];
@@ -202,6 +288,9 @@ const deps = (call: (m: AgentMessage[]) => Promise<AgentResponse>) => ({
   readData: async ({ sujet, periode, bien }: { sujet: Parameters<typeof accountView>[1]; periode: string | null; bien: string | null }) => accountView(ROWS, sujet, { periode, bien, today: '2026-12-19' }),
   readListing: async (url: string) => JSON.stringify({ lu: true, url, annonce: { price: 189000, surface: 41, city: 'Montreuil' } }),
   ownedProperties: async () => [{ id: 'b1', title: 'F3 Pasteur' }, { id: 'b2', title: 'Studio Vincennes' }],
+  leases: async () => accountLeases(ROWS, '2026-12-19'),
+  marketRent: async () => '{}',
+  today: '2026-12-19',
 });
 
 test('boucle : lecture des données puis réponse, résultats d’outils renvoyés au modèle', async () => {
@@ -261,6 +350,32 @@ test('boucle : dépense sans date ni montant refusée, dépense répétée affic
   assert.match(chat[2]!.content, /^\[Fiche affichée, en attente de validation : dépense, de 85\.5 €, du 2026-12-22, .*\]\nMerci$/);
 });
 
+test('boucle : paiement et quittance préparés, bouton vers l’écran, rien n’est écrit', async () => {
+  const m = fakeModel([
+    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'a', name: 'preparer_paiement', input: { bail_id: 'l1', montant: 726, date: '2026-12-19', mois: '2026-12' } },
+      { type: 'tool_use', id: 'b', name: 'preparer_demarche', input: { demarche: 'revision', bail_id: 'l1' } }] },
+    { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Le paiement est prêt.' }] },
+  ]);
+  const r = await runAgent([{ role: 'user', content: 'J’ai reçu 726 € de Léa' }], deps(m.call));
+  assert.deepEqual(r.proposals.map((p) => p.kind), ['paiement'], 'révision impossible : expliquée, pas affichée');
+  assert.equal((m.seen[1]!.at(-1)!.content as { is_error?: boolean }[])[1]!.is_error, true);
+  assert.deepEqual(r.links, [], 'la fiche porte son propre bouton');
+  const chat = chatHistory([{ role: 'user', text: 'a' }, { role: 'assistant', text: 'b', cards: [{ p: r.proposals[0]!, state: 'ajoute' }] }, { role: 'user', text: 'c' }]);
+  assert.match(chat[2]!.content, /Fiche ajoutée par l’utilisateur : paiement reçu de 726 €/);
+  const data = fakeModel([
+    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'c', name: 'consulter_mes_donnees', input: { sujet: 'credits' } }] },
+    { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Aucun crédit renseigné.\n[[bien:b1]]' }] },
+  ]);
+  const d = await runAgent([{ role: 'user', content: 'Mes crédits ?' }], deps(data.call));
+  assert.equal(d.answer, 'Aucun crédit renseigné.');
+  assert.deepEqual(d.links, [{ label: 'Ouvrir la fiche du bien', path: '/bien/b1' }]);
+  const auto = fakeModel([
+    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'c', name: 'consulter_mes_donnees', input: { sujet: 'quittances' } }] },
+    { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Une quittance à émettre.' }] },
+  ]);
+  assert.equal((await runAgent([{ role: 'user', content: 'Mes quittances ?' }], deps(auto.call))).links[0]!.path, '/loyers?afficher=a_traiter', 'repère oublié : écran du sujet');
+});
+
 test('boucle : outil en erreur signalé au modèle, refus et nombre d’étapes bornés', async () => {
   const bad = fakeModel([
     { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'x', name: 'lire_annonce', input: { url: 'file:///etc/passwd' } }] },
@@ -295,4 +410,17 @@ test('site : quotas de l’assistant affichés conformes à la grille, FAQ repri
   const details = [...html.matchAll(/<details><summary>(.*?)<\/summary>/g)].map((m) => m[1]!.replace(/&nbsp;/g, '\u00a0'));
   assert.deepEqual(faq, details);
   assert.ok(faq.includes('Que voit l\'assistant IA de mes données ?'));
+});
+
+test('fonction serveur : cœur regroupé autonome, mêmes réponses que le code source', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { readFileSync } = await import('node:fs');
+  execFileSync(process.execPath, ['scripts/build-functions.mjs', 'assistant'], { cwd: new URL('..', import.meta.url) });
+  const url = new URL('../supabase/functions/assistant/core.bundle.js', import.meta.url);
+  assert.ok(!/^\s*import\s/m.test(readFileSync(url, 'utf8')), 'aucun import externe');
+  const core = await import(url.href) as typeof import('../supabase/functions/assistant/core.ts');
+  assert.equal(core.accountView(ROWS, 'quittances', { today: '2026-12-19' }), accountView(ROWS, 'quittances', { today: '2026-12-19' }));
+  // le déploiement doit regrouper le cœur avant d'envoyer la fonction
+  const wf = readFileSync(new URL('../.github/workflows/supabase-functions.yml', import.meta.url), 'utf8');
+  assert.ok(wf.indexOf('node scripts/build-functions.mjs') < wf.indexOf('supabase functions deploy assistant'));
 });

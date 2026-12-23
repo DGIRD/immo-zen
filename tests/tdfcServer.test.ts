@@ -88,7 +88,7 @@ test('clé privée sans rapport avec l’accréditation : signature rejetée ava
 });
 
 test('fichier regroupé pour le déploiement : autonome et identique au code source', async () => {
-  execFileSync(process.execPath, ['scripts/build-functions.mjs'], { cwd: new URL('..', import.meta.url) });
+  execFileSync(process.execPath, ['scripts/build-functions.mjs', 'tdfc'], { cwd: new URL('..', import.meta.url) });
   const bundlePath = new URL('../supabase/functions/tdfc/core.bundle.js', import.meta.url);
   const src = readFileSync(bundlePath, 'utf8');
   assert.ok(!/^\s*import\s/m.test(src), 'aucun import externe');

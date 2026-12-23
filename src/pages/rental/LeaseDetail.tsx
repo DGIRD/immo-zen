@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../data/store.tsx';
 import type { DepositMovement, Lease, Receipt, Reminder, RentCharge } from '../../data/types.ts';
 import { date, dateTime, money2, todayParis } from '../../domain/format.ts';
@@ -8,7 +8,7 @@ import {
 } from '../../domain/rental.ts';
 import { round2 } from '../../domain/simulator.ts';
 import { Button, EmptyState, Help, KeyValue, Modal, NumberInput, PageHeader, Section, Select, Tabs, TextArea, TextInput, useConfirm } from '../../ui/components.tsx';
-import { href, navigate } from '../../ui/router.ts';
+import { href, navigate, useRoute } from '../../ui/router.ts';
 import { DocumentList } from './Documents.tsx';
 import { findDuplicates, sameCharge } from '../../domain/duplicates.ts';
 import { AccessPill, useTenantAccess } from './TenantAccess.tsx';
@@ -31,6 +31,15 @@ export function LeaseDetailPage({ id }: { id: string }) {
   const [pay, setPay] = useState<{ mode: 'saisie' | 'confirmation' } | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [chargeForm, setChargeForm] = useState(false);
+  // « ?ouvrir=relance » ou « ?ouvrir=revision » (assistant) : la fenêtre s'ouvre déjà remplie, une seule fois
+  const asked = useRoute().query.get('ouvrir');
+  const [opening, setOpening] = useState<string | null>(null);
+  useEffect(() => {
+    if (asked !== 'relance' && asked !== 'revision') return;
+    setOpening(asked);
+    if (asked === 'relance') setTab('relances');
+    history.replaceState(history.state, '', `#/baux/${id}`);
+  }, [asked, id]);
   const { dialog } = useConfirm();
   const lease = data.leases.find((l) => l.id === id);
   if (!lease) return <EmptyState title="Bail introuvable" action={<Button onClick={() => navigate('/baux')}>Retour aux baux</Button>} />;
@@ -72,7 +81,7 @@ export function LeaseDetailPage({ id }: { id: string }) {
           <span className="figure-hint">{exitBalance < 0 ? 'reste dû après imputation du dépôt' : exitBalance > 0 ? 'à restituer au locataire (dépôt moins reste dû)' : 'soldé'}</span></div>}
       </div>
 
-      <RentRevision leaseId={lease.id} />
+      <RentRevision leaseId={lease.id} autoOpen={opening === 'revision'} onOpened={() => setOpening(null)} />
 
       <Tabs tabs={[['loyers', `Loyers et paiements (${new Set(charges.filter((v) => v.charge.kind === 'loyer').map((v) => v.charge.period_start.slice(0, 7))).size} mois, ${plural(payments.length, 'paiement')})`],
         ['relances', `Relances${drafts ? ` (${drafts} à valider)` : ''}`], ['depot', 'Dépôt de garantie'], ['titulaires', `Locataires (${titulaires.length})`], ['documents', 'Documents']]} value={tab} onChange={setTab} />
@@ -85,7 +94,7 @@ export function LeaseDetailPage({ id }: { id: string }) {
         </Section>
       )}
 
-      {tab === 'relances' && <Reminders leaseId={lease.id} reminders={reminders} views={charges} />}
+      {tab === 'relances' && <Reminders leaseId={lease.id} reminders={reminders} views={charges} autoOpen={opening === 'relance'} onOpened={() => setOpening(null)} />}
       {tab === 'depot' && <Deposits leaseId={lease.id} planned={lease.deposit_amount} movements={deposits} held={depositHeld} />}
       {tab === 'titulaires' && <Holders leaseId={lease.id} />}
       {tab === 'documents' && <DocumentList filter={{ lease_id: lease.id, property_id: lease.property_id }} />}
@@ -149,7 +158,7 @@ function ChargeDialog({ open, leaseId, onClose }: { open: boolean; leaseId: stri
   );
 }
 
-function RentRevision({ leaseId }: { leaseId: string }) {
+function RentRevision({ leaseId, autoOpen, onOpened }: { leaseId: string; autoOpen: boolean; onOpened: () => void }) {
   const store = useStore();
   const { data } = store;
   const lease = data.leases.find((l) => l.id === leaseId)!;
@@ -161,10 +170,11 @@ function RentRevision({ leaseId }: { leaseId: string }) {
   const [effective, setEffective] = useState<string | null>(null);
   const history = (data.revisions ?? []).filter((r) => r.lease_id === leaseId).sort((a, b) => b.effective_on.localeCompare(a.effective_on));
   const plan = revisionPlan(lease, today, property?.dpe ?? null, newIdx, oldIdx);
+  const canRevise = !plan.block || plan.block === 'indice_inconnu';
+  useEffect(() => { if (autoOpen) { if (canRevise) setOpen(true); onOpened(); } }, [autoOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!lease.irl_enabled && !history.length) {
     return <p className="muted small">Révision annuelle du loyer (IRL) non prévue : <a href={href(`/baux/${lease.id}/modifier`)}>l’activer dans le bail</a>.</p>;
   }
-  const canRevise = !plan.block || plan.block === 'indice_inconnu';
   async function revise() {
     if (!plan.newRent || !plan.newKey || !plan.oldKey || !plan.newValue || !plan.oldValue) return;
     const r = await store.call((repo) => repo.reviseRent({ leaseId, effective: effective ?? plan.effective, oldLabel: plan.oldKey!, oldIndex: plan.oldValue!, newLabel: plan.newKey!, newIndex: plan.newValue! }),
@@ -194,7 +204,7 @@ function RentRevision({ leaseId }: { leaseId: string }) {
   );
 }
 
-function Reminders({ leaseId, reminders, views }: { leaseId: string; reminders: Reminder[]; views: ChargeView[] }) {
+function Reminders({ leaseId, reminders, views, autoOpen, onOpened }: { leaseId: string; reminders: Reminder[]; views: ChargeView[]; autoOpen: boolean; onOpened: () => void }) {
   const store = useStore();
   const { data } = store;
   const lease = data.leases.find((l) => l.id === leaseId)!;
@@ -219,6 +229,7 @@ function Reminders({ leaseId, reminders, views }: { leaseId: string; reminders: 
     if (r === 'new') prepare(Math.min(sent + 1, 3)); else { setLevel(r.level); setSubject(r.subject); setBody(r.body); }
     setEdit(r);
   }
+  useEffect(() => { if (autoOpen) { if (overdue.length) open('new'); onOpened(); } }, [autoOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   async function saveDraft(): Promise<Reminder | null> {
     const recipients = tenants.map((t) => t.email).filter((e): e is string => !!e);
     const payload = { level, subject: subject.trim(), body: body.trim(), recipients, charge_ids: overdue.map((v) => v.charge.id), debt_amount: debt };

@@ -9,6 +9,7 @@ import type { ListingData, ListingImage } from '../../supabase/functions/_shared
 import type { ReceiptData, ReceiptMedia } from '../../supabase/functions/_shared/receipt.ts';
 import type { PieceData } from '../../supabase/functions/_shared/identityDoc.ts';
 import type { Proposal } from '../../supabase/functions/_shared/assistantAgent.ts';
+import type { ScreenLink } from '../../supabase/functions/_shared/assistantScreens.ts';
 import { demoPlan, type PlanInfo, type TierCode } from '../domain/plans.ts';
 import { createDemoMarket, createSupabaseMarket, type MarketApi } from './market.ts';
 import { todayParis } from '../domain/format.ts';
@@ -89,8 +90,16 @@ export class AssistantUnavailable extends Error {}
 /** Fonction serveur non déployée ou indisponible (mode démonstration). */
 export class FunctionUnavailable extends Error {}
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
-/** Réponse de l'assistant IA : texte, et propositions d'ajout (bien, dépense) à valider par l'utilisateur. */
-export interface AssistantReply { answer: string; proposals: Proposal[] }
+/** Réponse de l'assistant IA : texte, boutons vers les écrans, et propositions (bien, dépense, paiement, démarche) à valider par l'utilisateur. */
+export interface AssistantReply { answer: string; proposals: Proposal[]; links: ScreenLink[] }
+
+/** Mode démonstration : réponse écrite à l'avance (tests et captures d'écran), à la place de l'assistant IA. */
+export function demoReply(): AssistantReply | null {
+  try {
+    const r = JSON.parse(localStorage.getItem('immozen:demo:assistant') ?? 'null') as Partial<AssistantReply> | null;
+    return r ? { answer: r.answer ?? '', proposals: r.proposals ?? [], links: r.links ?? [] } : null;
+  } catch { return null; }
+}
 
 /** Facture Stripe enregistrée par le webhook (table billing_invoices). */
 export interface BillingInvoice {
@@ -210,8 +219,8 @@ export function createSupabasePlatform(sb: SupabaseClient): PlatformApi {
         try { const j = await ctx.json(); if (j?.error) msg = j.error; } catch { /* corps illisible */ }
         throw new RepoError(msg);
       }
-      const d = (data ?? {}) as { answer?: unknown; proposals?: unknown };
-      return { answer: String(d.answer ?? ''), proposals: Array.isArray(d.proposals) ? d.proposals as Proposal[] : [] };
+      const d = (data ?? {}) as { answer?: unknown; proposals?: unknown; links?: unknown };
+      return { answer: String(d.answer ?? ''), proposals: Array.isArray(d.proposals) ? d.proposals as Proposal[] : [], links: Array.isArray(d.links) ? d.links as ScreenLink[] : [] };
     },
     async dvf(payload) {
       const { data, error } = await sb.functions.invoke('dvf', { body: payload });
@@ -384,7 +393,11 @@ export function createDemoPlatform(storage: Storage, userId: () => string | null
     d.audit.unshift({ id: d.audit.length + 1, admin_id: userId(), action, target_user: null, details, at: new Date().toISOString() });
   const noPay = () => { throw new RepoError('Mode démonstration : aucun paiement n’est possible.'); };
   return {
-    async ask() { throw new AssistantUnavailable('Mode démonstration : aide intégrée seulement.'); },
+    async ask() {
+      const r = demoReply();
+      if (!r) throw new AssistantUnavailable('Mode démonstration : aide intégrée seulement.');
+      return r;
+    },
     async dvf() { throw new FunctionUnavailable('Mode démonstration.'); },
     async readListing() { throw new FunctionUnavailable('Mode démonstration : la page de l’annonce n’est pas téléchargée. Collez le texte de l’annonce.'); },
     async readReceipt() { throw new FunctionUnavailable('Mode démonstration : pas de lecture automatique des photos. Les PDF contenant du texte sont lus ; complétez les autres lignes à la main.'); },

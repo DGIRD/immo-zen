@@ -59,11 +59,14 @@ export const periodLabel = (c: Pick<RentCharge, 'period_start' | 'period_end' | 
 // ---------------------------------------------------------------------
 // Enregistrer un paiement : rattaché à un mois (par défaut celui de sa date)
 // ---------------------------------------------------------------------
-export function PaymentDialog({ open, onClose, leaseId, month, mode = 'saisie' }: {
+export function PaymentDialog({ open, onClose, leaseId, month, mode = 'saisie', initial, onSaved }: {
   open: boolean; onClose: () => void; leaseId?: string;
   /** Mois concerné (AAAA-MM) : la ligne depuis laquelle le paiement est saisi. */
   month?: string;
   mode?: 'saisie' | 'confirmation';
+  /** Valeurs déjà connues (paiement préparé par l'assistant), à vérifier avant l'enregistrement. */
+  initial?: { amount: number | null; paidOn: string | null };
+  onSaved?: () => void;
 }) {
   const store = useStore();
   const { data } = store;
@@ -93,10 +96,10 @@ export function PaymentDialog({ open, onClose, leaseId, month, mode = 'saisie' }
   useEffect(() => {
     if (!open) return;
     setLease(leaseId ?? (data.leases.length === 1 ? data.leases[0]!.id : ''));
-    setPaidOn(today); setDateTouched(false); setMethod('virement'); setReference(''); setComment(''); setError(null); setDups(null); setIssue(false); setExcess(null);
-    setTarget(month && month !== monthOf(today) ? month : '');
+    setPaidOn(initial?.paidOn ?? today); setDateTouched(!!initial?.paidOn); setMethod('virement'); setReference(''); setComment(''); setError(null); setDups(null); setIssue(false); setExcess(null);
+    setTarget(month && month !== monthOf(initial?.paidOn ?? today) ? month : '');
     const r = month && leaseId ? rows.find((x) => x.lease_id === leaseId && x.month === month) : undefined;
-    setAmount(r ? Math.max(0, round2(r.due - r.allocated)) || null : null);
+    setAmount(initial?.amount ?? (r ? Math.max(0, round2(r.due - r.allocated)) || null : null));
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const before = row ? round2(row.paid + row.advanceIn - row.advanceOut) : 0;
@@ -132,6 +135,7 @@ export function PaymentDialog({ open, onClose, leaseId, month, mode = 'saisie' }
       });
       if (done) {
         store.notify(`${mode === 'confirmation' ? 'Paiement confirmé' : 'Paiement enregistré'} sur ${monthLabel(`${effMonth}-01`)}.${done.q ? ' Quittance émise.' : ''}`);
+        onSaved?.();
         onClose();
       }
     } finally {

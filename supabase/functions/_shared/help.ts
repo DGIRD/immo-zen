@@ -32,6 +32,16 @@ La page d'**Accueil** met en avant la **prochaine action conseillée**, puis ce 
     questions: ['Par où commencer ?', 'Comment ajouter un bien en prospection ?', 'Que montre le cash-flow de la page d’accueil ?'],
   },
   {
+    id: 'assistant', title: 'L’assistant : questions et démarches préparées', pages: ['dashboard'],
+    keywords: ['assistant', 'aide', 'intelligence artificielle', 'ia', 'que peut faire l assistant', 'poser une question'],
+    body: `**Assistant**, en haut de chaque écran, montre d'abord ce qui est à faire sur l'écran ouvert, puis propose quelques demandes.
+- **Il répond sur votre compte** : loyers, impayés, quittances à émettre, crédits et capital restant dû, cash-flow, révision des loyers, dépenses par bien, rendement de vos projets d'achat, loyer de marché et plafond d'encadrement.
+- **Il prépare** : un paiement reçu, une quittance, une relance, une révision de loyer, un bail, une dépense, un projet d'achat. Vous vérifiez, puis vous validez : rien n'est enregistré, envoyé ou signé sans votre clic.
+- **Il ouvre le bon écran** : un bouton sous la réponse y mène.
+Le nombre de questions par jour dépend de la formule. Ses réponses sur les impôts et le droit sont des informations générales, pas un conseil.`,
+    questions: ['Que peut faire l’assistant ?'],
+  },
+  {
     id: 'tableau-de-bord', title: 'Accueil (tableau de bord)', pages: ['dashboard'],
     keywords: ['tableau', 'bord', 'accueil', 'cash', 'flow', 'cashflow', 'previsionnel', 'a faire', 'relances', 'indicateurs'],
     body: `La page d'Accueil montre d'abord la **prochaine action conseillée** (par exemple un loyer en retard, avec « Je l'ai reçu » et « Préparer une relance »), puis la liste **Ensuite** (visites, quittances prêtes, relances, tâches, révisions de loyer) et trois chiffres au plus. **Tous les chiffres et le graphique** déplie le reste : loyers et dépenses par mois, impayés, étapes des projets d'achat ; ce choix est mémorisé sur l'appareil.
@@ -59,7 +69,7 @@ En prospection, l'écart entre le prix proposé et l'estimation s'affiche ; dans
   },
   {
     id: 'simulateur', title: 'Simulation d’un bien : calculs, rendement et cash-flow', pages: ['prospection', 'simulateur'],
-    keywords: ['simulateur', 'calcul', 'cash', 'flow', 'cashflow', 'rendement', 'rentabilite', 'rentable', 'negociation', 'fai', 'notaire', 'frais', 'agence', 'credit', 'emprunt', 'mensualite', 'apport', 'differe', 'amortissement', 'tableau', 'loyer', 'm2', 'metre', 'bas', 'haut', 'copropriete', 'provision', '80', 'pno', 'scenario', 'simulation', 'hypotheses'],
+    keywords: ['simulateur', 'calcul', 'calcule', 'cash flow', 'cash', 'flow', 'cashflow', 'rendement', 'rentabilite', 'rentable', 'negociation', 'fai', 'notaire', 'frais', 'agence', 'credit', 'emprunt', 'mensualite', 'apport', 'differe', 'amortissement', 'tableau', 'loyer', 'm2', 'metre', 'bas', 'haut', 'copropriete', 'provision', '80', 'pno', 'scenario', 'simulation', 'hypotheses'],
     body: `- **Négociation** = prix affiché − prix proposé, tous deux frais d'agence inclus, en € et en %.
 - **Loyer hors charges** = surface × loyer au m² bas ou haut (sélecteur), ou « Saisie libre ». Loyer charges comprises = loyer + provision.
 - **Charges de copropriété** : part récupérable et provision proposées à 80 % (arrondies à l'euro supérieur), modifiables.
@@ -76,7 +86,8 @@ Une seule simulation par bien, modifiable à tout moment depuis la fiche (« Mod
   },
   {
     id: 'mes-biens', title: 'Biens détenus : loyer, charges, crédit, cash-flow', pages: ['biens'],
-    keywords: ['mes biens', 'detenu', 'proprietaire', 'charges', 'annuelles', 'taxe', 'fonciere', 'pno', 'gli', 'assurance loyers impayes', 'gestion', 'credit', 'pret', 'capital', 'restant', 'cash', 'flow', 'regime', 'fiscal', 'occupation', 'loue', 'appartement', 'maison', 'ajouter un bien', 'ajouter mon appartement', 'ajouter ma maison', 'deja proprietaire'],
+    keywords: ['mes biens', 'detenu', 'proprietaire', 'charges', 'annuelles', 'taxe', 'fonciere', 'pno', 'gli', 'assurance loyers impayes', 'gestion', 'credit', 'pret', 'capital', 'restant', 'cash', 'flow', 'regime', 'fiscal', 'occupation', 'loue', 'appartement', 'maison', 'ajouter un bien', 'ajouter mon appartement', 'ajouter ma maison', 'deja proprietaire',
+      'cash flow', 'cash flow mensuel', 'rapporte', 'rapporte le moins', 'rapporte le plus', 'rembourser', 'reste a rembourser', 'capital restant du', 'emprunt'],
     body: `Un bien détenu porte : mode de détention, **régime fiscal** (micro-foncier, réel foncier, micro-BIC, LMNP réel, IS), date et coût d'acquisition, loyer et provision, **charges annuelles** (taxe foncière, copropriété, assurance du propriétaire, gestion locative, assurance loyers impayés, autres) et **crédit** (montant, taux, durée, première échéance, assurance ; mensualité calculée ou saisie, capital restant dû). « Reprendre le crédit de la simulation » recopie celui du scénario acquis.
 Le tableau Biens détenus affiche locataire actif, « Loué » dès qu'un bail est en cours, encaissements et dépenses de l'année, solde locatif, **cash-flow prévisionnel** (loyer CC − charges / 12 − crédit), cash-flow réel (encaissé − payé) et l'**estimation du prix actuel** (fourchette DVF ou saisie manuelle).`,
     actions: [{ label: 'Ajouter un bien détenu', path: '/bien/nouveau?mode=owned' }],
@@ -199,7 +210,7 @@ Elle efface définitivement le compte, les biens, locataires, loyers, dépenses 
   },
   {
     id: 'loyers', title: 'Loyers et paiements', pages: ['loyers', 'locataires'],
-    keywords: ['loyer', 'loyers', 'paiement', 'payer', 'encaisser', 'confirmer', 'impaye', 'partiel', 'trop', 'percu', 'avance', 'solde', 'echeance', 'retard', 'loyer recu'],
+    keywords: ['loyer', 'loyers', 'paiement', 'payer', 'encaisser', 'confirmer', 'impaye', 'partiel', 'trop', 'percu', 'avance', 'solde', 'echeance', 'retard', 'loyer recu', 'enregistrer', 'enregistrer un paiement', 'j ai recu'],
     body: `Un seul tableau : **une ligne par bail et par mois** (loyer dû, charges dues, autre somme due, total dû, réglé, date de règlement, reçu, écart, statut, quittance). **Enregistrer un paiement** : montant, date, mois concerné (par défaut celui de la date), moyen, référence ; plusieurs paiements d'un mois s'additionnent. Un mois échu partiellement réglé reporte son reste dû dans « Autre somme due » du mois suivant (« Reste dû MM/AAAA »), en cascade si besoin. Un excédent se qualifie : autre somme due, loyer supérieur ou trop-perçu (éventuellement reporté en avance) ; sinon « Qualifier l'écart » plus tard. Un paiement se **modifie** ou se **supprime** depuis la ligne de son mois ; les quittances qui le mentionnent sont annulées puis réémises.
 **Paiement reçu** pour un mois échu : la date du jour est proposée et signalée « date par défaut ». Sans confirmation, le mois reste impayé, même si vous ne répondez pas à l'e-mail de rappel.
 Le **solde** se calcule uniquement à partir des sommes dues et des paiements ; le dépôt de garantie n'y entre pas.`,
@@ -221,7 +232,7 @@ Option du bail « quittance automatique » : émise et envoyée seulement après
   },
   {
     id: 'revision', title: 'Révision annuelle du loyer (IRL)', pages: ['locataires', 'loyers'],
-    keywords: ['revision', 'reviser', 'irl', 'indice', 'insee', 'augmenter', 'augmentation', 'augmenter le loyer', 'reviser le loyer', 'indexation', 'anniversaire', 'dpe', 'gel'],
+    keywords: ['revision', 'reviser', 'irl', 'indice', 'insee', 'augmenter', 'augmentation', 'augmenter le loyer', 'reviser le loyer', 'indexation', 'anniversaire', 'dpe', 'gel', 'nouveau loyer', 'apres revision'],
     body: `Dans le bail, cochez « révision annuelle » et choisissez l'**IRL de référence** (trimestre figurant au bail). Chaque année à la date anniversaire, la fiche du bail propose **Réviser le loyer** (signalé au tableau de bord) : nouveau loyer = loyer × IRL de l'année / IRL du même trimestre un an plus tôt (valeurs INSEE intégrées, saisissables sinon).
 Règles : une révision par année de bail ; demande tardive sans effet rétroactif (une année non réclamée est perdue) ; interdite pour un logement classé F ou G au DPE. Les échéances encore impayées à partir de la date d'effet sont mises à jour ; l'historique est conservé.`,
     questions: ['Comment réviser le loyer avec l’IRL ?', 'Comment augmenter le loyer ?'],
@@ -235,7 +246,7 @@ Règles : une révision par année de bail ; demande tardive sans effet rétroac
   },
   {
     id: 'depenses', title: 'Dépenses : saisie, import, suppression', pages: ['depenses'],
-    keywords: ['depense', 'depenses', 'facture', 'ajouter', 'supprimer', 'ligne', 'categorie', 'recuperable', 'nature', 'justificatif', 'dupliquer', 'rapide', 'ticket', 'caisse', 'scanner', 'photo', 'appareil'],
+    keywords: ['depense', 'depenses', 'facture', 'ajouter', 'supprimer', 'ligne', 'categorie', 'recuperable', 'nature', 'justificatif', 'dupliquer', 'rapide', 'ticket', 'caisse', 'scanner', 'photo', 'appareil', 'travaux', 'entretien', 'plombier', 'reparation'],
     body: `La **ligne d'ajout rapide** au-dessus du tableau ajoute une dépense en une fois (date, bien, catégorie, libellé, montant). « Ajouter une dépense » commence par la photo ou le PDF du justificatif, qui remplit la fiche, puis montant, date, bien et catégorie. **Plus de détails** donne le reste : nature (charge, immobilisation, capital, trésorerie), part récupérable (ex. ordures ménagères), statut payé/à payer, justificatif, durée d'amortissement.
 **Scanner un ticket ou une facture** : photo prise avec le téléphone, ou plusieurs photos et PDF à la fois ; montant, date, fournisseur et catégorie sont lus automatiquement, vous vérifiez puis créez une dépense par document, justificatif rangé dans Documents.
 Chaque ligne a un bouton 🗑 ; cochez plusieurs lignes pour les supprimer ensemble ; « Dupliquer » recopie une ligne. Catégories : Crédit, Assurance crédit, Charges de copropriété, Assurance, Taxe foncière, Entretien amortissable ou non, Loyer (recette), Frais bancaires, Meuble, Frais de crédit, Gestion locative…`,
@@ -270,6 +281,8 @@ Les montants viennent des loyers encaissés et dépenses payées de l'année ; l
     id: 'contacts', title: 'Contacts', pages: ['contacts'],
     keywords: ['contact', 'contacts', 'agence', 'agent', 'artisan', 'notaire', 'banque', 'syndic', 'echange'],
     body: `Menu de votre nom, en haut à droite → **Contacts** : agences, agents, artisans, notaires, banques, syndics… avec coordonnées, organisme, secteur, notes, date de relance, biens liés et échanges. Une agence créée depuis la fiche d'un bien y apparaît automatiquement.`,
+    actions: [{ label: 'Contacts', path: '/contacts' }],
+    questions: ['Comment ajouter un contact ?'],
   },
   {
     id: 'sauvegarde', title: 'Exports, sauvegarde et import', pages: ['parametres'],
@@ -293,7 +306,7 @@ Les montants viennent des loyers encaissés et dépenses payées de l'année ; l
   },
   {
     id: 'encadrement-complement', title: 'Encadrement des loyers et complément de loyer', pages: ['simulateur', 'prospection', 'biens', 'baux'],
-    keywords: ['encadrement', 'plafond', 'loyer de reference', 'loyer de référence majoré', 'zone', 'quartier', 'complement de loyer', 'complément', 'zone tendue', 'lille', 'lyon', 'bordeaux', 'montpellier', 'plaine commune', 'est ensemble', 'pays basque', 'grenoble'],
+    keywords: ['encadrement', 'plafond', 'plafonne', 'loyer maximum', 'maximum', 'loyer de marche', 'quel loyer demander', 'paris', 'loyer de reference', 'loyer de référence majoré', 'zone', 'quartier', 'complement de loyer', 'complément', 'zone tendue', 'lille', 'lyon', 'bordeaux', 'montpellier', 'plaine commune', 'est ensemble', 'pays basque', 'grenoble'],
     body: `Dans les 9 territoires où les loyers sont encadrés (Paris, Lille-Hellemmes-Lomme, Lyon et Villeurbanne, Bordeaux, Montpellier, Plaine Commune, Est Ensemble, Pays basque, Grenoble-Alpes Métropole), Immo-Zen applique le plafond légal (loyer de référence majoré × surface) dans le loyer de marché d'un bien. La **zone d'encadrement est trouvée d'après l'adresse** (avec le numéro de rue) ; vous pouvez la changer si elle est erronée. À Grenoble, ou sans numéro de rue, choisissez-la vous-même. Les plafonds sont chargés automatiquement (Ville de Paris ; ailleurs données ouvertes de Loyer Conforme d'après les arrêtés préfectoraux) : seul l'arrêté publié fait foi. **Complément de loyer** : dans la fiche d'un projet d'achat (section Loyer de marché), le bail (Durée et loyer) et le contrat de bail, cochez « Appliquer un complément de loyer », indiquez le montant et les caractéristiques exceptionnelles qui le justifient (mentionnées au bail). Il n'est possible que si le loyer de base est fixé au plafond, et il est interdit pour un logement classé F ou G ou présentant un des défauts listés (sanitaires sur le palier, humidité, vis-à-vis à moins de 10 m…). Le bouton « Fixer le loyer à … (plafond + complément) » remplit le loyer.`,
   },
   {
@@ -315,7 +328,13 @@ Depuis la même simulation, deux dossiers PDF distincts (sur téléphone, dans l
 ];
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const STOP = new Set(['le', 'la', 'les', 'un', 'une', 'des', 'de', 'du', 'd', 'l', 'a', 'au', 'aux', 'et', 'ou', 'en', 'je', 'j', 'mon', 'ma', 'mes', 'comment', 'pour', 'que', 'qu', 'quoi', 'est', 'ce', 'il', 'on', 'dans', 'sur', 'par', 'se', 'faire', 'peut', 'puis', 'pas', 'ne', 'y', 'avec', 'quel', 'quelle', 'quelles', 'quels', 'ou', 'c']);
+const STOP = new Set(['le', 'la', 'les', 'un', 'une', 'des', 'de', 'du', 'd', 'l', 'a', 'au', 'aux', 'et', 'ou', 'en', 'je', 'j', 'mon', 'ma', 'mes', 'comment', 'pour', 'que', 'qu', 'quoi', 'est', 'ce', 'il', 'on', 'dans', 'sur', 'par', 'se', 'faire', 'peut', 'puis', 'pas', 'ne', 'y', 'avec', 'quel', 'quelle', 'quelles', 'quels', 'ou', 'c',
+  'me', 'moi', 'ai', 'sera', 'mieux', 'vaut', 'plus', 'moins', 'cette', 'ici', 'combien', 'fait', 'faits', 'nous', 'vous', 'votre', 'vos', 'son', 'sa', 'ses', 'si', 'dois', 'faut', 'sont', 'apres', 'avant']);
+
+/** Un mot-clé partagé par beaucoup de fiches (« loyer », « bien ») départage moins qu'un mot propre à une seule. */
+const KEYWORD_USE = new Map<string, number>();
+for (const t of HELP_TOPICS) for (const k of new Set(t.keywords.map(norm))) KEYWORD_USE.set(k, (KEYWORD_USE.get(k) ?? 0) + 1);
+const weight = (k: string) => 1 / Math.sqrt(KEYWORD_USE.get(k) ?? 1);
 
 /** Recherche des sujets d'aide : mots-clés, titre et texte, avec un bonus pour la rubrique affichée. */
 export function searchHelp(question: string, page?: string, limit = 3): HelpTopic[] {
@@ -328,8 +347,8 @@ export function searchHelp(question: string, page?: string, limit = 3): HelpTopi
     const body = ` ${norm(t.body)} `;
     for (const k of t.keywords) {
       const nk = norm(k);
-      if (nk.includes(' ') ? q.includes(` ${nk} `) : words.includes(nk)) score += nk.includes(' ') ? 4 : 3;
-      else if (words.some((w) => w.length > 3 && (nk.startsWith(w) || w.startsWith(nk)))) score += 1.5;
+      if (nk.includes(' ') ? q.includes(` ${nk} `) : words.includes(nk)) score += nk.includes(' ') ? 5 : 1.5 + 2.5 * weight(nk);
+      else if (words.some((w) => w.length > 3 && (nk.startsWith(w) || (nk.length > 3 && w.startsWith(nk))))) score += 0.5 + 1.5 * weight(nk);
     }
     for (const w of words) {
       if (title.includes(w)) score += 2;
