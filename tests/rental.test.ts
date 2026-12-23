@@ -52,6 +52,8 @@ test('statuts des échéances : payée, partielle, impayée, à venir, annulée'
   assert.equal(chargeStatus(c, 100, '2026-03-01'), 'partielle');
   assert.equal(chargeStatus(c, 0, '2026-03-01'), 'impayee');
   assert.equal(chargeStatus(c, 0, '2026-02-01'), 'a_venir');
+  assert.equal(chargeStatus(c, 0, '2026-02-05'), 'a_venir', 'jour d’échéance : pas encore en retard');
+  assert.equal(chargeStatus(c, 0, '2026-02-06'), 'impayee');
   assert.equal(chargeStatus({ ...c, cancelled_at: 'x' }, 0, '2026-03-01'), 'annulee');
 });
 

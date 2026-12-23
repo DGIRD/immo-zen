@@ -237,9 +237,9 @@ async function syncUsury(deps: SyncDeps, status: MarketStatus, res: SyncResult) 
     const r = await get(deps, usuryPageUrl(q), 'text/html').catch(() => null);
     if (r?.status === 404) continue; // pas encore publié (publication à la fin du trimestre précédent)
     if (!r || !r.ok) {
-      // page du trimestre suivant créée mais pas encore publiée : la Banque de France répond 403 (et non 404) jusqu'à la
-      // publication, en fin de trimestre ; simple attente. Incident seulement si le trimestre en cours manque.
-      if (q !== current) { res.pending.push(`Taux d’usure ${q.replace('-Q', ', trimestre ')} : pas encore publiés par la Banque de France${r ? ` (HTTP ${r.status})` : ''}`); continue; }
+      // page du trimestre suivant créée mais pas encore publiée : la Banque de France répond 403 (et non 404), que les
+      // taux soient publiés ou non : on ne peut pas trancher, donc on le dit et on renvoie vers la saisie manuelle. Incident seulement si le trimestre en cours manque.
+      if (q !== current) { res.pending.push(`Taux d’usure ${q.replace('-Q', ', trimestre ')} : ${r ? `la Banque de France refuse la lecture automatique (HTTP ${r.status})` : 'site de la Banque de France inaccessible'}. S’ils sont déjà publiés, saisissez-les dans Administration → Données de marché`); continue; }
       throw new Error(`Taux d’usure ${q} du trimestre en cours manquants : site de la Banque de France inaccessible (${r ? `HTTP ${r.status}` : 'erreur réseau'}), à saisir manuellement.`);
     }
     const rows = parseUsuryPage(await r.text(), q);

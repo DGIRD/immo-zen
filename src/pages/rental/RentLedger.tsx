@@ -4,7 +4,7 @@ import { useStore } from '../../data/store.tsx';
 import type { Payment, Receipt } from '../../data/types.ts';
 import { downloadBlob, stamp, toCsv, toXlsx, type ExportColumn } from '../../domain/exporting.ts';
 import { date, money2 } from '../../domain/format.ts';
-import { ledgerRows, ledgerSettings, mmYYYY, monthQuittance, receiptsProposed, ROW_STATUS_LABELS, type LedgerRow, type RowStatus } from '../../domain/ledger.ts';
+import { ledgerRows, ledgerSettings, ledgerTodo, mmYYYY, monthQuittance, receiptsProposed, ROW_STATUS_LABELS, type LedgerRow, type RowStatus } from '../../domain/ledger.ts';
 import { monthLabel, PAYMENT_METHOD_LABELS, type ChargeView } from '../../domain/rental.ts';
 import { round2 } from '../../domain/simulator.ts';
 import { chargeDuplicates, paymentDuplicates } from '../../domain/duplicates.ts';
@@ -73,7 +73,7 @@ export function RentLedger({ leaseFilter = '', onLeaseFilter, fixedLease = false
     askedMonth ? 'toutes' : !fixedLease && asked && FILTERS.includes(asked) ? asked : undefined);
   // fiche d'un bail : les mois annulés restent visibles (on vient souvent de les annuler) ; Loyers et paiements : sur demande
   const [withCancelled, setWithCancelled] = useState(fixedLease);
-  const [month, setMonth] = usePersistentState<string>(fixedLease ? null : 'loyers-mois', '', (v) => typeof v === 'string', askedMonth ?? undefined);
+  const [month, setMonth] = usePersistentState<string>(fixedLease ? null : 'loyers-mois', '', (v) => typeof v === 'string', askedMonth ?? (!fixedLease && asked && FILTERS.includes(asked) ? '' : undefined));
   const [pay, setPay] = useState<{ leaseId?: string; month?: string; mode: 'saisie' | 'confirmation' } | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [grid, setGrid] = useState<null | 'lignes' | 'paiements'>(null);
@@ -100,13 +100,13 @@ export function RentLedger({ leaseFilter = '', onLeaseFilter, fixedLease = false
   const propose = (r: LedgerRow) => canQuittance(r) && receiptsProposed(settings, r.month);
   /** Cas à vérifier : excédent à qualifier, doublon possible, paiement daté d'un mois sans loyer. */
   const isAnomaly = (r: LedgerRow) => r.excessToQualify || isDupRow(r) || r.status === 'hors_periode';
-  const overdue = (r: LedgerRow) => (r.status === 'impayee' || r.status === 'partielle' || r.status === 'reportee') && (r.month < today.slice(0, 7) || (r.loyer?.due_date ?? '') <= today);
+  const overdue = (r: LedgerRow) => r.overdueRest > 0;
   const rows = allRows.filter((r) => {
     if (leaseFilter && r.lease_id !== leaseFilter) return false;
     if (month && !inPeriod(r.month, month, today)) return false;
     switch (filter) {
       case 'toutes': return withCancelled || r.status !== 'annulee';
-      case 'a_traiter': return (overdue(r) && r.status !== 'reportee') || r.toConfirm || r.excessToQualify || propose(r) || r.status === 'hors_periode';
+      case 'a_traiter': return overdue(r) || r.toConfirm || r.excessToQualify || propose(r) || r.status === 'hors_periode';
       case 'reste_du': return r.status === 'impayee' || r.status === 'partielle' || r.status === 'reportee';
       case 'anomalies': return isAnomaly(r);
       default: return r.status === filter;
@@ -120,15 +120,16 @@ export function RentLedger({ leaseFilter = '', onLeaseFilter, fixedLease = false
   }), { due: 0, paid: 0, rest: 0, over: 0 });
   const scopePayments = data.payments.filter((p) => (!leaseFilter || p.lease_id === leaseFilter) && (!month || rows.some((r) => r.payments.includes(p))));
   const scopeDupExtra = dupPays.extra.filter((p) => scopePayments.includes(p));
-  const unpaid = scope.filter((r) => overdue(r) && r.status !== 'reportee').length;
+  const todo = ledgerTodo(scope, data.allocations, data.receipts, settings);
+  const unpaid = todo.unpaid.length;
   const toConfirm = scope.filter((r) => r.toConfirm).length;
-  const toReceipt = scope.filter(propose).length;
+  const toReceipt = todo.toReceipt.length;
   const restOf = (list: LedgerRow[]) => round2(list.reduce((t, r) => t + (r.status === 'reportee' || r.status === 'a_venir' ? 0 : Math.max(0, r.due - r.allocated)), 0));
 
   // « À traiter » : trois blocs ; ailleurs, avec tous les baux, un bandeau par bail
   type Todo = 'impayes' | 'verifier' | 'quittances';
   const TODO: Record<Todo, { order: number; label: string }> = { impayes: { order: 0, label: 'Loyers impayés' }, verifier: { order: 1, label: 'À vérifier' }, quittances: { order: 2, label: 'Quittances à émettre' } };
-  const todoOf = (r: LedgerRow): Todo => (overdue(r) && r.status !== 'reportee' ? 'impayes' : r.toConfirm || r.excessToQualify || r.status === 'hors_periode' ? 'verifier' : 'quittances');
+  const todoOf = (r: LedgerRow): Todo => (overdue(r) ? 'impayes' : r.toConfirm || r.excessToQualify || r.status === 'hors_periode' ? 'verifier' : 'quittances');
   const groupMode: 'todo' | 'bail' | null = filter === 'a_traiter' ? 'todo' : !fixedLease && !leaseFilter ? 'bail' : null;
   const groupBy = groupMode === 'todo' ? (r: LedgerRow) => { const t = todoOf(r); return { key: t, order: TODO[t].order }; }
     : groupMode === 'bail' ? (r: LedgerRow) => ({ key: r.lease_id, order: labelOfLease(r.lease_id) }) : undefined;
@@ -412,11 +413,11 @@ export function RentLedger({ leaseFilter = '', onLeaseFilter, fixedLease = false
       {excess.ui}
       {figures && (
         <div className="figures">
-          <button type="button" className="figure link-figure" onClick={() => setFilter('a_traiter')}>
+          <button type="button" className="figure link-figure" onClick={() => { setFilter('a_traiter'); setMonth(''); }}>
             <span className="figure-label">Loyers impayés</span><span className={`figure-value ${unpaid ? 'neg' : ''}`}>{unpaid}</span>
-            <span className="figure-hint">mois échus non réglés{toConfirm ? ` · ${toConfirm} réception${toConfirm > 1 ? 's' : ''} à confirmer` : ''}</span>
+            <span className="figure-hint">mois échus{unpaid ? ` · ${money2(todo.unpaidSum)} à encaisser` : ''}{toConfirm ? ` · ${toConfirm} réception${toConfirm > 1 ? 's' : ''} à confirmer` : ''}</span>
           </button>
-          <button type="button" className="figure link-figure" onClick={() => setFilter('a_traiter')}>
+          <button type="button" className="figure link-figure" onClick={() => { setFilter('a_traiter'); setMonth(''); }}>
             <span className="figure-label">Quittances à émettre</span><span className="figure-value">{toReceipt}</span><span className="figure-hint">mois intégralement réglés{settings.receiptsFrom ? ` depuis ${mmYYYY(settings.receiptsFrom)}` : ''}</span>
           </button>
           <div className="figure"><span className="figure-label">Total dû (sélection)</span><span className="figure-value">{money2(totals.due)}</span><span className="figure-hint">réglé {money2(totals.paid)}</span></div>

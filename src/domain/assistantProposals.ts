@@ -3,8 +3,34 @@
  * L'enregistrement passe par les mêmes règles que la saisie à la main (droits, limites de la formule, contrôles de la base).
  */
 import type { Expense, Insert, Property } from '../data/types.ts';
-import type { ExpenseProposal, PropertyProposal } from '../../supabase/functions/_shared/assistantAgent.ts';
+import type { ExpenseProposal, PropertyProposal, Proposal } from '../../supabase/functions/_shared/assistantAgent.ts';
 import { defaultNature } from './rental.ts';
+
+/** Rappel, dans l'historique transmis au modèle, d'une fiche déjà affichée (sinon il la prépare une seconde fois). */
+export function proposalNote(p: Proposal, state: 'propose' | 'ajoute' | 'ecarte'): string {
+  const status = state === 'ajoute' ? 'ajoutée par l’utilisateur' : state === 'ecarte' ? 'écartée par l’utilisateur' : 'affichée, en attente de validation';
+  const what = p.kind === 'bien'
+    ? `bien « ${p.title} »`
+    : ['dépense', p.amount === null ? null : `de ${p.amount} €`, p.expense_date ? `du ${p.expense_date}` : null, `catégorie ${p.category}`, p.supplier ?? p.label, p.property_title].filter(Boolean).join(', ');
+  return `[Fiche ${status} : ${what}]`;
+}
+
+/**
+ * Conversation transmise à l'assistant (12 derniers messages). Les fiches déjà affichées sont rappelées en tête du message
+ * suivant de l'utilisateur, jamais dans une réponse de l'assistant, qui recopierait ce rappel.
+ */
+export function chatHistory(msgs: { role: 'user' | 'assistant'; text: string; cards?: { p: Proposal; state: 'propose' | 'ajoute' | 'ecarte' }[] }[]): { role: 'user' | 'assistant'; content: string }[] {
+  let notes: string[] = [];
+  return msgs.map((m) => {
+    if (m.role === 'assistant') {
+      notes.push(...(m.cards ?? []).map((c) => proposalNote(c.p, c.state)));
+      return { role: m.role, content: m.text };
+    }
+    const content = [...notes, m.text].join('\n');
+    notes = [];
+    return { role: m.role, content };
+  }).slice(-12);
+}
 
 /** Bien proposé → nouvelle fiche de prospection (statut « Repéré »). Les valeurs absentes ne sont pas envoyées. */
 export function propertyFromProposal(p: PropertyProposal): Insert<Property> {
