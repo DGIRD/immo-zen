@@ -6,6 +6,7 @@ import { STATUS_LABELS, statusTone } from '../domain/labels.ts';
 import { isOwned, isRental, metrics, ownedCashflow } from '../domain/property.ts';
 import { revisionPlan } from '../domain/irl.ts';
 import { chargeViews, propertyRentalSummary } from '../domain/rental.ts';
+import { ledgerRows, ledgerSettings, ledgerTodo } from '../domain/ledger.ts';
 import { Button, PageHeader, Section } from '../ui/components.tsx';
 import { PaymentDialog } from './rental/common.tsx';
 import { patrimonyLines, patrimonyTotals } from '../domain/patrimony.ts';
@@ -55,8 +56,9 @@ export function DashboardPage() {
     const offers = prospects.filter((p) => ['offre_transmise', 'negociation', 'offre_acceptee', 'sous_compromis'].includes(p.status)).length;
     const views = chargeViews(data.charges, data.allocations, today);
     const overdue = views.filter((v) => v.overdue);
-    const overdueSum = overdue.reduce((a, v) => a + v.remaining, 0);
-    const toReceipt = views.filter((v) => v.status === 'payee' && !v.charge.cancelled_at && !data.receipts.some((r) => r.charge_id === v.charge.id && r.kind === 'quittance' && !r.cancelled_at)).length;
+    // mêmes chiffres que Loyers et paiements
+    const settings = ledgerSettings(data.settings?.rental_settings);
+    const todo = ledgerTodo(ledgerRows(data, settings, today), data.allocations, data.receipts, settings);
     const drafts = data.reminders.filter((r) => r.status === 'brouillon');
     const y = today.slice(0, 4);
     const received = data.payments.filter((p) => p.paid_on.startsWith(y)).reduce((a, p) => a + p.amount, 0);
@@ -66,7 +68,7 @@ export function DashboardPage() {
       return data.properties.find((p) => p.id === l?.property_id)?.title ?? 'Bail';
     };
     const revisions = data.leases.filter((l) => l.irl_enabled && !revisionPlan(l, today, data.properties.find((p) => p.id === l.property_id)?.dpe ?? null).block);
-    return { revisions, cashUnknown, prospects, owned, counts, followUps, visits, tasks, contactFollow, ownedCash, ownedRent, offers, overdue, overdueSum, toReceipt, drafts, received, expensesToPay, leaseTitle };
+    return { revisions, cashUnknown, prospects, owned, counts, followUps, visits, tasks, contactFollow, ownedCash, ownedRent, offers, overdue, unpaidMonths: todo.unpaid.length, unpaidSum: todo.unpaidSum, toReceipt: todo.toReceipt.length, drafts, received, expensesToPay, leaseTitle };
   }, [data, today, in7, simulatorDefaults]);
 
   const max = Math.max(1, ...v.counts.map(([, n]) => n));
@@ -185,8 +187,8 @@ export function DashboardPage() {
 
           {data.leases.length > 0 && (
             <div className="figures">
-              <a className={`figure link-figure${v.overdue.length ? '' : ' figure-zero'}`} href={href('/loyers?afficher=reste_du')}><span className="figure-label">Loyers impayés échus</span><span className={`figure-value ${v.overdue.length ? 'neg' : ''}`}>{money(v.overdueSum)}</span><span className="figure-hint">{v.overdue.length} échéance(s) à confirmer ou relancer</span></a>
-              <a className={`figure link-figure${v.toReceipt ? '' : ' figure-zero'}`} href={href('/loyers?afficher=a_traiter')}><span className="figure-label">Quittances à émettre</span><span className="figure-value">{v.toReceipt}</span><span className="figure-hint">périodes intégralement réglées</span></a>
+              <a className={`figure link-figure${v.unpaidMonths ? '' : ' figure-zero'}`} href={href('/loyers?afficher=a_traiter')}><span className="figure-label">Loyers impayés échus</span><span className={`figure-value ${v.unpaidMonths ? 'neg' : ''}`}>{money(v.unpaidSum)}</span><span className="figure-hint">{v.unpaidMonths} mois échu{v.unpaidMonths > 1 ? 's' : ''} à confirmer ou relancer</span></a>
+              <a className={`figure link-figure${v.toReceipt ? '' : ' figure-zero'}`} href={href('/loyers?afficher=a_traiter')}><span className="figure-label">Quittances à émettre</span><span className="figure-value">{v.toReceipt}</span><span className="figure-hint">mois intégralement réglés</span></a>
               <a className={`figure link-figure${v.drafts.length ? '' : ' figure-zero'}`} href={href('/locataires')}><span className="figure-label">Relances à valider</span><span className={`figure-value ${v.drafts.length ? 'neg' : ''}`}>{v.drafts.length}</span><span className="figure-hint">rien n’est envoyé sans vous</span></a>
               <a className="figure link-figure" href={href('/loyers')}><span className="figure-label">Loyers encaissés {today.slice(0, 4)}</span><span className="figure-value">{money(v.received)}</span><span className="figure-hint">dépenses à payer : {v.expensesToPay.length}</span></a>
             </div>

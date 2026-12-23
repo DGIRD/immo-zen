@@ -218,7 +218,7 @@ test('taux d’usure : site bloqué (403) sur le trimestre suivant = attente, pa
   const db = { state: async () => ({}), setState: async () => {}, status: async () => status, replaceIndicators: async () => 0, insertUsury: async () => {}, replaceCaps: async () => 0, replaceZones: async () => 0, queueReminder: async () => true };
   const r = await syncMarket({ fetch: fetch403, today: '2026-12-04', elapsed: () => 0, budgetMs: 1e6, db });
   assert.ok(!r.errors.some((e) => /usure/i.test(e)), r.errors.join(' ; '));
-  assert.ok(r.pending.some((p) => /2027, trimestre 1/.test(p)));
+  assert.ok(r.pending.some((p) => /2027, trimestre 1/.test(p) && /refuse la lecture automatique \(HTTP 403\)/.test(p) && /saisissez-les/.test(p)), 'blocage dit clairement, saisie manuelle indiquée');
   // trimestre en cours manquant et site bloqué : incident
   const r2 = await syncMarket({ fetch: fetch403, today: '2026-12-04', elapsed: () => 0, budgetMs: 1e6, db: { ...db, status: async () => ({ ...status, usuryQuarters: [] }) } });
   assert.ok(r2.errors.some((e) => /2026-Q4 du trimestre en cours manquants/.test(e)));

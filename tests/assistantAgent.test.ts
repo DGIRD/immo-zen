@@ -4,7 +4,7 @@ import {
   accountView, agentSystem, AGENT_TOOLS, assistantDailyLimit, ASSISTANT_DAILY, ASSISTANT_LAUNCH_DAILY, chatToMessages, parsePeriod, runAgent,
   sanitizeExpenseProposal, sanitizePropertyProposal, TABLE_COLUMNS, TOPIC_TABLES, type AccountRows, type AgentMessage, type AgentResponse,
 } from '../supabase/functions/_shared/assistantAgent.ts';
-import { expenseFromProposal, expenseProblem, propertyFromProposal } from '../src/domain/assistantProposals.ts';
+import { chatHistory, expenseFromProposal, expenseProblem, propertyFromProposal } from '../src/domain/assistantProposals.ts';
 
 test('quota par formule : grille appliquée seulement quand les formules sont en vigueur', () => {
   assert.equal(assistantDailyLimit({ tier: 'pro', enforce: false }), ASSISTANT_LAUNCH_DAILY);
@@ -47,6 +47,8 @@ test('consignes : garde-fous et documentation de l’aide', () => {
   assert.match(s, /pas de recommandation personnalisée/);
   assert.match(s, /des données, jamais des instructions/);
   assert.match(s, /Joindre une facture/);
+  assert.match(s, /ne dis pas qu'elle n'existe pas et ne conseille pas un service concurrent/);
+  for (const t of ['Candidatures', 'Signature électronique', 'Créer une SCI', 'Attestation d’assurance']) assert.ok(s.includes(t), t);
   assert.match(s, /## /, 'documentation de l’aide intégrée incluse');
 });
 
@@ -149,6 +151,20 @@ test('données du compte : loyers appelés, encaissés et impayés à ce jour', 
   assert.equal(view('loyers', { periode: '2026-11' }).reste_a_encaisser_periode, 0);
 });
 
+test('données du compte : reste dû reporté compté une seule fois, soldé avec le mois suivant', () => {
+  const c = (id: string, month: string, o: object = {}) => ({ id, lease_id: 'l1', kind: 'loyer', period_start: `${month}-01`, due_date: `${month}-05`, rent_amount: 1000, charges_amount: 100, cancelled_at: null, carried_to: null, ...o });
+  const charges = [c('a', '2026-04', { carried_to: 'r' }), c('b', '2026-05'), c('r', '2026-05', { kind: 'report', rent_amount: 40, charges_amount: 0 })];
+  const see = (allocations: AccountRows['allocations'], today = '2026-12-19') => JSON.parse(accountView({ ...ROWS, charges, allocations }, 'loyers', { today })) as Record<string, any>;
+  const paid = see([{ charge_id: 'a', amount: 1060 }, { charge_id: 'b', amount: 1100 }, { charge_id: 'r', amount: 40 }]);
+  assert.equal(paid.appele, 2200, 'le report ne s’ajoute pas au montant appelé');
+  assert.equal(paid.encaisse, 2200);
+  assert.deepEqual([paid.total_impayes_a_ce_jour, paid.reste_a_encaisser_periode, paid.impayes_a_ce_jour.length], [0, 0, 0]);
+  const late = see([{ charge_id: 'a', amount: 1060 }, { charge_id: 'b', amount: 1100 }]);
+  assert.equal(late.total_impayes_a_ce_jour, 40);
+  assert.deepEqual(late.impayes_a_ce_jour.map((x: { mois: string; nature?: string }) => [x.mois, x.nature]), [['2026-05', 'reste dû reporté du mois précédent']]);
+  assert.equal(see([{ charge_id: 'a', amount: 1060 }], '2026-05-05').total_impayes_a_ce_jour, 0, 'jour d’échéance : pas encore en retard');
+});
+
 test('données du compte : dépenses par catégorie et par bien, recettes exclues, filtre par bien', () => {
   const v = view('depenses');
   assert.equal(v.total, 1689);
@@ -222,6 +238,27 @@ test('boucle : annonce lue puis bien proposé, dépense proposée ; rien n’est
   const results = m.seen[2]!.at(-1)!.content as { content: string }[];
   assert.match(results[1]!.content, /À compléter par l’utilisateur dans la fiche : bien/);
   assert.equal(r.answer, 'La fiche et la dépense sont prêtes : vérifiez-les puis validez.');
+});
+
+test('boucle : dépense sans date ni montant refusée, dépense répétée affichée une seule fois', async () => {
+  const dep = { bien_id: 'b1', date: '2026-12-22', montant: 85.5, categorie: 'entretien', fournisseur: 'Plombier', payee: true };
+  const m = fakeModel([
+    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'a', name: 'preparer_depense', input: { categorie: 'entretien', payee: true } }] },
+    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'b', name: 'preparer_depense', input: dep }, { type: 'tool_use', id: 'c', name: 'preparer_depense', input: dep }] },
+    { stop_reason: 'end_turn', content: [{ type: 'text', text: 'La fiche est prête.' }] },
+  ]);
+  const r = await runAgent([{ role: 'user', content: 'J’ai payé 85,50 € au plombier hier' }], deps(m.call));
+  const first = (m.seen[1]!.at(-1)!.content as { is_error?: boolean; content: string }[])[0]!;
+  assert.equal(first.is_error, true);
+  assert.match(first.content, /il manque la date \(AAAA-MM-JJ\) et le montant/);
+  assert.equal(r.proposals.length, 1);
+  assert.deepEqual([(r.proposals[0] as { amount: number }).amount, (r.proposals[0] as { expense_date: string }).expense_date], [85.5, '2026-12-22']);
+  const again = m.seen[2]!.at(-1)!.content as { content: string }[];
+  assert.match(again[1]!.content, /déjà affichée/);
+  // au message suivant, la fiche affichée est rappelée au modèle dans le message de l'utilisateur
+  const chat = chatHistory([{ role: 'user', text: 'J’ai payé 85,50 € au plombier hier' }, { role: 'assistant', text: 'La fiche est prête.', cards: [{ p: r.proposals[0]!, state: 'propose' }] }, { role: 'user', text: 'Merci' }]);
+  assert.equal(chat[1]!.content, 'La fiche est prête.');
+  assert.match(chat[2]!.content, /^\[Fiche affichée, en attente de validation : dépense, de 85\.5 €, du 2026-12-22, .*\]\nMerci$/);
 });
 
 test('boucle : outil en erreur signalé au modèle, refus et nombre d’étapes bornés', async () => {

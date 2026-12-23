@@ -194,7 +194,8 @@ export function chargeStatus(c: RentCharge, allocated: number, today: string): C
   // reste dû reporté sur le mois suivant : la dette est portée par la ligne de report
   if (c.carried_to) return 'reportee';
   if (allocated > 0) return 'partielle';
-  return c.due_date > today ? 'a_venir' : 'impayee';
+  // exigible le jour même : en retard à partir du lendemain (même règle que chargeViews)
+  return c.due_date >= today ? 'a_venir' : 'impayee';
 }
 
 export interface ChargeView {
