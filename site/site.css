@@ -569,13 +569,14 @@ main > section.hero-offre { padding: clamp(2.2rem, 5vw, 4rem) 0; text-align: lef
 .hero-offre .lead { margin: 1.1rem 0 1.6rem; }
 .hero-offre .actions { justify-content: flex-start; }
 .hero-offre img { display: block; width: 100%; height: auto; border-radius: 12px; box-shadow: 0 24px 60px rgba(0, 0, 0, .35); }
+.prix-sci { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 46rem; }
+.prix-sci small { font: 400 1.1rem var(--sans); }
 .offre-prix .table-scroll { margin-top: 1.6rem; }
 .comparatif { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .comparatif th, .comparatif td { padding: .8rem 1rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--trait); }
 .comparatif thead th { background: var(--lichen); }
 .comparatif tbody th { font-weight: 400; color: var(--ardoise); }
 .comparatif tbody tr:last-child > * { border-bottom: 0; }
-.comparatif .total > * { background: var(--sapin); color: var(--blanc); font-weight: 600; }
 .comparatif-4 { min-width: 40rem; }
 .offre-etapes { background: var(--lichen); }
 .frise { list-style: none; margin: 2.2rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.2rem 2rem; }
@@ -596,5 +597,6 @@ main > section.hero-offre { padding: clamp(2.2rem, 5vw, 4rem) 0; text-align: lef
 }
 @media (max-width: 560px) {
   .frise { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .prix-sci { grid-template-columns: minmax(0, 1fr); }
   .comparatif th, .comparatif td { padding: .65rem .6rem; font-size: .95rem; }
 }
