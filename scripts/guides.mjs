@@ -21,7 +21,7 @@ const SITEMAP_LASTMOD = '2026-11-20';
 /** Dernière modification de l'accueil (site/index.html, écrit à la main). */
 const HOME_LASTMOD = '2026-12-23';
 /** Pages de détail écrites à la main, reliées depuis l'accueil. */
-const PAGES = ['fonctionnalites.html', 'profils.html', 'societe.html', 'questions.html', 'contact.html'];
+const PAGES = ['fonctionnalites.html', 'profils.html', 'societe.html', 'questions.html', 'contact.html', 'creer-sci-en-ligne.html', 'logiciel-gestion-locative-gratuit.html'];
 const CATEGORIES = ['Investir', 'Financer et déclarer', 'Gérer'];
 
 /** Titre pour Google : `seo` de l'en-tête s'il existe, sinon le titre ; suffixe « | Immo-Zen » seulement s'il tient en 65 caractères. */
