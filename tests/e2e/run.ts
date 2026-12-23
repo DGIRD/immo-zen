@@ -2532,12 +2532,18 @@ async function main() {
       const dlg = p.locator('dialog.modal[open]');
       await p.getByRole('button', { name: 'Assistant' }).click();
       const panel = p.getByRole('dialog', { name: 'Assistant Immo-Zen' });
+      // les fenêtres se remplissent juste après leur ouverture : on attend la valeur, puis on la vérifie
+      const filled = async (label: string) => {
+        const field = dlg.getByLabel(label);
+        for (let i = 0; i < 100 && !(await field.inputValue()); i++) await p.waitForTimeout(50);
+        return field.inputValue();
+      };
       // 1. ce qui est à faire sur l'écran, sans poser de question
       const advice = panel.getByRole('group', { name: 'À faire sur cet écran' });
       await advice.getByRole('button', { name: 'Je l’ai reçu' }).click();
       await dlg.getByRole('heading', { name: 'Confirmer un paiement reçu' }).waitFor();
       // reste dû du mois dernier, reporté sur le mois en cours
-      assert.ok(Number(await dlg.getByLabel('Montant reçu').inputValue()) >= 726, 'montant dû déjà rempli');
+      assert.ok(Number(await filled('Montant reçu')) >= 726, 'montant dû déjà rempli');
       await dlg.getByRole('button', { name: 'Annuler' }).click();
       // 2. demande en langage courant : fiches préparées, rien d'enregistré
       await panel.getByLabel('Votre question').fill('J’ai reçu 726 € de Léa');
@@ -2548,7 +2554,7 @@ async function main() {
       assert.deepEqual([await count('payments'), await count('receipts')], [1, 0], 'rien n’est enregistré sans clic');
       await pay.getByRole('button', { name: 'Vérifier et enregistrer' }).click();
       await dlg.getByText(/après ce paiement/).waitFor();
-      assert.equal(await dlg.getByLabel('Montant reçu').inputValue(), '726');
+      assert.equal(await filled('Montant reçu'), '726');
       await dlg.getByRole('button', { name: 'Enregistrer le paiement' }).click();
       await pay.getByText('Enregistré').waitFor();
       assert.equal(await count('payments'), 2);
@@ -2572,7 +2578,7 @@ async function main() {
       await p.goto(url + '#/baux/as-l?ouvrir=relance');
       await p.reload();
       await dlg.getByRole('heading', { name: 'Relance amiable : aperçu avant envoi' }).waitFor();
-      assert.match(await dlg.getByLabel('Message').inputValue(), /Léa Exemple[\s\S]*\d+,\d{2}\s€/, 'locataire et montant dû dans le message');
+      assert.match(await filled('Message'), /Léa Exemple[\s\S]*\d+,\d{2}\s€/, 'locataire et montant dû dans le message');
       assert.ok(!p.url().includes('ouvrir='), 'la fenêtre ne se rouvre pas au rechargement');
     } finally { await ctx.close(); }
   });
