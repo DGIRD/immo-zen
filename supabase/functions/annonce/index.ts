@@ -1,11 +1,12 @@
 // Immo-Zen – lecture d'une annonce immobilière à partir de son lien (Supabase Edge Function, Deno).
 // Télécharge la page de l'annonce, en extrait les caractéristiques du bien (données structurées, balises,
 // texte) et, si une clé d'API Claude est configurée et que des informations clés manquent, complète par une
-// lecture assistée du texte de l'annonce. Aucune donnée de l'utilisateur n'est transmise : seulement la page publique.
+// lecture assistée du texte de l'annonce. Accepte aussi le texte collé ou des captures d'écran de l'annonce (portails
+// qui refusent la lecture par le serveur), lues par Claude. Aucune autre donnée de l'utilisateur n'est transmise.
 // Secrets facultatifs : ANTHROPIC_API_KEY, LISTING_MODEL (défaut claude-haiku-5-5), ASSISTANT_DAILY_LIMIT (plafond unique qui remplace le quota par formule, partagé avec l'assistant).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { assistantDailyLimit } from '../_shared/assistantQuota.ts';
-import { htmlToText, LISTING_AI_PROMPT, LISTING_AI_SCHEMA, listingScore, mergeListing, parseListing, sanitizeListing } from '../_shared/listing.ts';
+import { emptyListing, htmlToText, LISTING_AI_PROMPT, LISTING_AI_SCHEMA, listingScore, mergeListing, parseListing, sanitizeImages, sanitizeListing, type ListingImage } from '../_shared/listing.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
 const cors = {
@@ -16,7 +17,7 @@ const cors = {
 const reply = (status: number, body: Record<string, unknown>) => Response.json(body, { status, headers: cors });
 const MAX_BYTES = 3_000_000;
 export const USER_AGENT = 'Mozilla/5.0 (compatible; Immo-Zen/1.0; +https://immo-zen.fr) lecture d annonce a la demande de l utilisateur';
-const BLOCKED_MSG = 'Le site de l’annonce refuse la lecture automatique. Copiez le texte de l’annonce (Ctrl+A, Ctrl+C sur la page) et collez-le dans « Coller le texte de l’annonce », ou, sur ordinateur, utilisez le favori « Envoyer à Immo-Zen » (Prospection, Ajouter depuis une annonce).';
+const BLOCKED_MSG = 'Le site de l’annonce refuse la lecture automatique. Déposez une capture d’écran de l’annonce ou collez son texte ci-dessous : Immo-Zen remplit la fiche. Avec l’extension Immo-Zen pour Chrome ou Edge, le lien suffit.';
 
 /** Adresse IP privée, locale ou réservée : jamais appelée (protection contre l'accès au réseau interne). */
 function privateIp(ip: string): boolean {
@@ -88,17 +89,20 @@ async function download(start: URL): Promise<{ html: string; url: string } | { s
  * Lecture assistée par Claude : réponse au format JSON imposé (sorties structurées), validée avant usage.
  * Les modèles récents réfléchissent avant de répondre : effort bas et marge de jetons suffisante pour ne pas couper la réponse.
  */
-async function aiRead(text: string, key: string): Promise<Record<string, unknown> | null> {
+async function aiRead(text: string, key: string, images: ListingImage[] = []): Promise<Record<string, unknown> | null> {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
-    signal: AbortSignal.timeout(40_000),
+    signal: AbortSignal.timeout(images.length ? 60_000 : 40_000),
     headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({
       model: env('LISTING_MODEL') || 'claude-haiku-5-5',
       max_tokens: 4000,
       system: LISTING_AI_PROMPT,
       output_config: { effort: 'low', format: { type: 'json_schema', schema: LISTING_AI_SCHEMA } },
-      messages: [{ role: 'user', content: `Annonce :\n${text.slice(0, 15_000)}` }],
+      messages: [{ role: 'user', content: images.length
+        ? [...images.map((im) => ({ type: 'image', source: { type: 'base64', media_type: im.media_type, data: im.data } })),
+          { type: 'text', text: `Captures d'écran d'une annonce immobilière${text ? `, avec ce texte :\n${text.slice(0, 15_000)}` : '.'}` }]
+        : `Annonce :\n${text.slice(0, 15_000)}` }],
     }),
   });
   if (!res.ok) { console.error('annonce ia', res.status, (await res.text()).slice(0, 200)); return null; }
@@ -116,7 +120,7 @@ Deno.serve(async (req) => {
   const { data: auth } = await sb.auth.getUser(req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '');
   if (!auth.user) return reply(401, { error: 'Session expirée : reconnectez-vous.' });
 
-  const body = await req.json().catch(() => ({})) as { url?: string; text?: string };
+  const body = await req.json().catch(() => ({})) as { url?: string; text?: string; images?: unknown };
   // quota quotidien partagé avec l'assistant : chaque lecture d'annonce compte pour une demande
   const jwt = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
   const asUser = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${jwt}` } } });
@@ -124,6 +128,17 @@ Deno.serve(async (req) => {
   const limit = assistantDailyLimit(plan as { tier?: string; enforce?: boolean } | null, env('ASSISTANT_DAILY_LIMIT'));
   const { data: allowed, error: qErr } = await sb.rpc('iz_assistant_take', { p_user: auth.user.id, p_limit: limit });
   if (!qErr && allowed === false) return reply(429, { error: `Limite de ${limit} lectures par jour atteinte : réessayez demain, ou collez le texte de l’annonce.` });
+
+  // captures d'écran (portail qui refuse la lecture par le serveur) : lues par Claude, avec le texte éventuel
+  const images = sanitizeImages(body.images);
+  if (Array.isArray(body.images) && body.images.length && !images.length) return reply(400, { error: 'Capture illisible : envoyez une image JPEG, PNG ou WebP de moins de 3 Mo.' });
+  if (images.length) {
+    const key = env('ANTHROPIC_API_KEY');
+    if (!key || qErr) return reply(503, { error: 'La lecture des captures n’est pas disponible pour le moment : collez le texte de l’annonce.' });
+    const raw = await aiRead(typeof body.text === 'string' ? body.text.slice(0, 50_000) : '', key, images).catch(() => null);
+    if (!raw) return reply(502, { error: 'La capture n’a pas pu être lue. Réessayez avec une capture plus nette, ou collez le texte de l’annonce.' });
+    return reply(200, { listing: mergeListing(emptyListing(), sanitizeListing(raw), 'lecture assistée'), url: null, assisted: true });
+  }
 
   let text = typeof body.text === 'string' ? body.text.slice(0, 50_000) : '';
   let listing = parseListing({ text });

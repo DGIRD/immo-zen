@@ -33,3 +33,8 @@ export function readViaExtension(url: string, timeoutMs = 150_000): Promise<Exte
     postMessage({ type: 'immozen:ext:read', id, url }, location.origin);
   });
 }
+
+/** Téléphone ou tablette (écran tactile sans survol) : pas d'extension de navigateur possible. */
+export function isTouchDevice(): boolean {
+  try { return typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches; } catch { return false; }
+}

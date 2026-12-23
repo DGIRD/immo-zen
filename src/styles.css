@@ -644,6 +644,11 @@ button.figure { text-align: left; font: inherit; background: none; border: 0; bo
 .bookmarklet-help h3 { font-size: 1rem; margin: 0 0 .4rem; }
 .bookmarklet { cursor: grab; border-style: dashed; }
 [data-android="app"] .bookmarklet-help { display: none; }
+.listing-shots { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; margin: .5rem 0; padding: .5rem; border: 1px dashed var(--line); border-radius: var(--radius); }
+.listing-shot-list { display: flex; gap: .5rem; list-style: none; margin: 0; padding: 0; width: 100%; }
+.listing-shot-list li { position: relative; }
+.listing-shot-list img { width: 96px; height: 96px; object-fit: cover; object-position: top; border-radius: 6px; border: 1px solid var(--line); }
+.listing-shot-list .icon-btn { position: absolute; top: -8px; right: -8px; background: var(--paper); border-radius: 50%; }
 .listing-found { margin-top: .6rem; }
 .listing-found .pill { margin-left: .35rem; }
 

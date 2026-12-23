@@ -306,3 +306,21 @@ export const LISTING_AI_SCHEMA = {
     floor: nullable('integer'), furnished: nullable('boolean'),
   },
 } as const;
+
+/** Capture d'écran d'annonce envoyée à la lecture assistée. */
+export interface ListingImage { media_type: 'image/jpeg' | 'image/png' | 'image/webp'; data: string }
+export const LISTING_MAX_IMAGES = 4;
+/** Taille maximale d'une capture, encodée en base64 (environ 3 Mo d'image). */
+export const LISTING_MAX_IMAGE_B64 = 4_000_000;
+
+/** Captures valides seulement (type, taille, base64), 4 au plus. */
+export function sanitizeImages(raw: unknown): ListingImage[] {
+  if (!Array.isArray(raw)) return [];
+  const types = ['image/jpeg', 'image/png', 'image/webp'];
+  return raw.filter((x): x is ListingImage => !!x && typeof x === 'object'
+    && types.includes((x as ListingImage).media_type) && typeof (x as ListingImage).data === 'string'
+    && (x as ListingImage).data.length > 100 && (x as ListingImage).data.length <= LISTING_MAX_IMAGE_B64
+    && /^[A-Za-z0-9+/]+={0,2}$/.test((x as ListingImage).data))
+    .slice(0, LISTING_MAX_IMAGES)
+    .map((x) => ({ media_type: x.media_type, data: x.data }));
+}
