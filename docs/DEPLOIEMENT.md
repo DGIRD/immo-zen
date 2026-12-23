@@ -13,7 +13,7 @@ L'ancienne version en ligne reste intacte tant que la branche `immo-zen` n'est p
 
 ## 2. Sauvegarde de la production
 
-Avant toute migration : Database → Backups (ou `pg_dump` depuis la chaîne de connexion) ; la migration crée en plus sa propre copie dans `immozen_backup`.
+Sauvegarde chiffrée de chaque nuit : [SAUVEGARDES](SAUVEGARDES.md). Avant toute migration : Database → Backups (ou `pg_dump` depuis la chaîne de connexion) ; la migration crée en plus sa propre copie dans `immozen_backup`.
 
 ## 3. Migration de la production
 
@@ -39,7 +39,7 @@ Le site vitrine est publié à la racine (`site/`), l'application sous `/app/`. 
 ## Restauration
 
 - Erreur ponctuelle d'un utilisateur : import de sa sauvegarde JSON (Paramètres).
-- Incident global : restauration Supabase (sauvegarde quotidienne ou PITR selon l'offre), ou `psql < dump.sql` sur un nouveau projet puis changement des variables de déploiement.
+- Incident global : dernière sauvegarde de nuit ([SAUVEGARDES](SAUVEGARDES.md)), restauration Supabase (sauvegarde quotidienne ou PITR selon l'offre), ou `psql < dump.sql` sur un nouveau projet puis changement des variables de déploiement.
 - Tester une restauration sur le projet de test au moins une fois avant l'ouverture.
 
 ## Environnements

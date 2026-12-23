@@ -584,7 +584,7 @@ export function createDemoRepo(storage: Storage = localStorage): Repo {
 export function resetDemo(storage: Storage = localStorage) {
   for (let i = storage.length - 1; i >= 0; i--) {
     const k = storage.key(i);
-    if (k === KEY || k?.startsWith(FILES) || k === 'immozen:demo:platform') storage.removeItem(k);
+    if (k === KEY || k?.startsWith(FILES) || k === 'immozen:demo:platform' || k?.startsWith('immozen:demo:mfa')) storage.removeItem(k);
   }
 }
 

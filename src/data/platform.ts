@@ -19,6 +19,7 @@ import { createDemoCandidatures, createSupabaseCandidatures, type CandidaturesAp
 import { createDemoAssurance, createSupabaseAssurance, type AssuranceApi } from './assurance.ts';
 import { createDemoSciDossiers, createSupabaseSciDossiers, type SciDossiersApi } from './sciDossiers.ts';
 import { createDemoLegalNotices, createSupabaseLegalNotices, type LegalNoticesApi } from './legalNotices.ts';
+import { createDemoMfa, createSupabaseMfa, type MfaApi } from './mfa.ts';
 import { createDemoManagement, createSupabaseManagement, type ManagementApi } from './management.ts';
 
 export type SubscriptionStatus = 'none' | 'trialing' | 'active' | 'past_due' | 'unpaid' | 'canceled' | 'incomplete' | 'incomplete_expired' | 'paused';
@@ -150,6 +151,8 @@ export interface PlatformApi {
   sciDossiers: SciDossiersApi;
   /** Annonce légale de constitution commandée chez Pappers Services (administrateur). */
   legalNotices: LegalNoticesApi;
+  /** Double authentification du compte administrateur. */
+  mfa: MfaApi;
   /** Gestion déléguée (administrateur seul, en attendant la carte professionnelle). */
   management: ManagementApi;
   admin: {
@@ -325,6 +328,7 @@ export function createSupabasePlatform(sb: SupabaseClient): PlatformApi {
     sciDossiers: createSupabaseSciDossiers(sb, invoke),
     legalNotices: createSupabaseLegalNotices(sb),
     management: createSupabaseManagement(sb),
+    mfa: createSupabaseMfa(sb),
     admin: {
       async users() { return check(await sb.rpc('iz_admin_users')) as AdminUser[]; },
       async setManualAccess(userId, until, note, tier = 'pro') { check(await sb.rpc('iz_admin_set_manual_access', { p_user: userId, p_until: until, p_note: note, p_tier: tier })); },
@@ -424,6 +428,7 @@ export function createDemoPlatform(storage: Storage, userId: () => string | null
     sciDossiers: createDemoSciDossiers(storage, userId),
     legalNotices: createDemoLegalNotices(storage),
     management: createDemoManagement(storage, userId),
+    mfa: createDemoMfa(storage, typeof sessionStorage === 'undefined' ? storage : sessionStorage),
     admin: {
       async users() {
         const id = userId() ?? 'demo';

@@ -8,22 +8,24 @@ import {
   activeOtherLoans, borrowerNames, CONTRACT_LABELS, FAMILY_LABELS, HOUSING_LABELS, householdIncome, LOAN_KIND_LABELS, missingFields, sanitizeInfo,
   type Contract, type Family, type Housing, type LoanKind, type OtherLoan, type PersonalInfo, type PersonInfo,
 } from '../domain/personalInfo.ts';
-import { Button, Checkbox, KeyValue, NumberInput, PageHeader, Section, Select, Tabs, TextArea, TextInput } from '../ui/components.tsx';
+import { Button, Checkbox, KeyValue, NotAvailable, NumberInput, PageHeader, Section, Select, Tabs, TextArea, TextInput } from '../ui/components.tsx';
+import { MfaSettings } from '../ui/Mfa.tsx';
 import { navigate } from '../ui/router.ts';
 import { AddressFields } from '../ui/AddressFields.tsx';
 import { round2 } from '../domain/simulator.ts';
 import { GUARANTEE_LABELS, RENT_MODE_LABELS, RENT_WEIGHT, type Guarantee, type RentMode } from '../domain/bankDossier.ts';
 import { rentModeFromProfile, type IncomePeriod } from '../domain/personalInfo.ts';
 
-type AccountTab = 'infos' | 'abonnement';
+type AccountTab = 'infos' | 'abonnement' | 'securite';
 
-/** En-tête commun de « Mon compte » : informations personnelles et abonnement. */
+/** En-tête commun de « Mon compte » : informations personnelles, abonnement et sécurité (compte administrateur). */
 export function AccountHeader({ tab }: { tab: AccountTab }) {
+  const isAdmin = !!useStore().platform?.access.is_admin;
   return (
     <>
       <PageHeader title="Mon compte" />
-      <Tabs<AccountTab> tabs={[['infos', 'Informations personnelles'], ['abonnement', 'Abonnement']]} value={tab}
-        onChange={(t) => navigate(t === 'abonnement' ? '/abonnement' : '/compte')} />
+      <Tabs<AccountTab> tabs={[['infos', 'Informations personnelles'], ['abonnement', 'Abonnement'], ...(isAdmin ? [['securite', 'Sécurité'] as [AccountTab, string]] : [])]} value={tab}
+        onChange={(t) => navigate(t === 'abonnement' ? '/abonnement' : t === 'securite' ? '/compte/securite' : '/compte')} />
     </>
   );
 }
@@ -68,6 +70,18 @@ function PersonFields({ value, onChange, coBorrower }: { value: PersonInfo; onCh
       <IncomeInput label="Revenus nets" monthly={value.income} period={value.income_period} onChange={(m, p) => onChange({ ...value, income: m, income_period: p })}
         hint="Net avant impôt, primes et 13e mois compris" />
     </div>
+  );
+}
+
+/** Sécurité du compte : double authentification (compte administrateur). */
+export function SecurityPage() {
+  const { platform } = useStore();
+  return (
+    <>
+      <AccountHeader tab="securite" />
+      {platform === undefined ? <p className="muted">Chargement…</p>
+        : platform?.access.is_admin ? <MfaSettings /> : <NotAvailable>La double authentification est proposée aux comptes administrateurs.</NotAvailable>}
+    </>
   );
 }
 

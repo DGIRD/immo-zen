@@ -1,0 +1,61 @@
+# À placer dans le dépôt PRIVÉ des sauvegardes : .github/workflows/sauvegarde.yml (voir docs/SAUVEGARDES.md).
+# Chaque nuit : copie de la base et des fichiers, chiffrement, essai de restauration, puis rangement dans les « Releases » du dépôt privé.
+name: Sauvegarde Immo-Zen
+
+on:
+  schedule:
+    - cron: '17 1 * * *'   # 2 h 17 à Paris en hiver, 3 h 17 en été
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: sauvegarde
+
+jobs:
+  sauvegarder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      essai:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: essai }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refuser un dépôt public
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = "true" ] || { echo "::error::Ce dépôt est public : sauvegarde refusée."; exit 1; }
+      - name: Outils PostgreSQL 17
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-17 >/dev/null
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+      - name: Sauvegarder et chiffrer
+        env:
+          SAUVEGARDE_DB_URL: ${{ secrets.SAUVEGARDE_DB_URL }}
+          SAUVEGARDE_PHRASE: ${{ secrets.SAUVEGARDE_PHRASE }}
+          SUPABASE_URL: https://sbxnjvjsapnsdeenmvtm.supabase.co
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: ./sauvegarder.sh sortie
+      - name: Essai de restauration
+        env:
+          SAUVEGARDE_PHRASE: ${{ secrets.SAUVEGARDE_PHRASE }}
+          ESSAI_DB_URL: postgresql://postgres:essai@localhost:5432/postgres
+        run: ./verifier.sh sortie/*.gpg
+      - name: Ranger la sauvegarde
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          tag="sauvegarde-$(date -u +%Y-%m-%d)"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "$tag" --notes "Sauvegarde chiffrée, restauration vérifiée."
+          gh release upload "$tag" sortie/*.gpg --clobber
+      - name: Ménage (30 derniers jours, puis le 1er de chaque mois pendant un an)
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          jour=$(date -u -d '30 days ago' +%Y-%m-%d); an=$(date -u -d '1 year ago' +%Y-%m-%d)
+          gh release list --limit 200 --json tagName --jq '.[].tagName' | grep -E '^sauvegarde-[0-9]{4}-[0-9]{2}-[0-9]{2}$' | while read -r tag; do
+            d="${tag#sauvegarde-}"
+            if [[ "$d" < "$an" || ( "$d" < "$jour" && "$d" != *-01 ) ]]; then gh release delete "$tag" --cleanup-tag --yes; fi
+          done

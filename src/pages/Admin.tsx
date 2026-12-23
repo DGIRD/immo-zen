@@ -11,6 +11,7 @@ import { MarketAdmin } from './MarketAdmin.tsx';
 import { SciDossiersAdmin } from './SciDossiersAdmin.tsx';
 import { navigate, useRoute } from '../ui/router.ts';
 import { adminTodos, isSpamLead, marketDue, type AdminTab, type AdminTodo } from '../domain/adminInbox.ts';
+import { MfaGate } from '../ui/Mfa.tsx';
 import type { SciDossierRow } from '../data/sciDossiers.ts';
 
 const TIER_OPTIONS = TIERS.map((t) => [t.code, t.label] as const);
@@ -44,7 +45,7 @@ export function AdminPage() {
   }
   const api = repo.platform.admin;
   return (
-    <>
+    <MfaGate title="Administration">
       <PageHeader title="Administration" subtitle="Comptes, offres, contrôle d’accès, incidents et journal. Aucune donnée immobilière des abonnés n’est visible ici." />
       <Tabs tabs={GROUPS.map(([k, l]) => [k, l] as [Group, string])} value={group} onChange={(g) => setTab(GROUPS.find(([k]) => k === g)![2][0]![0])} />
       {tabs.length > 1 && <div className="subtabs"><Tabs tabs={tabs} value={tab} onChange={setTab} /></div>}
@@ -59,7 +60,7 @@ export function AdminPage() {
       {tab === 'journal' && <Journal run={run} api={api} />}
       {tab === 'prospects' && <Leads run={run} api={api} />}
       {tab === 'inscrits' && <Subscribers run={run} api={api} />}
-    </>
+    </MfaGate>
   );
 }
 

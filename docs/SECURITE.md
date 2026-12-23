@@ -53,6 +53,19 @@ Vérifié par `npm run test:db` avec deux comptes (lecture, modification, suppre
 - Mots de passe gérés par Supabase Auth ; jamais transmis ni affichés par l'application. Réinitialisation par lien e-mail (PKCE).
 - À configurer dans Supabase : longueur minimale 10, confirmation d'e-mail, protection contre les mots de passe divulgués, limitation de débit (Auth → Rate limits), URL de redirection limitées au domaine de l'application.
 
+## Double authentification (administration)
+
+- Application de codes (TOTP, comprise dans l'offre gratuite de Supabase). Réglage dans « Mon compte », onglet « Sécurité » : activer, ajouter un appareil de secours, suspendre, réactiver, retirer.
+- Dès qu'un appareil est enregistré, `iz_is_admin()` et `iz_require_admin()` exigent une session validée par un code (`aal2`) : toutes les règles et fonctions d'administration en dépendent, l'écran n'est qu'une commodité.
+- Suspendre demande un code de moins de 10 minutes ; réactiver n'en demande pas. Les deux sont inscrits au journal d'administration.
+- Valider un code déconnecte les autres sessions du compte qui n'en ont pas validé (comportement de Supabase).
+- Téléphone perdu sans appareil de secours : dans Supabase → SQL Editor, `delete from auth.mfa_factors where user_id = '…';`, puis enregistrer un nouvel appareil.
+- Nouvelle fonction d'administration : passer par ces deux fonctions, jamais par une lecture directe de la table `admins`.
+
+## Plafonds d'envoi
+
+50 relances de loyer et 40 demandes de signature par compte et par jour (`iz_take_mail_quota`, heure de Paris). Une relance ne part qu'aux locataires du bail.
+
 ## Entrées
 
 Validation côté client (formulaires, simulateur, import) **et** côté serveur (contraintes SQL : longueurs, formats e-mail et URL, valeurs positives, statuts autorisés). Les exports CSV neutralisent les formules (`=`, `+`, `-`, `@`). L'import JSON est validé, limité à 20 Mo, et crée de nouveaux identifiants.
@@ -65,5 +78,4 @@ Validation côté client (formulaires, simulateur, import) **et** côté serveur
 ## Points à traiter avant la production
 
 - Désactiver la création de compte libre lorsque l'abonnement existera (lot 3), ou la conserver en connaissance de cause.
-- Activer les sauvegardes quotidiennes / PITR du projet Supabase de production.
-- Protéger les comptes administrateurs (MFA) dès le lot 3.
+- Mettre en place la sauvegarde chiffrée de chaque nuit (voir [SAUVEGARDES](SAUVEGARDES.md)).

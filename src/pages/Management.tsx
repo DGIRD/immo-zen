@@ -26,6 +26,7 @@ import {
   Button, Checkbox, EmptyState, Help, KeyValue, Modal, NotAvailable, NumberInput, PageHeader, Pill, Section, Select, Tabs, TextArea, TextInput, useConfirm,
 } from '../ui/components.tsx';
 import { href, navigate } from '../ui/router.ts';
+import { MfaGate } from '../ui/Mfa.tsx';
 
 type Run = <T>(fn: () => Promise<T>, ok?: string) => Promise<T | null>;
 type Tab = 'registre' | 'demandes' | 'releves' | 'echeances';
@@ -66,10 +67,15 @@ type Ctx = ReturnType<typeof useManagement>;
 
 export function ManagementPage({ mandateId }: { mandateId?: string }) {
   const { platform } = useStore();
-  const ctx = useManagement();
-  const [tab, setTab] = useState<Tab>('registre');
   if (platform === undefined) return <PageHeader title="Gestion déléguée" subtitle="Chargement…" />;
   if (!platform?.access.is_admin) return <><PageHeader title="Gestion déléguée" /><NotAvailable>Rubrique réservée à l’administrateur.</NotAvailable></>;
+  // les données ne sont demandées qu'une fois le code vérifié
+  return <MfaGate title="Gestion déléguée"><ManagementContent mandateId={mandateId} /></MfaGate>;
+}
+
+function ManagementContent({ mandateId }: { mandateId?: string }) {
+  const ctx = useManagement();
+  const [tab, setTab] = useState<Tab>('registre');
   if (ctx.ready === false) {
     return <><PageHeader title="Gestion déléguée" /><NotAvailable>La base n’est pas à jour : exécutez la migration <code>20261205000100_gestion_deleguee.sql</code> dans Supabase.</NotAvailable></>;
   }

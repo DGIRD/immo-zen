@@ -13,7 +13,7 @@ import { FiscalPage } from './pages/Fiscal.tsx';
 import { TeletransmissionPage } from './pages/Teletransmission.tsx';
 import { AdminPage } from './pages/Admin.tsx';
 import { ManagementPage } from './pages/Management.tsx';
-import { PersonalInfoPage } from './pages/Account.tsx';
+import { PersonalInfoPage, SecurityPage } from './pages/Account.tsx';
 import { SubscriptionPage } from './pages/Subscription.tsx';
 import { OwnedPage } from './pages/Owned.tsx';
 import { PropertyDetailPage } from './pages/PropertyDetail.tsx';
@@ -118,7 +118,7 @@ export function App() {
     );
   }
   else if (a === 'abonnement') { active = 'compte'; page = <SubscriptionPage key={key} />; }
-  else if (a === 'compte') { active = 'compte'; page = b === 'abonnement' ? <SubscriptionPage key={key} /> : <PersonalInfoPage key={key} />; }
+  else if (a === 'compte') { active = 'compte'; page = b === 'abonnement' ? <SubscriptionPage key={key} /> : b === 'securite' ? <SecurityPage key={key} /> : <PersonalInfoPage key={key} />; }
   else if (a === 'espace-locataire' && b === 'apercu' && c) { active = 'locataires'; page = <TenantPreviewPage tenantId={c} />; }
   else if (a === 'admin') { active = 'admin'; page = <AdminPage />; }
   else if (a === 'gestion') { active = 'gestion'; page = <ManagementPage key={key} mandateId={b === 'mandat' ? c : undefined} />; }

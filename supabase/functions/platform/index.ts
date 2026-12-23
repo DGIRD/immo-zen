@@ -32,8 +32,10 @@ Deno.serve(async (req) => {
 
   try {
     if (body.action === 'invite') {
-      const { data: isAdmin } = await admin.from('admins').select('user_id').eq('user_id', user.id).maybeSingle();
-      if (!isAdmin) return reply(403, { error: 'Réservé aux administrateurs.' });
+      // avec la session de l'appelant : la base vérifie le rôle et la double authentification
+      const asUser = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${jwt}` } } });
+      const { data: isAdmin } = await asUser.rpc('iz_is_admin');
+      if (isAdmin !== true) return reply(403, { error: 'Réservé aux administrateurs (code de double authentification compris).' });
       const email = String(body.email ?? '').trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return reply(400, { error: 'Adresse e-mail invalide.' });
       const { error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: `${appUrl}#/nouveau-mot-de-passe` });
