@@ -58,7 +58,7 @@ const PAGE_LABELS: Record<string, string> = {
   abonnement: 'Mon abonnement', compte: 'Mon compte', parametres: 'Paramètres', admin: 'Administration',
 };
 
-function suggestions(page: string, ia = false): string[] {
+export function suggestions(page: string, ia = false): string[] {
   const qs = HELP_TOPICS.filter((t) => t.pages.includes(page)).flatMap((t) => t.questions ?? []);
   const help = (qs.length ? qs : HELP_TOPICS.find((t) => t.id === 'demarrer')!.questions!);
   if (!ia) return help.slice(0, 4);
@@ -75,19 +75,10 @@ function localAnswer(q: string, page: string): Msg {
   return { role: 'assistant', source: 'aide', text: `**${first!.title}**\n${first!.body}`, topics: rest };
 }
 
-export function AssistantButton({ page }: { page: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button type="button" className="btn btn-secondary btn-sm assistant-toggle" aria-expanded={open} aria-controls="assistant" onClick={() => setOpen(!open)}>
-        <span aria-hidden="true">?</span> Assistant
-      </button>
-      {open && <AssistantPanel page={page} onClose={() => setOpen(false)} />}
-    </>
-  );
-}
+/** Demande venue de la barre unique (`n` change à chaque envoi ; sans texte : ouvrir l'assistant). */
+export interface Asked { n: number; text?: string }
 
-function AssistantPanel({ page, onClose }: { page: string; onClose: () => void }) {
+export function AssistantPanel({ page, asked, onClose }: { page: string; asked: Asked; onClose: () => void }) {
   const { repo, data } = useStore();
   const today = todayParis();
   /** Prochaine chose utile à faire sur l'écran affiché (mêmes actions que l'Accueil). */
@@ -136,6 +127,14 @@ function AssistantPanel({ page, onClose }: { page: string; onClose: () => void }
       setBusy(false);
     }
   }
+
+  // demande tapée dans la barre : envoyée une seule fois, à la suite de la conversation en cours
+  const sent = useRef(0);
+  useEffect(() => {
+    if (busy || sent.current === asked.n) return;
+    sent.current = asked.n;
+    if (asked.text) void ask(asked.text);
+  }, [asked, busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Met à jour une proposition ; `say` ajoute une ligne à la conversation (transmise à l'assistant ensuite). */
   const updateCard = (mi: number, ci: number, patch: Partial<Card>, say?: string) => setMsgs((ms) => {

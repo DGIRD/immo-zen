@@ -1,10 +1,10 @@
 /**
- * Éléments de navigation de l'application : menu du compte (thème, installation, déconnexion), bouton « + Ajouter »,
- * recherche globale (Ctrl+K) et barre d'onglets en bas de l'écran sur téléphone.
+ * Éléments de navigation de l'application : menu du compte (thème, installation, déconnexion), notifications
+ * et barre d'onglets en bas de l'écran sur téléphone. La barre unique (chercher, ajouter, demander) est dans CommandBar.tsx.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../data/store.tsx';
-import { date, dateTime, money } from '../domain/format.ts';
+import { dateTime } from '../domain/format.ts';
 import { href, navigate } from './router.ts';
 import { sectionOf } from './nav.ts';
 import { personName } from '../domain/personalInfo.ts';
@@ -45,37 +45,6 @@ function useDismiss(open: boolean, close: () => void) {
     return () => { removeEventListener('mousedown', click); removeEventListener('keydown', key); };
   }, [open, close]);
   return ref;
-}
-
-export const ADD_ACTIONS: [string, string, string][] = [
-  ['Paiement de loyer', '/loyers?ajout=paiement', 'Loyer reçu d’un locataire'],
-  ['Dépense', '/depenses?ajout=depense', 'Facture, taxe, travaux…'],
-  ['Ticket ou facture à scanner', '/depenses?ajout=justificatif', 'Photo ou PDF lus automatiquement, plusieurs à la fois'],
-  ['Relevé bancaire', '/depenses?ajout=releve', 'Dépenses et loyers du relevé, en une fois'],
-  ['Bien détenu', '/bien/nouveau?mode=owned', 'Un logement que vous possédez'],
-  ['Projet d’achat', '/bien/nouveau', 'Une annonce à étudier'],
-  ['Bail et locataire', '/baux/nouveau', 'Nouveau locataire dans un bien'],
-  ['Document', '/documents?ajout=document', 'Justificatif, diagnostic, contrat…'],
-  ['Contact', '/contacts/nouveau', 'Agence, artisan, notaire…'],
-];
-
-export function AddMenu({ compact = false }: { compact?: boolean }) {
-  const [open, setOpen] = useState(false);
-  const ref = useDismiss(open, () => setOpen(false));
-  return (
-    <div className="menu add-menu" ref={ref}>
-      <button type="button" className={`btn btn-primary btn-sm add-toggle${compact ? ' add-compact' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span aria-hidden="true">+</span><span className="add-label"> Nouveau</span>
-      </button>
-      {open && (
-        <div className="menu-list add-list" role="menu">
-          {ADD_ACTIONS.map(([label, to, hint]) => (
-            <a key={to} role="menuitem" href={href(to)} onClick={() => setOpen(false)}><strong>{label}</strong><span className="muted small">{hint}</span></a>
-          ))}
-        </div>
-      )}
-    </div>
-  );
 }
 
 export function AccountMenu() {
@@ -184,9 +153,7 @@ export function SectionIcon({ section }: { section: string }) {
   const icon = SECTION_ICONS[section];
   return icon ? <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">{icon}</svg> : null;
 }
-export function BottomTabs({ active }: { active: string }) {
-  const [adding, setAdding] = useState(false);
-  const ref = useDismiss(adding, () => setAdding(false));
+export function BottomTabs({ active, onAdd }: { active: string; onAdd: () => void }) {
   const section = sectionOf(active);
   const tab = ([key, label, to, icon]: (typeof TABS)[number]) => (
     <a key={key} href={href(to)} className={section === key ? 'on' : ''} aria-current={section === key ? 'page' : undefined}>
@@ -196,108 +163,10 @@ export function BottomTabs({ active }: { active: string }) {
   return (
     <nav className="bottom-tabs" aria-label="Navigation rapide">
       {TABS.slice(0, 3).map(tab)}
-      <div className="bottom-add" ref={ref}>
-        <button type="button" aria-haspopup="menu" aria-expanded={adding} onClick={() => setAdding(!adding)} aria-label="Nouveau"><span aria-hidden="true">+</span></button>
-        {adding && (
-          <div className="menu-list add-list bottom-add-list" role="menu">
-            {ADD_ACTIONS.map(([label, to]) => <a key={to} role="menuitem" href={href(to)} onClick={() => setAdding(false)}>{label}</a>)}
-          </div>
-        )}
+      <div className="bottom-add">
+        <button type="button" aria-haspopup="dialog" onClick={onAdd} aria-label="Nouveau"><span aria-hidden="true">+</span></button>
       </div>
       {TABS.slice(3).map(tab)}
     </nav>
-  );
-}
-
-/* ---------- recherche globale ---------- */
-interface Hit { kind: string; label: string; detail?: string; to: string }
-const norm = (s: string | null | undefined) => (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-
-export function useSearchIndex(): Hit[] {
-  const { data } = useStore();
-  return useMemo(() => {
-    const prop = (id: string | null | undefined) => data.properties.find((p) => p.id === id)?.title ?? '';
-    const leaseOf = (tenantId: string) => {
-      const links = data.leaseTenants.filter((lt) => lt.tenant_id === tenantId);
-      return (links.find((lt) => !lt.left_on) ?? links[0])?.lease_id;
-    };
-    const hits: Hit[] = [];
-    for (const p of data.properties) hits.push({ kind: p.status === 'acquis' ? 'Bien' : 'Projet d’achat', label: p.title, detail: [p.address, p.city].filter(Boolean).join(', '), to: `/bien/${p.id}` });
-    for (const t of data.tenants) {
-      const lid = leaseOf(t.id);
-      const l = data.leases.find((x) => x.id === lid);
-      hits.push({ kind: 'Locataire', label: [t.first_name, t.last_name].filter(Boolean).join(' '), detail: [t.email, l ? prop(l.property_id) : ''].filter(Boolean).join(' · '), to: lid ? `/baux/${lid}` : '/locataires?onglet=locataires' });
-    }
-    for (const l of data.leases) hits.push({ kind: 'Bail', label: `${prop(l.property_id)}${l.label ? ` – ${l.label}` : ''}`, detail: `depuis le ${date(l.start_date)} · ${money(l.rent_hc + l.charges_amount)} / mois`, to: `/baux/${l.id}` });
-    for (const c of data.contacts) if (!c.archived_at) hits.push({ kind: 'Contact', label: c.name, detail: [c.organization_name, c.email].filter(Boolean).join(' · '), to: `/contacts/${c.id}` });
-    for (const r of data.receipts) if (!r.cancelled_at) hits.push({ kind: r.kind === 'quittance' ? 'Quittance' : 'Reçu', label: r.number, detail: `${date(r.period_start)} · ${money(r.paid_amount)}`, to: `/baux/${r.lease_id}` });
-    for (const e of data.expenses) hits.push({ kind: 'Dépense', label: e.label || 'Dépense', detail: `${date(e.expense_date)} · ${money(e.amount)} · ${prop(e.property_id)}`, to: `/depenses?bien=${e.property_id}` });
-    for (const d of data.documents) hits.push({ kind: 'Document', label: d.title, detail: prop(d.property_id), to: '/documents' });
-    return hits;
-  }, [data]);
-}
-
-export function searchHits(index: Hit[], q: string, limit = 12): Hit[] {
-  const words = norm(q).split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-  return index
-    .map((h) => ({ h, text: norm(`${h.label} ${h.detail ?? ''} ${h.kind}`), label: norm(h.label) }))
-    .filter((x) => words.every((w) => x.text.includes(w)))
-    .sort((a, b) => Number(!a.label.startsWith(words[0]!)) - Number(!b.label.startsWith(words[0]!)))
-    .slice(0, limit)
-    .map((x) => x.h);
-}
-
-export function SearchButton() {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen(true); } };
-    addEventListener('keydown', key);
-    return () => removeEventListener('keydown', key);
-  }, []);
-  const mac = /mac|iphone|ipad/i.test(navigator.platform);
-  return (
-    <>
-      <button type="button" className="search-toggle" onClick={() => setOpen(true)} aria-label="Rechercher">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
-        <span className="search-label">Rechercher</span><kbd className="search-kbd">{mac ? '⌘' : 'Ctrl'} K</kbd>
-      </button>
-      {open && <SearchDialog onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
-function SearchDialog({ onClose }: { onClose: () => void }) {
-  const index = useSearchIndex();
-  const [q, setQ] = useState('');
-  const [sel, setSel] = useState(0);
-  const hits = searchHits(index, q);
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => { input.current?.focus(); }, []);
-  const open = (h?: Hit) => { if (!h) return; onClose(); navigate(h.to); };
-  return (
-    <div className="search-overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="search-box" role="dialog" aria-modal="true" aria-label="Rechercher">
-        <input ref={input} type="search" value={q} placeholder="Bien, locataire, quittance, dépense, contact…" aria-label="Rechercher"
-          aria-controls="search-results" aria-activedescendant={hits[sel] ? `hit-${sel}` : undefined}
-          onChange={(e) => { setQ(e.target.value); setSel(0); }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') onClose();
-            else if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(s + 1, hits.length - 1)); }
-            else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(s - 1, 0)); }
-            else if (e.key === 'Enter') open(hits[sel]);
-          }} />
-        <ul id="search-results" role="listbox" className="search-results">
-          {hits.map((h, i) => (
-            <li key={`${h.kind}${h.to}${i}`} id={`hit-${i}`} role="option" aria-selected={i === sel} className={i === sel ? 'on' : ''}
-              onMouseEnter={() => setSel(i)} onClick={() => open(h)}>
-              <span className="search-kind">{h.kind}</span><span className="search-text"><strong>{h.label}</strong>{h.detail && <span className="muted small">{h.detail}</span>}</span>
-            </li>
-          ))}
-          {q.trim() && hits.length === 0 && <li className="muted search-none">Aucun résultat pour « {q.trim()} ».</li>}
-          {!q.trim() && <li className="muted search-none">Tapez un nom, une adresse, un numéro de quittance… Entrée pour ouvrir, Échap pour fermer.</li>}
-        </ul>
-      </div>
-    </div>
   );
 }

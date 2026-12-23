@@ -26,9 +26,9 @@
         Immo-Zen
       </a>
       <nav id="nav" class="site-nav" aria-label="Navigation du site">
-        <a href="./#profils">Pour qui</a>
+        <a href="profils.html">Pour qui</a>
         <a href="fonctionnalites.html" aria-current="page">Fonctionnalités</a>
-        <a href="./#societe">Société</a>
+        <a href="societe.html">Société</a>
         <a href="./#tarifs">Tarifs</a>
         <a href="outils/">Outils</a>
         <a href="guides/">Guides</a>
@@ -47,7 +47,7 @@
         <p class="eyebrow">Fonctionnalités</p>
         <h1>De l'annonce à la déclaration, sans tableur</h1>
         <p class="lead">Chaque étape reprend ce que vous avez déjà saisi : la fiche du bien repéré devient le bien détenu, ses loyers et dépenses deviennent les montants de votre déclaration.</p>
-        <nav class="page-toc" aria-label="Sur cette page"><a href="#decider">Acheter</a><a href="#gerer">Gérer</a><a href="#assistant">Assistant IA</a><a href="#declarer">Déclarer</a><a href="#economies">Économies</a></nav>
+        <nav class="page-toc" aria-label="Sur cette page"><a href="#decider">Acheter</a><a href="#gerer">Gérer</a><a href="#assistant">Assistant IA</a><a href="#declarer">Déclarer</a><a href="#economies">Économies</a><a href="#apercu">Captures</a></nav>
       </div>
     </section>
 
@@ -152,8 +152,8 @@
           <h3 class="optin-title">Recevoir cette estimation par e-mail</h3>
           <p class="optin-text">Le lien pour la retrouver avec vos chiffres.</p>
           <div class="optin-row">
-            <label class="sr-only" for="optin-calcul-economies-37">Adresse e-mail</label>
-            <input id="optin-calcul-economies-37" type="email" name="email" autocomplete="email" placeholder="votre@adresse.fr" required>
+            <label class="sr-only" for="optin-calcul-economies-34">Adresse e-mail</label>
+            <input id="optin-calcul-economies-34" type="email" name="email" autocomplete="email" placeholder="votre@adresse.fr" required>
             <button type="submit" class="btn btn-main">Envoyer</button>
           </div>
           
@@ -179,6 +179,34 @@
       </div>
     </section>
 
+    <section class="apercu" id="apercu" aria-labelledby="apercu-title">
+      <div class="wrap apercu-head">
+        <div>
+          <h2 id="apercu-title">Immo-Zen en images</h2>
+          <p class="intro">De l'annonce au dossier pour la banque, de la gestion des loyers à la déclaration : un parc d'exemple fictif de quatre logements.</p>
+        </div>
+        <div class="shots-nav" aria-hidden="true">
+          <button type="button" class="shots-prev" tabindex="-1">‹</button>
+          <button type="button" class="shots-next" tabindex="-1">›</button>
+        </div>
+      </div>
+      <div class="shots" role="region" aria-label="Captures d'écran de l'application, défilement horizontal" tabindex="0">
+        <ul role="list">
+          <li><a href="img/app/tableau-de-bord.webp"><img src="img/app/tableau-de-bord-600.webp" srcset="img/app/tableau-de-bord-600.webp 600w, img/app/tableau-de-bord.webp 1200w" sizes="(max-width: 760px) 84vw, 440px" width="1200" height="900" loading="lazy" decoding="async" alt="Tableau de bord d’un parc fictif de quatre biens : cash-flow prévisionnel, loyers impayés, quittances à émettre et actions à faire"></a></li>
+          <li><a href="img/app/simulation.webp"><img src="img/app/simulation-600.webp" srcset="img/app/simulation-600.webp 600w, img/app/simulation.webp 1200w" sizes="(max-width: 760px) 84vw, 440px" width="1200" height="900" loading="lazy" decoding="async" alt="Fiche d’un T2 à Paris 18e affiché 240 000 € avec une offre à 220 000 € : simulation, coût total, crédit, rendement et cash-flow"></a></li>
+          <li><a href="img/app/dossier-banque.webp"><img src="img/app/dossier-banque-600.webp" srcset="img/app/dossier-banque-600.webp 600w, img/app/dossier-banque.webp 1200w" sizes="(max-width: 760px) 84vw, 440px" width="1200" height="900" loading="lazy" decoding="async" alt="Dossier de financement en PDF pour la banque : projet en bref, chiffres clés, apport et prêt, taux d’endettement"></a></li>
+          <li><a href="img/app/mes-biens.webp"><img src="img/app/mes-biens-600.webp" srcset="img/app/mes-biens-600.webp 600w, img/app/mes-biens.webp 1200w" sizes="(max-width: 760px) 84vw, 440px" width="1200" height="900" loading="lazy" decoding="async" alt="Mes biens en cartes : loyer, cash-flow de l’année, estimation de prix et locataire de chaque logement"></a></li>
+          <li><a href="img/app/fiche-bien.webp"><img src="img/app/fiche-bien-600.webp" srcset="img/app/fiche-bien-600.webp 600w, img/app/fiche-bien.webp 1200w" sizes="(max-width: 760px) 84vw, 440px" width="1200" height="900" loading="lazy" decoding="async" alt="Fiche d’un bien détenu rangée en onglets (vue d’ensemble, location, finances, estimation, documents, historique, tâches) : onglet Finances"></a></li>
+          <li><a href="img/app/baux-locataires.webp"><img src="img/app/baux-locataires-600.webp" srcset="img/app/baux-locataires-600.webp 600w, img/app/baux-locataires.webp 1200w" sizes="(max-width: 760px) 84vw, 440px" width="1200" height="900" loading="lazy" decoding="async" alt="Liste des baux et locataires : bien, locataire, type de location, loyer, charges, état du bail et solde"></a></li>
+          <li><a href="img/app/bail.webp"><img src="img/app/bail-600.webp" srcset="img/app/bail-600.webp 600w, img/app/bail.webp 1200w" sizes="(max-width: 760px) 84vw, 440px" width="1200" height="900" loading="lazy" decoding="async" alt="Génération d’un contrat de location meublée à partir des informations du bail, avec les points à vérifier"></a></li>
+          <li><a href="img/app/quittance.webp"><img src="img/app/quittance-600.webp" srcset="img/app/quittance-600.webp 600w, img/app/quittance.webp 1200w" sizes="(max-width: 760px) 84vw, 440px" width="1200" height="900" loading="lazy" decoding="async" alt="Quittance de loyer au format PDF pour la période d’octobre, avec le détail du loyer et des charges"></a></li>
+          <li><a href="img/app/loyers.webp"><img src="img/app/loyers-600.webp" srcset="img/app/loyers-600.webp 600w, img/app/loyers.webp 1200w" sizes="(max-width: 760px) 84vw, 440px" width="1200" height="900" loading="lazy" decoding="async" alt="Suivi des loyers : un loyer impayé repéré et reporté sur le mois suivant, avec le reste dû"></a></li>
+          <li><a href="img/app/depenses.webp"><img src="img/app/depenses-600.webp" srcset="img/app/depenses-600.webp 600w, img/app/depenses.webp 1200w" sizes="(max-width: 760px) 84vw, 440px" width="1200" height="900" loading="lazy" decoding="async" alt="Dépenses classées par bien et par catégorie, avec import depuis un relevé bancaire Excel ou CSV"></a></li>
+          <li><a href="img/app/declaration.webp"><img src="img/app/declaration-600.webp" srcset="img/app/declaration-600.webp 600w, img/app/declaration.webp 1200w" sizes="(max-width: 760px) 84vw, 440px" width="1200" height="900" loading="lazy" decoding="async" alt="Déclaration fiscale en étapes : ce qu’il faut faire, et les montants à reporter case par case selon le régime de chaque bien"></a></li>
+        </ul>
+      </div>
+    </section>
+
     <section class="end">
       <div class="wrap end-in">
         <p>Essayez sur votre prochain bien.</p>
@@ -195,10 +223,10 @@
       <div class="foot-brand">
         <a class="brand" href="./" aria-label="Immo-Zen, accueil"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 17 16 6l12 11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 26h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="16" cy="19" r="2.4" fill="currentColor"/></svg> Immo-Zen</a>
         <p>Prospectez, investissez et gérez vos locations sereinement.</p>
-        <p><a href="mailto:contact@immo-zen.fr">contact@immo-zen.fr</a></p>
+        <p><a href="contact.html">Nous contacter</a> · <a href="mailto:contact@immo-zen.fr">contact@immo-zen.fr</a></p>
       </div>
-      <nav aria-label="Produit"><p class="foot-title">Produit</p><a href="fonctionnalites.html">Fonctionnalités</a><a href="./#tarifs">Tarifs</a><a href="./#societe">Investir en société</a><a href="app/">Espace client</a></nav>
-      <nav aria-label="Ressources"><p class="foot-title">Ressources</p><a href="outils/">Outils gratuits</a><a href="guides/">Guides</a><a href="actualites/">Actualités</a><a href="./#questions">Questions fréquentes</a></nav>
+      <nav aria-label="Produit"><p class="foot-title">Produit</p><a href="fonctionnalites.html">Fonctionnalités</a><a href="./#tarifs">Tarifs</a><a href="societe.html">Investir en société</a><a href="app/">Espace client</a></nav>
+      <nav aria-label="Ressources"><p class="foot-title">Ressources</p><a href="outils/">Outils gratuits</a><a href="guides/">Guides</a><a href="actualites/">Actualités</a><a href="questions.html">Questions fréquentes</a></nav>
       <nav aria-label="Informations légales"><p class="foot-title">Informations</p><a href="mentions-legales.html">Mentions légales</a><a href="conditions-generales.html">Conditions générales</a><a href="mentions-legales.html#confidentialite">Confidentialité</a><a href="https://www.linkedin.com/company/immo-zen-investissement/">LinkedIn</a></nav>
     </div>
     <div class="wrap foot-legal"><p>© 2026 Immo-Zen, SASU au capital de 500 € – RCS Créteil 132 762 634</p></div>

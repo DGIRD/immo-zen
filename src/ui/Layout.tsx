@@ -1,10 +1,12 @@
 import { NewsletterPrompt } from './NewsletterPrompt.tsx';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../data/store.tsx';
 import { Button, Help, Modal, SectionTabsSlot } from './components.tsx';
 import { href, useRoute } from './router.ts';
-import { AssistantButton } from './Assistant.tsx';
-import { AccountMenu, AddMenu, BottomTabs, HistoryMenu, SearchButton, SectionIcon } from './Shell.tsx';
+import { AssistantPanel, suggestions, type Asked } from './Assistant.tsx';
+import { CommandBar, CommandDialog } from './CommandBar.tsx';
+import { demoReply } from '../data/platform.ts';
+import { AccountMenu, BottomTabs, HistoryMenu, SectionIcon } from './Shell.tsx';
 import { NAV, SECTIONS, sectionOf } from './nav.ts';
 export { NAV, type NavItem } from './nav.ts';
 
@@ -53,6 +55,14 @@ export function Layout({ active, children }: { active: string; children: ReactNo
   const route = useRoute();
   const topLevel = NAV.some((n) => n.path === `/${route.path.join('/')}`);
 
+  // barre unique : ouverte avec le curseur dans le champ, ou sur la liste (bouton « + » du téléphone) ; elle passe les demandes à l'assistant
+  const [bar, setBar] = useState<'saisie' | 'liste' | null>(null);
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const openBar = useCallback(() => setBar('saisie'), []);
+  const closeBar = useCallback(() => setBar(null), []);
+  const closeAssistant = useCallback(() => setAsked(null), []);
+  const requests = useMemo(() => suggestions(active, repo.mode !== 'demo' || !!demoReply()).slice(0, 3), [active, repo.mode, bar]);
+
   return (
     <div className="shell">
       {repo.mode === 'demo' && (
@@ -84,11 +94,9 @@ export function Layout({ active, children }: { active: string; children: ReactNo
           <svg viewBox="0 0 32 32" aria-hidden="true" className="brand-mark"><path d="M4 17 16 6l12 11" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/><path d="M9 26h14" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/><circle cx="16" cy="19" r="2.4" fill="currentColor"/></svg>
           <span>Immo-Zen</span>
         </a>
+        <CommandBar onOpen={openBar} />
         <div className="topbar-right">
-          <SearchButton />
-          <AddMenu />
           <HistoryMenu />
-          <AssistantButton page={active} />
           <AccountMenu />
         </div>
       </header>
@@ -121,7 +129,9 @@ export function Layout({ active, children }: { active: string; children: ReactNo
         </nav>
         <main className="content" id="contenu" tabIndex={-1}><NewsletterPrompt /><SectionTabsSlot.Provider value={topLevel ? <SectionTabs active={active} /> : null}>{children}</SectionTabsSlot.Provider></main>
       </div>
-      <BottomTabs active={active} />
+      <BottomTabs active={active} onAdd={() => setBar('liste')} />
+      {bar && <CommandDialog focus={bar === 'saisie'} requests={requests} onClose={closeBar} onAsk={(text) => setAsked((a) => ({ n: (a?.n ?? 0) + 1, text }))} />}
+      {asked && <AssistantPanel page={active} asked={asked} onClose={closeAssistant} />}
 
       <div className="toasts" aria-live="polite">
         {toasts.map((t) => (

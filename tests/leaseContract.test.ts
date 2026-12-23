@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as pdfLib from 'pdf-lib';
 import type { Lease, LeaseContract, Property, Tenant } from '../src/data/types.ts';
-import { buildContract, contractText, defaultContract, FURNITURE_MINIMUM, leaseFormIssues, type ContractContext } from '../src/domain/leaseContract.ts';
+import { buildContract, contractReuse, contractText, defaultContract, FURNITURE_MINIMUM, leaseFormIssues, type ContractContext } from '../src/domain/leaseContract.ts';
 import { buildDocPdf } from '../src/domain/docPdf.ts';
 
 const property = (o: Partial<Property> = {}): Property => ({
@@ -145,4 +145,24 @@ test('saisie du bail : plafond du dépôt et forfait de charges contrôlés avan
   assert.match(leaseFormIssues({ furnished: false, rent_hc: 750, deposit_amount: 0, charges_mode: 'forfait' }, 1).charges_mode ?? '', /réservé à la colocation/);
   assert.equal(leaseFormIssues({ furnished: false, rent_hc: 750, deposit_amount: 0, charges_mode: 'forfait' }, 2).charges_mode, undefined, 'colocation');
   assert.deepEqual(leaseFormIssues({ furnished: false, rent_hc: 750, deposit_amount: 3000, charges_mode: 'forfait', contract: { kind: 'parking' } }, 1), {}, 'parking : Code civil');
+});
+
+test('nouveau contrat : logement et bailleur repris du bail précédent, loyer du locataire parti depuis moins de 18 mois', () => {
+  const before = lease({ id: 'l0', start_date: '2023-06-01', end_date: '2026-09-30', rent_hc: 760,
+    contract: { kind: 'vide', signed_on: '2023-05-20', landlord_kind: 'morale', landlord_phone: '06 12 34 56 78', tax_id: '6900312345678', construction_period: '1949_1974', heating: 'collectif', surface: 40, guarantor: 'Ancien garant', special_conditions: 'Ancienne clause' } });
+  const next = lease();
+  const x = ctx({ lease: next, reuse: contractReuse(next, [next, before]) });
+  const c = defaultContract(x);
+  assert.deepEqual([c.tax_id, c.construction_period, c.heating, c.landlord_phone, c.previous_rent], ['6900312345678', '1949_1974', 'collectif', '06 12 34 56 78', 760]);
+  assert.equal(c.duration_months, 72, 'durée d’un bailleur personne morale');
+  assert.equal(c.surface, 42.5, 'surface de la fiche du bien');
+  assert.deepEqual([c.guarantor, c.special_conditions], [undefined, undefined], 'rien de propre à l’ancien locataire');
+  // contrat déjà enregistré : inchangé
+  const signed = lease({ contract: { kind: 'vide', signed_on: '2026-10-01', duration_months: 36 } });
+  const kept = defaultContract(ctx({ lease: signed, reuse: contractReuse(signed, [signed, before]) }));
+  assert.deepEqual([kept.tax_id, kept.previous_rent, kept.landlord_kind], [undefined, undefined, 'physique']);
+  // départ trop ancien, autre chambre du même bien, autre bailleur : rien n'est repris à tort
+  assert.equal(contractReuse(next, [{ ...before, end_date: '2025-04-30' }]).previousRent, false);
+  assert.deepEqual(contractReuse(next, [{ ...before, label: 'Chambre 2', landlord_name: 'Autre' }]).values, {});
+  assert.deepEqual(contractReuse(next, [{ ...before, property_id: 'p2' }]).values, { landlord_kind: 'morale', landlord_phone: '06 12 34 56 78' });
 });

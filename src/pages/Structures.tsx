@@ -117,7 +117,7 @@ function ProjectComparison({ propertyId, siteInputs }: { propertyId?: string; si
         <ul className="plain">
           <li><a href={href('/societes')}>Sociétés et indivisions</a> : déclarez la structure qui achète (SCI, holding, indivision) pour suivre associés et déclarations.</li>
           <li><a href={href('/creer-sci')}>Créer une SCI</a> : questionnaire et statuts types.</li>
-          <li><a href="https://immo-zen.fr/#accompagnement" target="_blank" rel="noopener">Bilan de structuration</a> : vos chiffres étudiés avec vous, synthèse à remettre à votre expert-comptable ou à votre notaire.</li>
+          <li><a href="https://immo-zen.fr/contact.html" target="_blank" rel="noopener">Bilan de structuration</a> : vos chiffres étudiés avec vous, synthèse à remettre à votre expert-comptable ou à votre notaire.</li>
         </ul>
       </Section>
     </>

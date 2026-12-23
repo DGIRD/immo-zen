@@ -41,6 +41,8 @@ export interface ContractContext {
   today: string;
   /** Version destinée à la signature électronique (pas de date ni de mention manuscrite). */
   electronic?: boolean;
+  /** Informations reprises des autres baux, proposées tant que le contrat n'a pas été enregistré (voir `contractReuse`). */
+  reuse?: ContractReuse;
 }
 
 export const CONTRACT_KIND_LABELS: Record<ContractKind, string> = {
@@ -91,7 +93,33 @@ export function addMonthsIso(iso: string, n: number): string {
   return t.toISOString().slice(0, 10);
 }
 
-/** Valeurs proposées à partir du bail et du bien (les valeurs déjà saisies sont conservées). */
+/** Ce qui décrit le logement ou le bailleur ne change pas d'un locataire à l'autre. */
+const HOME_KEYS = ['building_type', 'ownership_regime', 'construction_period', 'tax_id', 'surface', 'rooms', 'other_parts', 'equipment', 'heating', 'hot_water', 'collective_split',
+  'private_annexes', 'common_areas', 'telecom', 'energy_cost_min', 'energy_cost_max', 'energy_ref_year', 'parking_spot', 'principal_residence_servitude', 'rental_permit', 'zone_tendue'] as const;
+const LANDLORD_KEYS = ['landlord_kind', 'landlord_email', 'landlord_phone', 'landlord_representative', 'payment_terms', 'payment_place'] as const;
+export interface ContractReuse { values: Partial<LeaseContract>; home: boolean; landlord: boolean; previousRent: boolean }
+
+/** Informations reprises du dernier contrat du même logement et du même bailleur, et loyer du locataire parti depuis moins de 18 mois. */
+export function contractReuse(lease: Lease, leases: Lease[]): ContractReuse {
+  const same = (a: string | null | undefined, b: string | null | undefined) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+  const others = leases.filter((l) => l.id !== lease.id).sort((a, b) => b.start_date.localeCompare(a.start_date));
+  // en colocation à baux séparés, une autre chambre du même bien n'est pas « le bail précédent »
+  const home = others.filter((l) => l.property_id === lease.property_id && same(l.label, lease.label));
+  const pick = (from: LeaseContract | null | undefined, keys: readonly (keyof LeaseContract)[]) =>
+    Object.fromEntries(keys.filter((k) => from?.[k] !== undefined && from[k] !== null && from[k] !== '').map((k) => [k, from![k]])) as Partial<LeaseContract>;
+  const homeValues = pick(home.find((l) => l.contract?.signed_on)?.contract, HOME_KEYS);
+  const landlordValues = lease.landlord_name?.trim() ? pick(others.find((l) => l.contract?.signed_on && same(l.landlord_name, lease.landlord_name))?.contract, LANDLORD_KEYS) : {};
+  const last = home.filter((l) => l.end_date && l.end_date < lease.start_date).sort((a, b) => b.end_date!.localeCompare(a.end_date!))[0];
+  const [y, m, d] = lease.start_date.split('-').map(Number) as [number, number, number];
+  const limit = new Date(Date.UTC(y, m - 1 - 18, d)).toISOString().slice(0, 10);
+  const previousRent = !!last && last.end_date! >= limit && last.rent_hc > 0;
+  return {
+    values: { ...homeValues, ...landlordValues, ...(previousRent ? { previous_rent: last!.rent_hc } : {}) },
+    home: Object.keys(homeValues).length > 0, landlord: Object.keys(landlordValues).length > 0, previousRent,
+  };
+}
+
+/** Valeurs proposées à partir du bail, du bien et des baux précédents (les valeurs déjà saisies sont conservées). */
 export function defaultContract(ctx: ContractContext): LeaseContract {
   const { lease, property } = ctx;
   const saved = lease.contract ?? null;
@@ -120,7 +148,12 @@ export function defaultContract(ctx: ContractContext): LeaseContract {
     } : {}),
     ...(property.rent_complement ? { rent_complement: property.rent_complement, rent_complement_reason: property.rent_complement_reason ?? null } : {}),
   };
-  return { ...base, ...(saved ?? {}), kind };
+  // contrat déjà enregistré : rien n'y est ajouté
+  const reused = saved?.signed_on ? {} : ctx.reuse?.values ?? {};
+  // la surface et les pièces de la fiche du bien, à jour, passent avant celles d'un ancien contrat
+  const merged: LeaseContract = { ...base, ...reused, ...(property.surface ? { surface: property.surface } : {}), ...(property.rooms ? { rooms: property.rooms } : {}), ...(saved ?? {}), kind };
+  if (reused.landlord_kind && saved?.duration_months === undefined) merged.duration_months = defaultDuration(kind, merged.landlord_kind, merged.student);
+  return merged;
 }
 
 export function defaultDuration(kind: ContractKind, landlord: LeaseContract['landlord_kind'], student: boolean | undefined): number {
@@ -169,13 +202,13 @@ export function checkContract(c: LeaseContract, ctx: ContractContext): { errors:
   const errors: string[] = [];
   const warnings: string[] = [];
   const housing = isHousing(c.kind);
-  if (!lease.landlord_name?.trim()) errors.push('Nom du bailleur manquant (bail → Modifier → Quittances).');
-  if (!lease.landlord_address?.trim()) errors.push('Adresse du bailleur manquante (bail → Modifier → Quittances).');
+  if (!lease.landlord_name?.trim()) errors.push('Nom du bailleur manquant (rubrique Parties).');
+  if (!lease.landlord_address?.trim()) errors.push('Adresse du bailleur manquante (rubrique Parties).');
   if (c.kind === 'civil_societe') {
     if (!c.company_name?.trim()) errors.push('Raison sociale de la société locataire manquante.');
     if (!c.occupant_name?.trim()) errors.push('Nom de l’occupant désigné manquant.');
   } else if (!tenants.length) errors.push('Aucun locataire : ajoutez le ou les locataires du bail.');
-  if (!property.address?.trim() || !property.city?.trim()) errors.push('Adresse du logement incomplète (Mes biens → Modifier).');
+  if (!property.address?.trim() || !property.city?.trim()) errors.push('Adresse du logement incomplète (rubrique Logement).');
   if (housing && !(c.surface && c.surface > 0)) errors.push('Surface habitable manquante (mention obligatoire).');
   if (housing && !(c.rooms && c.rooms > 0)) errors.push('Nombre de pièces principales manquant.');
   if (c.kind === 'parking' && !c.parking_spot?.trim()) warnings.push('Précisez le numéro ou l’emplacement du parking.');

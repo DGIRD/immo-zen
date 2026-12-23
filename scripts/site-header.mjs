@@ -6,9 +6,9 @@ export const BRAND_SVG = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M
 
 /** Rubriques de l'accueil (ancres) et pages du site : sept entrées au plus. */
 export const NAV_LINKS = [
-  { label: 'Pour qui', anchor: 'profils' },
+  { label: 'Pour qui', page: 'profils.html' },
   { label: 'Fonctionnalités', page: 'fonctionnalites.html' },
-  { label: 'Société', anchor: 'societe' },
+  { label: 'Société', page: 'societe.html' },
   { label: 'Tarifs', anchor: 'tarifs' },
   { label: 'Outils', page: 'outils/' },
   { label: 'Guides', page: 'guides/' },
@@ -54,10 +54,10 @@ export function siteFooter({ prefix = '' } = {}) {
       <div class="foot-brand">
         <a class="brand" href="${r}" aria-label="Immo-Zen, accueil">${BRAND_SVG} Immo-Zen</a>
         <p>Prospectez, investissez et gérez vos locations sereinement.</p>
-        <p><a href="mailto:contact@immo-zen.fr">contact@immo-zen.fr</a></p>
+        <p><a href="${prefix}contact.html">Nous contacter</a> · <a href="mailto:contact@immo-zen.fr">contact@immo-zen.fr</a></p>
       </div>
-      <nav aria-label="Produit"><p class="foot-title">Produit</p><a href="${prefix}fonctionnalites.html">Fonctionnalités</a><a href="${r}#tarifs">Tarifs</a><a href="${r}#societe">Investir en société</a><a href="${prefix}app/">Espace client</a></nav>
-      <nav aria-label="Ressources"><p class="foot-title">Ressources</p><a href="${prefix}outils/">Outils gratuits</a><a href="${prefix}guides/">Guides</a><a href="${prefix}actualites/">Actualités</a><a href="${r}#questions">Questions fréquentes</a></nav>
+      <nav aria-label="Produit"><p class="foot-title">Produit</p><a href="${prefix}fonctionnalites.html">Fonctionnalités</a><a href="${r}#tarifs">Tarifs</a><a href="${prefix}societe.html">Investir en société</a><a href="${prefix}app/">Espace client</a></nav>
+      <nav aria-label="Ressources"><p class="foot-title">Ressources</p><a href="${prefix}outils/">Outils gratuits</a><a href="${prefix}guides/">Guides</a><a href="${prefix}actualites/">Actualités</a><a href="${prefix}questions.html">Questions fréquentes</a></nav>
       <nav aria-label="Informations légales"><p class="foot-title">Informations</p><a href="${prefix}mentions-legales.html">Mentions légales</a><a href="${prefix}conditions-generales.html">Conditions générales</a><a href="${prefix}mentions-legales.html#confidentialite">Confidentialité</a><a href="https://www.linkedin.com/company/immo-zen-investissement/">LinkedIn</a></nav>
     </div>
     <div class="wrap foot-legal"><p>© 2026 Immo-Zen, SASU au capital de 500 € – RCS Créteil 132 762 634</p></div>

@@ -19,7 +19,9 @@ const DATE_FR = '20 octobre 2026';
 /** Dernière modification des pages pour le plan du site. */
 const SITEMAP_LASTMOD = '2026-11-20';
 /** Dernière modification de l'accueil (site/index.html, écrit à la main). */
-const HOME_LASTMOD = '2026-12-21';
+const HOME_LASTMOD = '2026-12-23';
+/** Pages de détail écrites à la main, reliées depuis l'accueil. */
+const PAGES = ['fonctionnalites.html', 'profils.html', 'societe.html', 'questions.html', 'contact.html'];
 const CATEGORIES = ['Investir', 'Financer et déclarer', 'Gérer'];
 
 /** Titre pour Google : `seo` de l'en-tête s'il existe, sinon le titre ; suffixe « | Immo-Zen » seulement s'il tient en 65 caractères. */
@@ -348,14 +350,14 @@ for (const t of TOOLS) {
 }
 
 // Mentions légales et CGU : noindex, hors plan du site. Dates : `updated` des guides et des outils s'il existe.
-const urls = [[`${SITE}/`, HOME_LASTMOD], [`${SITE}/fonctionnalites.html`, HOME_LASTMOD], [`${SITE}/outils/`, SITEMAP_LASTMOD], ...TOOLS.map((t) => [`${SITE}/outils/${t.slug}.html`, t.updated ?? SITEMAP_LASTMOD]),
+const urls = [[`${SITE}/`, HOME_LASTMOD], ...PAGES.map((p) => [`${SITE}/${p}`, HOME_LASTMOD]), [`${SITE}/outils/`, SITEMAP_LASTMOD], ...TOOLS.map((t) => [`${SITE}/outils/${t.slug}.html`, t.updated ?? SITEMAP_LASTMOD]),
   [`${SITE}/guides/`, all.map((a) => a.updated ?? SITEMAP_LASTMOD).sort().at(-1)], ...all.map((a) => [`${SITE}/guides/${a.slug}.html`, a.updated ?? SITEMAP_LASTMOD])];
 urls.push([`${SITE}/actualites/`, news[0]?.lastmod ?? SITEMAP_LASTMOD], ...news.map((n) => [`${SITE}/actualites/${n.slug}.html`, n.lastmod]));
 writeFileSync(join(root, 'site/sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, d]) => `  <url><loc>${u}</loc><lastmod>${d}</lastmod></url>`).join('\n')}\n</urlset>\n`);
 writeFileSync(join(root, 'site/robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
 
 // En-tête commun réécrit dans les pages statiques.
-for (const [file, opts] of [['site/index.html', { home: true }], ['site/fonctionnalites.html', { current: 'fonctionnalites.html' }], ['site/mentions-legales.html', {}], ['site/inscription.html', {}], ['site/conditions-generales.html', {}], ['site/suppression-compte.html', {}]]) {
+for (const [file, opts] of [['site/index.html', { home: true }], ...PAGES.map((p) => [`site/${p}`, { current: p }]), ['site/mentions-legales.html', {}], ['site/inscription.html', {}], ['site/conditions-generales.html', {}], ['site/suppression-compte.html', {}]]) {
   const path = join(root, file);
   const html = readFileSync(path, 'utf8');
   const next = html.replace(/<header class="top">[\s\S]*?<\/header>/, siteHeader(opts))

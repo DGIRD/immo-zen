@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contact et accompagnement | Immo-Zen</title>
+  <meta name="description" content="Une question, un bilan de structuration ou un regard extérieur sur votre projet locatif : écrivez à Immo-Zen, nous vous recontactons.">
+  <link rel="canonical" href="https://immo-zen.fr/contact.html">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Contact et accompagnement | Immo-Zen">
+  <meta property="og:description" content="Une question, un bilan de structuration ou un regard extérieur sur votre projet locatif : écrivez à Immo-Zen, nous vous recontactons.">
+  <meta property="og:url" content="https://immo-zen.fr/contact.html">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:site_name" content="Immo-Zen">
+  <meta property="og:image" content="https://immo-zen.fr/og-image.png">
+  <meta name="theme-color" content="#1F4A45">
+  <link rel="icon" href="icon-192.png">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body data-supabase-url="%IMMOZEN_SUPABASE_URL%" data-supabase-key="%IMMOZEN_SUPABASE_ANON_KEY%">
+  <a class="skip" href="#contenu">Aller au contenu</a>
+  <header class="top">
+    <div class="wrap top-in">
+      <a class="brand" href="./" aria-label="Immo-Zen, accueil">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 17 16 6l12 11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 26h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="16" cy="19" r="2.4" fill="currentColor"/></svg>
+        Immo-Zen
+      </a>
+      <nav id="nav" class="site-nav" aria-label="Navigation du site">
+        <a href="profils.html">Pour qui</a>
+        <a href="fonctionnalites.html">Fonctionnalités</a>
+        <a href="societe.html">Société</a>
+        <a href="./#tarifs">Tarifs</a>
+        <a href="outils/">Outils</a>
+        <a href="guides/">Guides</a>
+        <a href="actualites/">Actualités</a>
+      </nav>
+      <div class="top-actions">
+        <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+        <a class="btn btn-espace" href="app/">Espace client</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <section class="page-intro">
+      <div class="wrap">
+        <p class="eyebrow">Contact</p>
+        <h1>Un accompagnement, si vous le souhaitez</h1>
+        <p class="lead">L'application suffit pour avancer seul. Pour ceux qui veulent un regard extérieur, Immo-Zen prépare un accompagnement humain, à la carte.</p>
+      </div>
+    </section>
+
+    <section class="coach" id="accompagnement" aria-labelledby="coach-title">
+      <div class="wrap two">
+        <div>
+          <h2 id="coach-title">Selon votre étape</h2>
+          <ul class="ticks">
+            <li><strong>Je me lance</strong> : définir budget, secteur, type de bien et stratégie de location ; relire une simulation avant l'offre.</li>
+            <li><strong>Je développe</strong> : mettre en place la gestion (bail, quittances, révision, dépenses), reprendre vos fichiers existants, et chiffrer la suite : rester en LMNP ou investir en société.</li>
+            <li><strong>Je pilote</strong> : organiser un parc multi-régimes, comparer les structures avant les prochains achats et préparer le dossier pour votre expert-comptable.</li>
+          </ul>
+          <div class="coach-offer">
+            <h3>Nouveau : le bilan de structuration, 290&nbsp;€</h3>
+            <p>LMNP, SCI à l'IS, holding : avant votre prochain achat, un bilan chiffré de votre situation (biens, crédits, revenus, objectifs), les structures comparées jusqu'à la revente avec vos chiffres, et une synthèse écrite à remettre à votre expert-comptable ou à votre notaire. Le prix est déduit si vous créez ensuite votre SCI avec Immo-Zen.</p>
+            <p class="small">Simulations et informations générales : le choix final et la rédaction des statuts relèvent d'un expert-comptable, d'un avocat ou d'un notaire, que nous pouvons vous indiquer.</p>
+          </div>
+          <p class="small">Ces accompagnements ouvrent progressivement : choisissez le sujet « Bilan de structuration » ou dites-nous ce qui vous serait utile, nous vous recontactons.</p>
+        </div>
+        <form class="contact" id="contact" novalidate>
+          <h3>Être recontacté</h3>
+          <label>Votre nom<input name="name" autocomplete="name" required maxlength="200"></label>
+          <label>E-mail<input name="email" type="email" autocomplete="email" required maxlength="200"></label>
+          <label>Téléphone (facultatif)<input name="phone" type="tel" autocomplete="tel" maxlength="40"></label>
+          <label>Sujet
+            <select name="topic">
+              <option>Bilan de structuration</option>
+              <option>Création de SCI</option>
+              <option>Accompagnement</option>
+              <option>Question sur l'application</option>
+              <option>Partenariat</option>
+              <option>Autre</option>
+            </select>
+          </label>
+          <label>Votre message<textarea name="message" rows="4" maxlength="4000"></textarea></label>
+          <label class="hp" aria-hidden="true">Site web<input name="website" tabindex="-1" autocomplete="off"></label>
+          <p class="small">Vos coordonnées servent uniquement à vous répondre. Voir <a href="mentions-legales.html#confidentialite">confidentialité</a>.</p>
+          <button class="btn btn-main" type="submit">Envoyer ma demande</button>
+          <p class="form-msg" id="contact-msg" role="status"></p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-cols">
+      <div class="foot-brand">
+        <a class="brand" href="./" aria-label="Immo-Zen, accueil"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 17 16 6l12 11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 26h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="16" cy="19" r="2.4" fill="currentColor"/></svg> Immo-Zen</a>
+        <p>Prospectez, investissez et gérez vos locations sereinement.</p>
+        <p><a href="contact.html">Nous contacter</a> · <a href="mailto:contact@immo-zen.fr">contact@immo-zen.fr</a></p>
+      </div>
+      <nav aria-label="Produit"><p class="foot-title">Produit</p><a href="fonctionnalites.html">Fonctionnalités</a><a href="./#tarifs">Tarifs</a><a href="societe.html">Investir en société</a><a href="app/">Espace client</a></nav>
+      <nav aria-label="Ressources"><p class="foot-title">Ressources</p><a href="outils/">Outils gratuits</a><a href="guides/">Guides</a><a href="actualites/">Actualités</a><a href="questions.html">Questions fréquentes</a></nav>
+      <nav aria-label="Informations légales"><p class="foot-title">Informations</p><a href="mentions-legales.html">Mentions légales</a><a href="conditions-generales.html">Conditions générales</a><a href="mentions-legales.html#confidentialite">Confidentialité</a><a href="https://www.linkedin.com/company/immo-zen-investissement/">LinkedIn</a></nav>
+    </div>
+    <div class="wrap foot-legal"><p>© 2026 Immo-Zen, SASU au capital de 500 € – RCS Créteil 132 762 634</p></div>
+  </footer>
+  <script src="site.js" defer></script>
+</body>
+</html>

@@ -398,17 +398,24 @@ test('boucle : outil en erreur signalé au modèle, refus et nombre d’étapes 
 test('site : quotas de l’assistant affichés conformes à la grille, FAQ reprise dans les données structurées', async () => {
   const { readFileSync } = await import('node:fs');
   const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
-  const tarifs = html.slice(html.indexOf('id="tarifs"'), html.indexOf('id="accompagnement"'));
+  const tarifs = html.slice(html.indexOf('id="tarifs"'), html.indexOf('</section>', html.indexOf('id="tarifs"')));
   const shown = [...tarifs.matchAll(/Assistant IA : (\d+) questions par jour/g)].map((m) => Number(m[1]));
   assert.deepEqual(shown, [ASSISTANT_DAILY.decouverte, ASSISTANT_DAILY.essentiel, ASSISTANT_DAILY.patrimoine, ASSISTANT_DAILY.pro]);
   assert.match(tarifs, new RegExp(`phase de lancement : ${ASSISTANT_LAUNCH_DAILY} demandes par jour`));
   // la rubrique « Assistant IA » est sur la page Fonctionnalités, annoncée depuis l'accueil
   assert.match(readFileSync(new URL('../site/fonctionnalites.html', import.meta.url), 'utf8'), /id="assistant"/);
   assert.match(html, /href="fonctionnalites\.html#assistant"/);
-  const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]!) as { '@graph': { '@type': string; mainEntity?: { name: string }[] }[] };
-  const faq = ld['@graph'].find((g) => g['@type'] === 'FAQPage')!.mainEntity!.map((q) => q.name);
-  const details = [...html.matchAll(/<details><summary>(.*?)<\/summary>/g)].map((m) => m[1]!.replace(/&nbsp;/g, '\u00a0'));
-  assert.deepEqual(faq, details);
+  // toutes les questions sont sur leur page ; l'accueil en reprend quelques-unes, mot pour mot
+  const questions = readFileSync(new URL('../site/questions.html', import.meta.url), 'utf8');
+  const asked = (page: string) => [...page.matchAll(/<details><summary>(.*?)<\/summary>(.*?)<\/details>/g)].map((m) => ({ q: m[1]!.replace(/&nbsp;/g, '\u00a0'), all: m[0]! }));
+  const ld = JSON.parse(questions.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]!) as { '@type': string; mainEntity: { name: string }[] };
+  assert.equal(ld['@type'], 'FAQPage');
+  const faq = ld.mainEntity.map((q) => q.name);
+  assert.deepEqual(faq, asked(questions).map((d) => d.q));
+  const home = asked(html);
+  assert.ok(home.length >= 5 && home.length < faq.length);
+  for (const d of home) assert.ok(questions.includes(d.all), `question de l'accueil différente de la page Questions : ${d.q}`);
+  assert.ok(home.some((d) => d.q === 'Que voit l\'assistant IA de mes données ?'));
   assert.ok(faq.includes('Que voit l\'assistant IA de mes données ?'));
 });
 

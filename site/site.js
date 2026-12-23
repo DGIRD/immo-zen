@@ -8,9 +8,9 @@
     })).catch(() => undefined);
   }
 
-  // Rubriques déplacées de l'accueil (21/12/2026) : les anciens liens (#gerer, #declarer…) mènent à leur nouvelle page
+  // Rubriques déplacées de l'accueil (décembre 2026) : les anciens liens (#gerer, #societe…) mènent à leur nouvelle page
   {
-    const moved = { decider: 'fonctionnalites.html#decider', gerer: 'fonctionnalites.html#gerer', assistant: 'fonctionnalites.html#assistant', declarer: 'fonctionnalites.html#declarer', economies: 'fonctionnalites.html#economies', 'outils-gratuits': 'outils/', guides: 'guides/' };
+    const moved = { decider: 'fonctionnalites.html#decider', gerer: 'fonctionnalites.html#gerer', assistant: 'fonctionnalites.html#assistant', declarer: 'fonctionnalites.html#declarer', economies: 'fonctionnalites.html#economies', 'outils-gratuits': 'outils/', guides: 'guides/', profils: 'profils.html', societe: 'societe.html', accompagnement: 'contact.html', contact: 'contact.html#contact', ressources: 'guides/' };
     const id = location.hash.slice(1);
     if (moved[id] && !document.getElementById(id) && /\/(index\.html)?$/.test(location.pathname)) location.replace(moved[id]);
   }
@@ -95,7 +95,10 @@
         else if (e.key === 'End') { e.preventDefault(); select(tabs[tabs.length - 1], true); }
       });
     });
-    select(tabs.find((t) => t.getAttribute('aria-selected') === 'true') || tabs[0], false);
+    // profils.html#p-societe ouvre directement le bon profil
+    const fromHash = () => tabs.find((t) => t.getAttribute('aria-controls') === location.hash.slice(1));
+    select(fromHash() || tabs.find((t) => t.getAttribute('aria-selected') === 'true') || tabs[0], false);
+    window.addEventListener('hashchange', () => { const t = fromHash(); if (t) select(t, false); });
   }
 
   // ---------- économies de gestion (frais d'agence évités − abonnement Immo-Zen)

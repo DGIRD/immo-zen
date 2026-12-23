@@ -456,3 +456,6 @@ details.price-notes > summary { cursor: pointer; font-weight: 600; color: var(--
 @media (max-width: 560px) {
   .step-grid, .foot-cols { grid-template-columns: 1fr; }
 }
+/* page d'accueil courte */
+.qui { background: var(--lichen); }
+.apercu .intro a { color: var(--papier); }

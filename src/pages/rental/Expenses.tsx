@@ -39,7 +39,7 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
   const { data } = store;
   const { ask, dialog } = useConfirm();
   const [edit, setEdit] = useState<Expense | 'new' | null>(() => (!propertyId && new URLSearchParams(location.hash.split('?')[1] ?? '').get('ajout') === 'depense' ? 'new' : null));
-  // ?ajout=releve (menu « + Nouveau », tableau de bord) : ouvre directement l'import du relevé bancaire
+  // ?ajout=releve (barre du haut, tableau de bord) : ouvre directement l'import du relevé bancaire
   const [importing, setImporting] = useState(() => new URLSearchParams(location.hash.split('?')[1] ?? '').get('ajout') === 'releve');
   // ?ajout=justificatif : ouvre directement le scan des tickets et factures
   const [scanning, setScanning] = useState(() => new URLSearchParams(location.hash.split('?')[1] ?? '').get('ajout') === 'justificatif');
