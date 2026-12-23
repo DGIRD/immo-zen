@@ -176,3 +176,21 @@ test('file d’e-mails : séquence de bienvenue en HTML illustré, version texte
   assert.match(m4!, /Bonjour, texte seul/, 'données incomplètes : version simple');
   assert.ok(logs.some((l) => l.startsWith('Gabarit de bienvenue inutilisable')));
 });
+
+test('file d’e-mails : demande d’avis en HTML, même message pour tous, jamais sans désinscription', async () => {
+  const unsub = 'https://immo-zen.fr/inscription.html?desinscrire=11111111-1111-4111-8111-111111111111';
+  const { d, sent, results } = deps([
+    row({ id: 'a1', kind: 'demande_avis', subject: 'Que pensez-vous d’Immo-Zen ?', body_text: `Bonjour, avis\n\n${unsub}`, template: 'avis', template_data: { unsub } }),
+    row({ id: 'a2', kind: 'demande_avis', subject: 'Sans lien', body_text: 'Bonjour', template: 'avis', template_data: {} }),
+  ]);
+  const r = await processOutbox(d);
+  assert.equal(r.sent, 1);
+  assert.equal(r.failed, 1);
+  assert.equal(results.find((x) => x.id === 'a2')?.ok, false);
+  const m = sent[0]!;
+  assert.match(m.html!, /https:\/\/fr\.trustpilot\.com\/evaluate\/immo-zen\.fr/);
+  assert.match(m.html!, /desinscrire=11111111/);
+  assert.match(m.html!, /img\/email\/avis-logo\.png/);
+  assert.doesNotMatch(m.html!, /data:image/, 'images hébergées : les messageries bloquent les images intégrées');
+  assert.match(m.text, /desinscrire=11111111/);
+});
