@@ -203,11 +203,11 @@ ${tile('declaration', 'Votre déclaration', 'Les montants à reporter, prêts.')
 <div style="font-size:14px;line-height:1.5;color:${C.muted};">sur l’abonnement annuel, réservé aux 300 premiers abonnés.<br>Dès 48,30&nbsp;€ par an.</div>
 </td></tr></table>`, '4px 28px 14px');
   rows += section(
-    `<div style="text-align:center;">${button('Démarrer mon essai gratuit', `${SITE}/app/`)}</div>`.replace('<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 4px;">', '<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:6px auto 4px;">') +
+    `<div style="text-align:center;">${button('Commencer gratuitement', `${SITE}/app/`)}</div>`.replace('<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 4px;">', '<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:6px auto 4px;">') +
       `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 0;">
 ${check('Aucune carte bancaire demandée')}
 ${check('Vos données exportables à tout moment')}
-${check('À la fin de l’essai, rien n’est supprimé')}
+${check('1 bien détenu et 5 projets d’achat, sans limite de durée')}
 </table>`,
     '4px 28px 16px',
   );

@@ -49,7 +49,7 @@ export function usePropertyActions(ask: (title: string, msg: React.ReactNode, co
     }
     if (p.status === 'acquis') {
       const ok = await ask('Annuler l’acquisition',
-        <>Le bien « {p.title} » reviendra en prospection avec le statut « {STATUS_LABELS[status]} ». Son statut d’occupation sera effacé.</>, 'Revenir en prospection');
+        <>Le bien « {p.title} » reviendra dans vos projets d’achat avec le statut « {STATUS_LABELS[status]} ». Son statut d’occupation sera effacé.</>, 'Remettre en projet d’achat');
       if (!ok) return null;
     }
     const patch: Partial<Property> = { status, ...extra };

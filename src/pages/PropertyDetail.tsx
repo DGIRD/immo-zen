@@ -31,7 +31,7 @@ export function PropertyDetailPage({ id }: { id: string }) {
   const p = data.properties.find((x) => x.id === id);
   const m = useMemo(() => (p ? metrics(p, data.scenarios, simulatorDefaults) : null), [p, data.scenarios, simulatorDefaults]);
   if (!p || !m) {
-    return <EmptyState title="Bien introuvable" action={<Button onClick={() => navigate('/prospection')}>Retour à la prospection</Button>}>Il a peut-être été supprimé sur un autre appareil.</EmptyState>;
+    return <EmptyState title="Bien introuvable" action={<Button onClick={() => navigate('/prospection')}>Retour aux projets d’achat</Button>}>Il a peut-être été supprimé sur un autre appareil.</EmptyState>;
   }
   const owned = isOwned(p);
   const residence = owned && !!p.usage && p.usage !== 'locatif';
@@ -93,7 +93,7 @@ export function PropertyDetailPage({ id }: { id: string }) {
   const nearlyBought = p.status === 'offre_acceptee' || p.status === 'sous_compromis';
   return (
     <>
-      <p className="crumbs"><a href={href(owned ? '/biens' : '/prospection')}>{owned ? 'Mes biens' : 'Prospection'}</a></p>
+      <p className="crumbs"><a href={href(owned ? '/biens' : '/prospection')}>{owned ? 'Biens détenus' : 'Projets d’achat'}</a></p>
       <PageHeader
         title={p.title}
         subtitle={<>{[TYPE_LABELS[p.property_type], p.surface ? `${number(p.surface)} m²` : null, p.rooms ? `${p.rooms} pièces` : null, [p.zip, p.city].filter(Boolean).join(' ') || null].filter(Boolean).join(', ')}</>}
@@ -104,7 +104,7 @@ export function PropertyDetailPage({ id }: { id: string }) {
             <div className="menu-list">
               <button type="button" onClick={() => void actions.dup(p)}>Dupliquer</button>
               {!owned && <button type="button" onClick={() => void actions.toggleArchive(p)}>{p.status === 'archive' ? 'Désarchiver' : 'Archiver'}</button>}
-              {owned && <button type="button" onClick={() => void actions.setStatus(p, 'sous_compromis')}>Revenir en prospection</button>}
+              {owned && <button type="button" onClick={() => void actions.setStatus(p, 'sous_compromis')}>Remettre en projet d’achat</button>}
               <button type="button" className="danger" onClick={async () => { if (await actions.del(p)) navigate(owned ? '/biens' : '/prospection'); }}>Supprimer</button>
             </div>
           </details>
@@ -137,7 +137,7 @@ export function PropertyDetailPage({ id }: { id: string }) {
             hint={p.estimate_source ?? 'Fiche du bien → Modifier'} />
         ) : (
           <>
-            <Figure label="Prix de présentation FAI" value={money(p.asking_price)} />
+            <Figure label="Prix affiché, frais d’agence inclus" value={money(p.asking_price)} />
             <Figure label="Prix proposé" value={money(p.offer_price)} hint={r?.negotiationAmount != null ? `négociation ${money(r.negotiationAmount)} (${pct(r.negotiationPct)})` : undefined} />
             <Figure label="Estimation DVF" value={p.estimate_low != null && p.estimate_high != null ? `${money(p.estimate_low)} – ${money(p.estimate_high)}` : '—'} />
           </>
@@ -214,14 +214,12 @@ export function PropertyDetailPage({ id }: { id: string }) {
         </>
       )}
       {tab === 'estimation' && <>{estimation}{!owned && marketRent}</>}
-      {tab === 'simulations' && <SimulationPanel propertyId={p.id} main={primaryScenario(p, scenarios) ?? undefined} scenarios={scenarios}
+      {tab === 'simulations' && <SimulationPanel propertyId={p.id} main={primaryScenario(p, scenarios) ?? undefined}
         offer={!owned ? (main) => {
           const out = simulate(normalizeInputs(main.inputs));
           return out.ok ? <PurchaseOfferButton property={p} inputs={normalizeInputs(main.inputs)} result={out.result} notify={notify}
             recipient={[agent?.name, agency?.name].filter(Boolean).join(', ') || undefined} /> : null;
         } : undefined}
-        onUse={async (s) => { await update('properties', p, { primary_scenario_id: s.id }, `Le bien « ${p.title} »`); notify('Simulation du bien remplacée.'); }}
-        onDelete={async (s) => { if (await ask('Supprimer l’ancienne simulation', `« ${s.name} » sera supprimée. La simulation du bien n’est pas modifiée.`, 'Supprimer')) await remove('scenarios', s.id); }}
         offers={!owned ? (main) => <OfferScenariosPanel property={p} main={main} recipient={[agent?.name, agency?.name].filter(Boolean).join(', ') || undefined} /> : undefined}
       />}
 
@@ -254,13 +252,12 @@ function SnapshotFigures({ inputs }: { inputs: Scenario['inputs'] }) {
 }
 
 /** Simulation unique du bien ; les simulations enregistrées avant ce fonctionnement restent consultables. */
-function SimulationPanel({ propertyId, main, scenarios, onUse, onDelete, offer, offers }: {
-  propertyId: string; main: Scenario | undefined; scenarios: Scenario[]; onUse: (s: Scenario) => void; onDelete: (s: Scenario) => void;
+function SimulationPanel({ propertyId, main, offer, offers }: {
+  propertyId: string; main: Scenario | undefined;
   offer?: (main: Scenario) => React.ReactNode;
   /** Scénarios d'offre (biens en prospection), sous la simulation. */
   offers?: (main: Scenario) => React.ReactNode;
 }) {
-  const others = scenarios.filter((s) => s.id !== main?.id && !s.archived_at);
   const r = main ? scenarioResult(main) : null;
   return (
     <>
@@ -274,28 +271,6 @@ function SimulationPanel({ propertyId, main, scenarios, onUse, onDelete, offer, 
         <Help>Une seule simulation par bien : modifiez-la autant que vous le souhaitez, elle met à jour la fiche (prix, surface, travaux, loyer). Pour comparer plusieurs offres, utilisez les scénarios d’offre.</Help>
       </Section>
       {main && r && offers?.(main)}
-      {others.length > 0 && (
-        <Section title={`Anciennes simulations (${others.length})`}>
-          <Help>Enregistrées quand plusieurs simulations par bien étaient possibles. Elles ne sont plus utilisées : reprenez-en une comme simulation du bien, ou supprimez-les.</Help>
-          <ul className="scenario-list">
-            {others.map((s) => {
-              const x = scenarioResult(s);
-              return (
-                <li key={s.id}>
-                  <div>
-                    <strong>{s.name}</strong>
-                    <p className="muted small">{x ? `Coût ${money(x.totalCost)}, mensualité ${money(x.monthlyPaymentWithInsurance)}, rendement ${pct(x.grossYield)}, cash-flow ${money(simulatedCashflow(x))}/mois` : 'Hypothèses invalides.'}</p>
-                  </div>
-                  <div className="row">
-                    <Button size="sm" onClick={() => onUse(s)}>Utiliser comme simulation du bien</Button>
-                    <Button size="sm" variant="ghost" onClick={() => onDelete(s)}>Supprimer</Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </Section>
-      )}
     </>
   );
 }
@@ -411,7 +386,7 @@ function PropertyRental({ propertyId }: { propertyId: string }) {
             <ul className="scenario-list">{leases.map((l) => (
               <li key={l.id}>
                 <div>
-                  <a className="strong" href={href(`/baux/${l.id}`)}>{leaseTenants(l.id, data.leaseTenants, data.tenants, false).map(tenantName).join(', ') || 'Sans titulaire'}</a>{' '}<LeaseBadge lease={l} />
+                  <a className="strong" href={href(`/baux/${l.id}`)}>{leaseTenants(l.id, data.leaseTenants, data.tenants, false).map(tenantName).join(', ') || 'Sans locataire'}</a>{' '}<LeaseBadge lease={l} />
                   <p className="muted small">Du {date(l.start_date)}{l.end_date ? ` au ${date(l.end_date)}` : ''}, {money(l.rent_hc + l.charges_amount)} charges comprises</p>
                 </div>
               </li>

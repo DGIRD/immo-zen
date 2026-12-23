@@ -163,7 +163,7 @@ async function main() {
 
   await step('ouverture en mode démonstration, bannière visible', async () => {
     await page.goto(url);
-    await page.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
+    await page.getByRole('heading', { name: 'Accueil' }).waitFor();
     await page.getByText('Mode démonstration').first().waitFor();
     // listes de biens en affichage Tableau pour les étapes suivantes (l'affichage Cartes a sa propre étape)
     await page.evaluate(() => { localStorage.setItem('immozen:vue:prospection', 'tableau'); localStorage.setItem('immozen:vue:mes-biens', 'tableau'); });
@@ -175,18 +175,32 @@ async function main() {
     await page.locator('#main-nav a', { hasText: 'Impôts' }).first().waitFor({ state: 'attached' });
     const main = await page.locator('#main-nav .nav-group:not(.nav-mobile-only) a').allTextContents();
     // démonstration : compte administrateur, la gestion déléguée apparaît
-    assert.deepEqual(main.map((x) => x.trim()).filter((x) => x !== 'Gestion déléguée'), ['Tableau de bord', 'Prospection', 'Mes biens', 'Loyers et dépenses', 'Impôts']);
+    assert.deepEqual(main.map((x) => x.trim()).filter((x) => x !== 'Gestion déléguée'), ['Accueil', 'Mes biens', 'Locataires', 'Loyers et dépenses', 'Impôts']);
     assert.ok(main.length <= 6, `menus : ${main.join(', ')}`);
     // Mon compte et Paramètres : sous le nom du compte, en haut à droite
     assert.ok(!(await page.locator('#main-nav a').allInnerTexts()).some((x) => /Mon compte|Paramètres/.test(x)), 'compte et paramètres hors du menu');
     await page.locator('.account-toggle').click();
-    for (const l of ['Mon compte', 'Paramètres']) await page.getByRole('menuitem', { name: l }).waitFor();
+    for (const l of ['Mon compte', 'Contacts', 'Paramètres']) await page.getByRole('menuitem', { name: l }).waitFor();
     await page.locator('.account-toggle').click();
     await page.getByRole('menuitem', { name: 'Paramètres' }).waitFor({ state: 'detached' });
     // sous-onglets
     await page.locator('#main-nav').getByRole('link', { name: 'Mes biens' }).click();
-    await page.locator('.section-tabs a', { hasText: 'Contacts' }).waitFor();
-    assert.deepEqual((await page.locator('.section-tabs a').allInnerTexts()).map((x) => x.trim()), ['Mes biens', 'Sociétés et indivisions', 'Locataires et baux', 'Candidatures', 'Documents', 'Signatures', 'Contacts']);
+    await page.locator('.section-tabs a', { hasText: 'Documents' }).waitFor();
+    assert.deepEqual((await page.locator('.section-tabs a').allInnerTexts()).map((x) => x.trim()), ['Biens détenus', 'Projets d’achat', 'Sociétés', 'Documents']);
+    // pages rattachées à un onglet : anciennes adresses conservées, menu et onglet actifs
+    for (const [path, tab, subs] of [
+      ['#/structures', 'Sociétés', ['Mes sociétés', 'Choisir la structure', 'Créer une SCI']], ['#/creer-sci', 'Sociétés', ['Mes sociétés', 'Choisir la structure', 'Créer une SCI']],
+      ['#/signatures', 'Documents', ['Mes documents', 'Signatures']],
+    ] as [string, string, string[]][]) {
+      await page.goto(url + path);
+      await page.locator('.sub-tabs a.active').waitFor();
+      assert.equal((await page.locator('.section-tabs a.active').innerText()).trim(), tab, path);
+      assert.deepEqual((await page.locator('.sub-tabs a').allInnerTexts()).map((x) => x.trim()), subs, path);
+      assert.equal((await page.locator('#main-nav .nav-group:not(.nav-mobile-only) a[aria-current=page]').innerText()).trim(), 'Mes biens', path);
+    }
+    await page.locator('#main-nav .nav-group:not(.nav-mobile-only)').getByRole('link', { name: 'Locataires' }).click();
+    await page.locator('.section-tabs a', { hasText: 'Candidatures' }).waitFor();
+    assert.deepEqual((await page.locator('.section-tabs a').allInnerTexts()).map((x) => x.trim()), ['Locataires et baux', 'Candidatures']);
     await page.locator('#main-nav').getByRole('link', { name: 'Loyers et dépenses' }).click();
     await page.locator('.section-tabs a', { hasText: 'Loyers et paiements' }).waitFor();
     assert.deepEqual((await page.locator('.section-tabs a').allInnerTexts()).map((x) => x.trim()), ['Loyers et paiements', 'Dépenses']);
@@ -194,7 +208,7 @@ async function main() {
     await page.getByRole('heading', { name: 'Dépenses' }).first().waitFor();
     assert.equal(await page.locator('#main-nav a[aria-current=page]').innerText(), 'Loyers et dépenses');
     await page.locator('.brand').click();
-    await page.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
+    await page.getByRole('heading', { name: 'Accueil' }).waitFor();
     assert.ok(!(await page.locator('#main-nav a').allInnerTexts()).some((x) => x.includes('Simulateur')), 'plus de menu Simulateur : la simulation est celle de chaque bien');
     const js = await page.evaluate(async () => {
       const src = (document.querySelector('script[type=module]') as HTMLScriptElement).src;
@@ -220,7 +234,7 @@ async function main() {
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await page.getByText(/Le lien de l’annonce doit commencer/).waitFor();
     await page.getByLabel('Lien de l’annonce').fill('');
-    await page.getByLabel('Prix de présentation FAI').fill('320 000');
+    await page.getByLabel('Prix affiché, frais d’agence inclus').fill('320 000');
     await page.getByLabel('Surface du logement').fill('62,5');
     await page.getByLabel('Prix proposé', { exact: true }).fill('300000');
     await page.getByRole('radio', { name: 'Saisie libre' }).click();
@@ -241,13 +255,13 @@ async function main() {
     await page.getByLabel('Points de vigilance (un par ligne)').fill('Toiture à vérifier');
     await page.screenshot({ path: join(out, '31-fiche-unique-estimation.png'), fullPage: true });
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-    await page.getByText('Bien « T3 test balcon » ajouté à la prospection avec sa simulation.').waitFor();
+    await page.getByText('Bien « T3 test balcon » ajouté à vos projets d’achat avec sa simulation.').waitFor();
     // la fiche du bien reprend tout, sans second formulaire
     await page.goto(url + '#/prospection');
     await page.getByRole('button', { name: 'T3 test balcon' }).first().click();
     await page.getByRole('heading', { name: 'T3 test balcon' }).waitFor();
     const fig = (await page.locator('.figures').first().innerText()).replace(/[\u202f\u00a0]/g, ' ');
-    assert.match(fig, /Prix de présentation FAI[\s\S]*320 000 €[\s\S]*300 000 €[\s\S]*Estimation DVF/, fig);
+    assert.match(fig, /Prix affiché, frais d’agence inclus[\s\S]*320 000 €[\s\S]*300 000 €[\s\S]*Estimation DVF/, fig);
     await page.getByText('Agence Test').first().waitFor();
     await page.getByText('Toiture à vérifier').first().waitFor();
     assert.equal(await page.getByRole('button', { name: 'Modifier', exact: true }).count(), 0, 'plus de formulaire séparé pour un bien en prospection');
@@ -258,7 +272,7 @@ async function main() {
     assert.equal(await page.getByLabel('Agence', { exact: true }).locator('option:checked').innerText(), 'Agence Test');
     await page.goto(url + '#/bien/' + (await page.evaluate(() => JSON.parse(localStorage.getItem('immozen:demo:v1')!).properties.find((p: { title: string }) => p.title === 'T3 test balcon').id)));
     await page.getByRole('tab', { name: /Historique/ }).click();
-    await page.getByText('Bien ajouté à la prospection').first().waitFor();
+    await page.getByText('Bien ajouté aux projets d’achat').first().waitFor();
   });
 
   await step('annonce : surface dans la fiche, caractéristiques reprises depuis le texte de l’annonce', async () => {
@@ -266,7 +280,7 @@ async function main() {
     await page.getByRole('heading', { name: 'Le bien' }).waitFor();
     const bien = page.locator('section', { has: page.getByRole('heading', { name: 'Le bien' }) });
     await bien.getByLabel('Surface du logement').waitFor();
-    await bien.getByLabel('Prix de présentation FAI').waitFor();
+    await bien.getByLabel('Prix affiché, frais d’agence inclus').waitFor();
     const order = await page.locator('h2').allInnerTexts();
     assert.ok(order.indexOf('Suivi des actions') > order.indexOf('Loyers et charges'), `suivi après la simulation : ${order.join(' > ')}`);
     await page.getByLabel('Lien de l’annonce').fill('https://www.exemple-annonces.fr/annonce/123');
@@ -285,7 +299,7 @@ async function main() {
     assert.equal(await page.getByLabel('Pièces').inputValue(), '3');
     assert.equal(await page.getByLabel('Code postal').inputValue(), '69007');
     assert.equal(await page.getByLabel('DPE').inputValue(), 'C');
-    assert.match((await page.getByLabel('Prix de présentation FAI').inputValue()).replace(/\s/g, ''), /^285000/);
+    assert.match((await page.getByLabel('Prix affiché, frais d’agence inclus').inputValue()).replace(/\s/g, ''), /^285000/);
     assert.match((await page.getByLabel('Taxe foncière', { exact: true }).inputValue()).replace(/\s/g, ''), /^1100/);
     assert.match(await page.getByLabel('Commentaires').inputValue(), /2 chambres, 3e étage/);
     await page.screenshot({ path: join(out, '37-annonce.png'), fullPage: true });
@@ -300,7 +314,7 @@ async function main() {
     assert.match(await dlg.locator('a.bookmarklet').getAttribute('href') ?? '', /^javascript:/, 'favori à glisser');
     await dlg.getByLabel('Lien de l’annonce').fill('https://www.exemple-annonces.fr/annonce/456');
     await dlg.getByRole('button', { name: 'Lire l’annonce' }).click();
-    await page.getByRole('heading', { name: 'Ajouter un bien en prospection' }).waitFor();
+    await page.getByRole('heading', { name: 'Ajouter un projet d’achat' }).waitFor();
     assert.equal(await page.getByLabel('Lien de l’annonce').inputValue(), 'https://www.exemple-annonces.fr/annonce/456');
     // mode démonstration : pas de lecture par le serveur, le texte collé est proposé
     await page.getByLabel('Texte de l’annonce').waitFor();
@@ -316,7 +330,7 @@ async function main() {
     assert.equal(await page.getByLabel('Code postal').inputValue(), '72400');
     assert.equal(await page.getByLabel('Pièces').inputValue(), '5');
     assert.equal(await page.getByLabel('DPE').inputValue(), 'D');
-    assert.match((await page.getByLabel('Prix de présentation FAI').inputValue()).replace(/\s/g, ''), /^189000/);
+    assert.match((await page.getByLabel('Prix affiché, frais d’agence inclus').inputValue()).replace(/\s/g, ''), /^189000/);
     assert.equal(await page.getByLabel('Type', { exact: true }).inputValue(), 'maison');
     await page.screenshot({ path: join(out, '37b-annonce-favori.png'), fullPage: true });
     await page.locator('.autosave', { hasText: /Enregistré à/ }).first().waitFor();
@@ -414,8 +428,8 @@ async function main() {
       return field.inputValue();
     };
     const shown = async (id: string) => (await page.locator(`output[aria-labelledby="${id}"]`).innerText()).replace(/[\u202f\u00a0]/g, ' ');
-    assert.equal(await val('Assurance PNO'), '99', 'PNO à 99 € par défaut');
-    await page.getByLabel('Prix de présentation FAI').fill('250000');
+    assert.equal(await val('Assurance du propriétaire'), '99', 'PNO à 99 € par défaut');
+    await page.getByLabel('Prix affiché, frais d’agence inclus').fill('250000');
     await page.getByLabel('Surface du logement').fill('40');
     await page.getByLabel('Prix proposé', { exact: true }).fill('220000');
     const nego = await shown('nego');
@@ -468,7 +482,7 @@ async function main() {
     await page.getByText('Donnez un titre au bien').last().waitFor();
     await page.getByLabel('Titre du bien *').fill('Studio simulé');
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-    await page.getByText('ajouté à la prospection').first().waitFor();
+    await page.getByText('ajouté à vos projets d’achat').first().waitFor();
     await page.goto(url + '#/prospection');
     const row = page.locator('tbody tr', { hasText: 'Studio simulé' });
     await row.waitFor();
@@ -533,7 +547,7 @@ async function main() {
     for (const l of ['Loyer bas de marché', 'Loyer central de marché', 'Loyer haut de marché', 'Taux bas', 'Taux de référence', 'Taux haut']) await sens.getByText(l, { exact: true }).waitFor();
     await page.screenshot({ path: join(out, '40-loyer-marche-taux.png'), fullPage: true });
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-    await page.getByText('Bien « T2 Montreuil encadré » ajouté à la prospection avec sa simulation.').waitFor();
+    await page.getByText('Bien « T2 Montreuil encadré » ajouté à vos projets d’achat avec sa simulation.').waitFor();
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('immozen:demo:v1')!).properties.find((p: { title: string }) => p.title === 'T2 Montreuil encadré'));
     assert.equal(saved.rent_zone, '1');
     assert.equal(saved.construction_year, 1930);
@@ -561,7 +575,7 @@ async function main() {
     await page.locator('.menu-columns').getByLabel('Agence').check();
     await page.locator('thead').getByText('Agence').waitFor();
     await page.getByText('Colonnes', { exact: true }).click();
-    await page.locator('thead').getByRole('button', { name: /Prix de présentation FAI/ }).click();
+    await page.locator('thead').getByRole('button', { name: /Prix affiché/ }).click();
     assert.equal(await page.locator('thead th[aria-sort="ascending"]').count(), 1);
   });
 
@@ -623,7 +637,7 @@ async function main() {
     await page.getByText('Photographie à l’acquisition').waitFor();
     await page.getByRole('tab', { name: /Historique/ }).click();
     await page.getByText('Bien acquis : transféré dans Mes biens').waitFor();
-    await page.getByText('Bien ajouté à la prospection').waitFor();
+    await page.getByText('Bien ajouté aux projets d’achat').waitFor();
     await page.screenshot({ path: join(out, '05-fiche-bien-acquis.png'), fullPage: true });
     // Mes biens : fourchette d'estimation du prix actuel à la place des prix affiché et proposé
     await page.getByRole('tab', { name: /Synthèse/ }).click().catch(() => undefined);
@@ -640,7 +654,7 @@ async function main() {
     assert.equal(await page.locator('thead').getByText(/Prix affiché|Prix proposé|Prix de présentation/).count(), 0);
     // un ancien lien vers le simulateur ouvre la simulation du bien, sans liste de biens à choisir
     await page.goto(url + '#/simulateur');
-    await page.getByRole('heading', { name: 'Ajouter un bien en prospection' }).waitFor();
+    await page.getByRole('heading', { name: 'Ajouter un projet d’achat' }).waitFor();
     assert.equal(await page.getByLabel('Bien', { exact: true }).count(), 0, 'plus de choix du bien dans la simulation');
   });
 
@@ -883,7 +897,7 @@ async function main() {
     assert.match(cc, /825,50 €/, 'loyer charges comprises calculé');
     await page.getByLabel('Taxe foncière').fill('900');
     await page.getByLabel('Charges de copropriété').fill('1200');
-    await page.getByLabel('Assurance PNO').fill('99');
+    await page.getByLabel('Assurance du propriétaire').fill('99');
     assert.match((await page.locator('output[aria-labelledby="charges-total"]').innerText()).replace(/[\u202f\u00a0]/g, ' '), /2 199,00 €/, 'total des charges annuelles');
     await page.getByLabel('Montant emprunté').fill('100000');
     await page.getByLabel('Durée').fill('15');
@@ -963,7 +977,7 @@ async function main() {
     const p = db.properties.find((x: { title: string }) => x.title === 'Ancienne simulation');
     assert.equal(p.status, 'offre_transmise');
     assert.equal(db.pro_contacts.filter((c: { kind: string }) => c.kind === 'agence').length, 1, 'agence dédoublonnée');
-    await page.getByText('Aucune simulation de l’ancienne version en attente').waitFor();
+    await page.getByRole('heading', { name: 'Simulations de l’ancienne version' }).waitFor({ state: 'detached' });
   });
 
   let leaseUrl = '';
@@ -1444,7 +1458,7 @@ async function main() {
     await page.getByRole('heading', { name: 'Mon espace locataire' }).waitFor();
     await page.getByRole('alert').getByText(/Mode démonstration/).waitFor();
     await page.goto(url + '#/');
-    await page.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
+    await page.getByRole('heading', { name: 'Accueil' }).waitFor();
   });
 
   await step('attestation d’assurance : demande au locataire, dépôt par lien sans compte, rangée dans les documents du bail', async () => {
@@ -1481,7 +1495,7 @@ async function main() {
     assert.ok(doc?.lease_id && doc.property_id && doc.tenant_id, 'attestation rattachée au bail, au bien et au locataire');
     assert.equal(doc.title, `Attestation d’assurance habitation – Léa Martin (jusqu’au 30/09/${year})`);
     await page.goto(url + '#/baux/' + doc.lease_id);
-    await page.getByRole('tab', { name: /^Titulaires/ }).click();
+    await page.getByRole('tab', { name: /^Locataires/ }).click();
     await page.getByText(`valable jusqu’au 30/09/${year}`).waitFor();
     await page.screenshot({ path: join(out, '33c-titulaires-attestation-assurance.png'), fullPage: true });
     await page.getByRole('tab', { name: 'Documents' }).click();
@@ -1490,7 +1504,7 @@ async function main() {
     await page.goto(link);
     await page.getByRole('heading', { name: 'Attestation déjà reçue' }).waitFor();
     await page.goto(url + '#/');
-    await page.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
+    await page.getByRole('heading', { name: 'Accueil' }).waitFor();
   });
 
   await step('loyers : tableau unique (une ligne par mois, réglé, reçu, écart, quittance), réédition de quittance, paiement modifié, suppression', async () => {
@@ -2770,7 +2784,7 @@ async function main() {
     await p2.getByRole('heading', { name: 'Commencez par un premier bien' }).waitFor();
     await p2.getByRole('button', { name: /J’investis en société ou j’ai plusieurs biens/ }).waitFor();
     await p2.getByRole('button', { name: /Je cherche mon premier investissement/ }).click();
-    await p2.getByRole('heading', { name: 'Ajouter un bien en prospection' }).waitFor();
+    await p2.getByRole('heading', { name: 'Ajouter un projet d’achat' }).waitFor();
     await p2.getByLabel('Titre du bien *').fill('Profil prospection');
     await p2.getByText(/Enregistré à/).waitFor();
     await p2.goto(url + '#/');

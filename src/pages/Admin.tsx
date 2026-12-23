@@ -157,17 +157,17 @@ function AccessConfig({ run, onSaved, api }: { run: Run; onSaved: () => Promise<
   return (
     <Section title="Application des formules">
       <Checkbox label="Appliquer les limites des formules" checked={enforce} onChange={setEnforce} />
-      <Help>Désactivé (phase de lancement) : tout le monde dispose de toutes les fonctions. Activé : chaque compte a les limites de sa formule. Un nouveau compte dispose de l’offre Découverte (1 bien détenu, 5 en prospection) avec la formule choisie ci-dessous pendant la durée indiquée ; ensuite, sans abonnement ni accès manuel, il reste gratuitement en Découverte (1 bien détenu, 5 en prospection), sans limite de durée. Les administrateurs ont toujours la formule Pro.</Help>
+      <Help>Désactivé (phase de lancement) : tout le monde dispose de toutes les fonctions. Activé : chaque compte a les limites de sa formule. Un nouveau compte dispose de la formule d’essai choisie ci-dessous pendant la durée indiquée ; ensuite, sans abonnement ni accès manuel, il reste gratuitement en Découverte (1 bien détenu, 5 projets d’achat), sans limite de durée. Les administrateurs ont toujours la formule Pro.</Help>
       <div className="grid">
-        <NumberInput label="Durée de l’offre Découverte" suffix="jours" value={trial} onChange={setTrial} hint="Comptée depuis la création du compte" />
-        <Select label="Formule pendant cette période" value={trialTier} onChange={(v) => setTrialTier(v ?? 'decouverte')} options={TIER_OPTIONS} />
+        <NumberInput label="Période d’essai à la création du compte" suffix="jours" value={trial} onChange={setTrial} hint="0 pour ne proposer que l’offre Découverte, gratuite sans limite de durée" />
+        <Select label="Formule pendant l’essai" value={trialTier} onChange={(v) => setTrialTier(v ?? 'decouverte')} options={TIER_OPTIONS} />
         <TextInput label="E-mail du support" type="email" value={email} onChange={setEmail} />
         {demo && <Select label="Formule simulée (démonstration)" value={demoTier} onChange={(v) => setDemoTier(v ?? 'pro')} options={TIER_OPTIONS} hint="Mode démonstration : formule appliquée au compte local quand les limites sont activées." />}
       </div>
       <Button variant="primary" onClick={async () => {
         const days = Math.round(trial ?? 0);
         if (days < 0 || days > 365) { await run(async () => { throw new Error('Essai entre 0 et 365 jours.'); }); return; }
-        if (enforce && !c?.enforce_subscription && !(await ask('Appliquer les formules', 'Les comptes de moins de 30 jours auront les limites de l’offre Découverte ; les comptes plus anciens sans abonnement passeront en Découverte gratuite (ajouts au-delà de 1 bien détenu bloqués, données conservées). Vérifiez d’abord que les offres sont ouvertes et que le webhook Stripe fonctionne.', 'Appliquer'))) return;
+        if (enforce && !c?.enforce_subscription && !(await ask('Appliquer les formules', 'Les comptes sans abonnement ni accès manuel passeront en Découverte gratuite, sans limite de durée (ajouts au-delà de 1 bien détenu et 5 projets d’achat bloqués, données conservées). Vérifiez d’abord que les offres sont ouvertes et que le webhook Stripe fonctionne.', 'Appliquer'))) return;
         if (await run(() => api.setConfig(enforce, days, email, trialTier, demoTier), 'Configuration enregistrée.') !== null) await onSaved();
       }}>Enregistrer</Button>
       {dialog}
@@ -297,7 +297,7 @@ function Subscribers({ run, api }: { run: Run; api: Api }) {
       <Button size="sm" onClick={() => exportCsv(sendable, `inscrits-a-contacter-${todayParis()}.csv`)} disabled={!sendable.length}>Exporter les adresses à contacter ({sendable.length})</Button>
       <Button size="sm" variant="ghost" onClick={() => exportCsv(list, `inscrits-tous-${todayParis()}.csv`)}>Tout exporter</Button>
     </> : undefined}>
-      <Help>Adresses laissées sur le site (calculs, guide, checklist, lettre, alertes) ou à la création d’un compte, avec la case d’accord. N’envoyez conseils et offres qu’aux adresses « Confirmé » ayant donné leur accord : c’est l’export « à contacter ». Une adresse qui n’a demandé qu’un calcul ou un document n’est pas conservée ici. Après confirmation, la séquence de bienvenue part toute seule : un e-mail à la confirmation, un à J+4 (coût d’une agence), un à J+10 (essai gratuit, sauf si l’adresse a déjà un compte). Supprimez une fiche sur simple demande de la personne.</Help>
+      <Help>Adresses laissées sur le site (calculs, guide, checklist, lettre, alertes) ou à la création d’un compte, avec la case d’accord. N’envoyez conseils et offres qu’aux adresses « Confirmé » ayant donné leur accord : c’est l’export « à contacter ». Une adresse qui n’a demandé qu’un calcul ou un document n’est pas conservée ici. Après confirmation, la séquence de bienvenue part toute seule : un e-mail à la confirmation, un à J+4 (coût d’une agence), un à J+10 (offre gratuite, sauf si l’adresse a déjà un compte). Supprimez une fiche sur simple demande de la personne.</Help>
       {!list ? <p className="muted">Chargement…</p> : list.length === 0 ? <EmptyState title="Aucun inscrit pour l’instant" /> : (
         <div className="dt-scroll"><table className="dt-table compact">
           <thead><tr><th>E-mail</th><th>État</th><th>Accord</th><th>Bienvenue</th><th>Alertes</th><th>Origine</th><th>Inscrit le</th><th /></tr></thead>

@@ -48,9 +48,9 @@ export function rentWithCharges(p: { estimated_rent?: number | null; charges_pro
 export const ANNUAL_CHARGE_FIELDS = [
   ['property_tax_annual', 'Taxe foncière'],
   ['copro_charges_annual', 'Charges de copropriété'],
-  ['pno_annual', 'Assurance PNO'],
+  ['pno_annual', 'Assurance du propriétaire'],
   ['management_annual', 'Gestion locative'],
-  ['gli_annual', 'GLI'],
+  ['gli_annual', 'Assurance loyers impayés'],
   ['other_charges_annual', 'Autres charges'],
 ] as const;
 export type AnnualChargeField = (typeof ANNUAL_CHARGE_FIELDS)[number][0];
@@ -221,10 +221,10 @@ export function statusEventSummary(from: Property['status'] | null, to: Property
   if (from === null) {
     return to === 'acquis'
       ? { kind: 'acquisition', summary: 'Bien ajouté directement dans Mes biens' }
-      : { kind: 'creation', summary: 'Bien ajouté à la prospection' };
+      : { kind: 'creation', summary: 'Bien ajouté aux projets d’achat' };
   }
   if (to === 'acquis') return { kind: 'acquisition', summary: 'Bien acquis : transféré dans Mes biens' };
-  if (from === 'acquis') return { kind: 'status_change', summary: 'Acquisition annulée : bien revenu en prospection' };
+  if (from === 'acquis') return { kind: 'status_change', summary: 'Acquisition annulée : bien revenu dans les projets d’achat' };
   return { kind: 'status_change', summary: 'Changement de statut' };
 }
 

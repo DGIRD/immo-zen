@@ -66,7 +66,7 @@ async function main() {
     assert.equal(await page.getByLabel('Pièces').inputValue(), '6');
     assert.equal(await page.getByLabel('DPE').inputValue(), 'E', 'texte chargé après coup par la page');
     assert.equal(await page.getByLabel('Type', { exact: true }).inputValue(), 'maison');
-    assert.match((await page.getByLabel('Prix de présentation FAI').inputValue()).replace(/\s/g, ''), /^265000/);
+    assert.match((await page.getByLabel('Prix affiché, frais d’agence inclus').inputValue()).replace(/\s/g, ''), /^265000/);
     assert.equal(ctx.pages().length, 1, 'onglet de lecture refermé');
     await mkdir(out, { recursive: true });
     await page.screenshot({ path: join(out, 'extension-annonce.png'), fullPage: true });

@@ -83,7 +83,7 @@ export function DashboardPage() {
   const profile = (['prospection', 'proprietaire', 'declaration', 'societe'] as const).find((x) => x === prefs.profil) ?? null;
   const chooseProfile = async (p: Profile, to: string) => { await saveSettings({ ui_prefs: { ...prefs, profil: p } }); navigate(to); };
   const prospectSteps: [boolean, string, string][] = [
-    [v.prospects.length > 0, 'Ajouter un bien en prospection (annonce, prix, loyer)', '/bien/nouveau'],
+    [v.prospects.length > 0, 'Ajouter un projet d’achat (annonce, prix, loyer)', '/bien/nouveau'],
     [data.scenarios.some((sc) => v.prospects.some((p) => p.id === sc.property_id)), 'Lancer la simulation de rentabilité', v.prospects[0] ? `/bien/${v.prospects[0].id}/modifier` : '/bien/nouveau'],
     [v.prospects.some((p) => p.estimate_low != null), 'Estimer le prix avec les ventes DVF', v.prospects[0] ? `/bien/${v.prospects[0].id}/modifier` : '/bien/nouveau'],
     [v.prospects.some((p) => p.follow_up_date || p.visit_at), 'Programmer une relance ou une visite', '/prospection'],
@@ -104,7 +104,7 @@ export function DashboardPage() {
     [missingFields(data.settings?.personal_info ?? {}).length === 0, 'Compléter Mon compte (dossier banque et offre d’achat pré-remplis)', '/compte'],
   ];
   const societySteps: [boolean, string, string][] = [
-    [data.properties.length > 0, 'Ajouter vos biens (détenus ou en prospection)', '/bien/nouveau?mode=owned'],
+    [data.properties.length > 0, 'Ajouter vos biens (détenus ou en projet d’achat)', '/bien/nouveau?mode=owned'],
     [data.entities.length > 0, 'Déclarer vos sociétés et indivisions, avec leurs associés', '/societes'],
     [data.properties.some((p) => p.entity_id), 'Rattacher chaque bien à sa structure', '/societes'],
     [v.prospects.length > 0, 'Comparer LMNP, SCI à l’IS et holding pour le prochain achat', '/structures'],
@@ -139,7 +139,7 @@ export function DashboardPage() {
 
   return (
     <>
-      <PageHeader title="Tableau de bord" subtitle={new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })} />
+      <PageHeader title="Accueil" subtitle={new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })} />
       {empty ? (
         <section className="profile-pick" aria-labelledby="profile-title">
           <h2 id="profile-title">Commencez par un premier bien</h2>
@@ -171,7 +171,7 @@ export function DashboardPage() {
             </section>
           )}
           <div className="figures figures-main">
-            <a className="figure link-figure" href={href('/prospection')}><span className="figure-label">En prospection</span><span className="figure-value">{v.prospects.length}</span><span className="figure-hint">dont {v.offers} offre{v.offers > 1 ? 's' : ''} en cours</span></a>
+            <a className="figure link-figure" href={href('/prospection')}><span className="figure-label">Projets d’achat</span><span className="figure-value">{v.prospects.length}</span><span className="figure-hint">dont {v.offers} offre{v.offers > 1 ? 's' : ''} en cours</span></a>
             <a className={`figure link-figure${v.followUps.length + v.contactFollow.length ? '' : ' figure-zero'}`} href={href('/prospection')}><span className="figure-label">Relances à faire</span><span className={`figure-value ${v.followUps.length ? 'neg' : ''}`}>{v.followUps.length + v.contactFollow.length}</span><span className="figure-hint">biens et contacts</span></a>
             <a className="figure link-figure" href={href('/biens')}><span className="figure-label">Biens détenus</span><span className="figure-value">{v.owned.length}</span><span className="figure-hint">loyers estimés {money(v.ownedRent)} / mois</span></a>
             {consolidated ? (
@@ -220,7 +220,7 @@ export function DashboardPage() {
                 <button type="button" className="link small" onClick={() => setAllTodo((x) => !x)}>{allTodo ? 'Réduire' : `Tout voir (${todo.length})`}</button>
               )}
             </Section>
-            <Section title="Parcours de prospection">
+            <Section title="Où en sont vos projets d’achat">
               {v.counts.length === 0 ? <p className="muted">Aucun bien en cours.</p> : (
                 <ul className="pipeline">
                   {v.counts.map(([s, n]) => (

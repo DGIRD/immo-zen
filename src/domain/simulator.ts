@@ -410,9 +410,9 @@ export function simulate(inputs: SimulationInputs): SimulationOutcome {
   const ownerChargesDetail = [
     { label: 'Copropriété non récupérable', amount: round2(i.coproChargesAnnual - i.coproRecoverableAnnual) },
     { label: 'Taxe foncière non récupérable', amount: round2(i.propertyTaxAnnual - i.propertyTaxRecoverableAnnual) },
-    { label: 'Assurance PNO', amount: i.pnoAnnual },
+    { label: 'Assurance du propriétaire', amount: i.pnoAnnual },
     { label: 'Gestion', amount: i.managementAnnual },
-    { label: 'GLI', amount: i.gliAnnual },
+    { label: 'Assurance loyers impayés', amount: i.gliAnnual },
     { label: 'Entretien', amount: i.maintenanceAnnual },
     { label: 'Autres charges', amount: i.otherChargesAnnual },
   ];

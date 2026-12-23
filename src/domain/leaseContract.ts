@@ -174,7 +174,7 @@ export function checkContract(c: LeaseContract, ctx: ContractContext): { errors:
   if (c.kind === 'civil_societe') {
     if (!c.company_name?.trim()) errors.push('Raison sociale de la société locataire manquante.');
     if (!c.occupant_name?.trim()) errors.push('Nom de l’occupant désigné manquant.');
-  } else if (!tenants.length) errors.push('Aucun locataire : ajoutez le ou les titulaires du bail.');
+  } else if (!tenants.length) errors.push('Aucun locataire : ajoutez le ou les locataires du bail.');
   if (!property.address?.trim() || !property.city?.trim()) errors.push('Adresse du logement incomplète (Mes biens → Modifier).');
   if (housing && !(c.surface && c.surface > 0)) errors.push('Surface habitable manquante (mention obligatoire).');
   if (housing && !(c.rooms && c.rooms > 0)) errors.push('Nombre de pièces principales manquant.');
