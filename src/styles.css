@@ -1470,3 +1470,15 @@ fieldset.partner legend { font-weight: 600; display: flex; gap: .6rem; align-ite
 @media (max-width: 1000px) { .sim-simple > .sim-results { order: 0; } }
 .admin-todo .pill:first-child { margin-left: 0; }
 @media (max-width: 480px) { .btn { white-space: normal; } }
+
+/* Double authentification */
+.mfa-gate { max-width: 460px; }
+.mfa-code { margin-top: .75rem; }
+.mfa-code label { display: grid; gap: .3rem; font-weight: 600; }
+.mfa-code input { width: 9.5em; font-size: 1.4rem; letter-spacing: .2em; font-variant-numeric: tabular-nums; }
+.mfa-code .row, .mfa-actions { margin-top: 1rem; }
+.mfa-devices li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.mfa-steps { padding-left: 1.2rem; }
+.mfa-steps li { margin-bottom: .6rem; }
+.mfa-qr { display: block; margin: .6rem 0; background: #fff; padding: 8px; border-radius: 8px; border: 1px solid var(--line); }
+.mfa-secret { overflow-wrap: anywhere; font-size: 1rem; }

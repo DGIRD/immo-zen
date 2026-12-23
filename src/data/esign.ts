@@ -166,6 +166,15 @@ export function localEsignStore(storage: Storage, opts: { userEmail: () => strin
     async request(id) { return read().requests.find((r) => r.id === id) ?? null; },
     async insertSigners(rows) { const d = read(); d.signers.push(...rows); write(d); },
     async updateSigner(id, patch) { const d = read(); d.signers = d.signers.map((s) => (s.id === id ? { ...s, ...patch } : s)); write(d); },
+    async takeAttempt(id, seen) {
+      const d = read();
+      const s = d.signers.find((x) => x.id === id);
+      if (!s || s.signed_at || s.otp_attempts !== seen) return false;
+      s.otp_attempts = seen + 1;
+      write(d);
+      return true;
+    },
+    async reserveMails() { return true; /* démonstration : aucun e-mail */ },
     async signers(requestId) { return read().signers.filter((s) => s.request_id === requestId); },
     async signerByToken(hash) { return read().signers.find((s) => s.token_hash === hash) ?? null; },
     async signer(id) { return read().signers.find((s) => s.id === id) ?? null; },

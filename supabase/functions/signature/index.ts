@@ -40,6 +40,13 @@ const store: EsignStore = {
   async request(id) { return must(await admin.from('sign_requests').select('*').eq('id', id).maybeSingle(), 'procédure') as SignRequestRow | null; },
   async insertSigners(rows) { must(await admin.from('sign_signers').insert(rows), 'signataires'); },
   async updateSigner(id, patch) { must(await admin.from('sign_signers').update(patch).eq('id', id), 'signataire'); },
+  async takeAttempt(id, seen) {
+    const rows = must(await admin.from('sign_signers').update({ otp_attempts: seen + 1 }).eq('id', id).eq('otp_attempts', seen).is('signed_at', null).select('id'), 'signataire');
+    return rows.length === 1;
+  },
+  async reserveMails(userId, count, max) {
+    return must(await admin.rpc('iz_take_mail_quota', { p_user: userId, p_kind: 'signature', p_count: count, p_max: max }), 'plafond d’envoi') === true;
+  },
   async signers(requestId) { return must(await admin.from('sign_signers').select('*').eq('request_id', requestId), 'signataires') as SignerRow[]; },
   async signerByToken(hash) { return must(await admin.from('sign_signers').select('*').eq('token_hash', hash).maybeSingle(), 'signataire') as SignerRow | null; },
   async signer(id) { return must(await admin.from('sign_signers').select('*').eq('id', id).maybeSingle(), 'signataire') as SignerRow | null; },

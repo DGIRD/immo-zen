@@ -2254,6 +2254,58 @@ async function main() {
     await page.getByRole('button', { name: 'Retirer l’autorisation' }).waitFor();
   });
 
+  await step('double authentification : activation, code à l’entrée de l’administration, suspension, réactivation, retrait', async () => {
+    const code = page.getByLabel('Code à 6 chiffres');
+    const lock = () => page.evaluate(() => sessionStorage.removeItem('immozen:demo:mfa-session'));
+    await page.goto(url + '#/admin');
+    await page.getByText('L’administration n’est protégée que par votre mot de passe.').waitFor();
+    await page.getByRole('link', { name: 'Activer la double authentification' }).click();
+    await page.getByRole('heading', { name: /Double authentification/ }).getByText('Non activée').waitFor();
+    await page.getByRole('button', { name: 'Activer', exact: true }).click();
+    await page.getByRole('button', { name: 'Afficher le code QR' }).click();
+    await page.getByAltText('Code QR à scanner avec l’application de codes').waitFor();
+    await page.screenshot({ path: join(out, '70-securite-activation.png') });
+    await code.fill('000 000');
+    await page.getByRole('button', { name: 'Enregistrer cet appareil' }).click();
+    await page.getByText(/Code incorrect ou expiré/).waitFor();
+    await code.fill('123 456');
+    await page.getByRole('button', { name: 'Enregistrer cet appareil' }).click();
+    await page.getByText('Double authentification activée.').waitFor();
+    await page.getByText('Un seul appareil', { exact: false }).waitFor();
+    await page.screenshot({ path: join(out, '71-securite-active.png'), fullPage: true });
+    // nouvelle session : code demandé, aucune donnée affichée avant
+    await lock();
+    await page.goto(url + '#/admin?onglet=comptes');
+    await page.getByRole('heading', { name: 'Code de vérification' }).waitFor();
+    assert.equal(await page.getByRole('tab', { name: 'Clients' }).count(), 0, 'administration masquée avant le code');
+    await page.screenshot({ path: join(out, '72-administration-code.png'), fullPage: true });
+    await code.fill('123456');
+    await page.getByRole('button', { name: 'Continuer' }).click();
+    await page.getByRole('tab', { name: 'Clients' }).waitFor();
+    // suspension depuis Mon compte : code exigé, puis administration ouverte sans code
+    await page.goto(url + '#/compte');
+    await page.getByRole('tab', { name: 'Sécurité' }).click();
+    await page.getByRole('button', { name: 'Suspendre', exact: true }).click();
+    await page.screenshot({ path: join(out, '73-securite-suspendre.png') });
+    await code.fill('123456');
+    await page.locator('dialog[open]').getByRole('button', { name: 'Suspendre', exact: true }).click();
+    await page.getByText('Double authentification suspendue.').waitFor();
+    await page.screenshot({ path: join(out, '74-securite-suspendue.png'), fullPage: true });
+    await lock();
+    await page.goto(url + '#/admin');
+    await page.getByText(/Double authentification suspendue depuis/).waitFor();
+    await page.getByRole('link', { name: 'La réactiver' }).click();
+    await page.getByRole('button', { name: 'Réactiver' }).click();
+    await page.getByText('Double authentification réactivée.').waitFor();
+    await page.goto(url + '#/admin');
+    await page.getByRole('heading', { name: 'Code de vérification' }).waitFor();
+    await page.goto(url + '#/compte/securite');
+    await page.getByRole('button', { name: 'Retirer' }).click();
+    await code.fill('123456');
+    await page.locator('dialog[open]').getByRole('button', { name: 'Retirer' }).click();
+    await page.getByRole('heading', { name: /Double authentification/ }).getByText('Non activée').waitFor();
+  });
+
   await step('administration : données de marché (Carte des loyers, plafonds, barème, taux d’usure, réglages)', async () => {
     await page.goto(url + '#/abonnement');
     await page.locator('.account-toggle').click();

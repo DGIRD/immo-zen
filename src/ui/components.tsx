@@ -364,8 +364,14 @@ export function KeyValue({ items }: { items: [string, ReactNode][] }) {
 }
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, string][]; value: T; onChange: (t: T) => void }) {
+  const bar = useRef<HTMLDivElement>(null);
+  // téléphone : l'onglet ouvert reste visible dans la barre qui défile
+  useEffect(() => {
+    const b = bar.current, t = b?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (b && t && b.scrollWidth > b.clientWidth) b.scrollLeft = t.offsetLeft - b.offsetLeft - (b.clientWidth - t.offsetWidth) / 2;
+  }, [value]);
   return (
-    <div className="tabs" role="tablist">
+    <div className="tabs" role="tablist" ref={bar}>
       {tabs.map(([k, l]) => (
         <button key={k} type="button" role="tab" aria-selected={value === k} className={value === k ? 'active' : ''} onClick={() => onChange(k)}>{l}</button>
       ))}

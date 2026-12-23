@@ -238,3 +238,41 @@ test('document signé par le seul titulaire du compte : scellé aussitôt', asyn
   assert.equal(c.finalized, true);
   assert.equal(store.read().requests[0]!.status, 'signe');
 });
+
+test('code de signature : essais simultanés décomptés, cinq au plus', async () => {
+  const clock = { t: Date.parse('2026-12-13T10:00:00Z') };
+  const { store, esign, pdf, boxes, mails } = await setup(clock);
+  const c = await esign.create('u1', meta, { lease_id: 'l1', title: 'Bail', file_name: 'b.pdf', landlord_name: 'Paul', pdf, boxes, landlord: { email: 'p@x.fr', box: 0 }, tenants: [{ tenant_id: null, name: 'Léa', email: 'lea@example.test', box: 1 }] });
+  const token = c.links[0]!.url.split('jeton=')[1]!;
+  await esign.sendCode(token, meta);
+  const good = mails.at(-1)!.text.match(/\b\d{6}\b/)![0];
+  const wrong = good === '000000' ? '000001' : '000000';
+  const attempt = (code: string) => esign.sign(token, meta, { code, image: PNG, consent: true });
+  // vingt demandes lancées ensemble : au plus cinq codes comparés
+  await Promise.allSettled(Array.from({ length: 20 }, () => attempt(wrong)));
+  const checked = async () => (await store.events(c.id)).filter((e) => e.event === 'code_errone').length;
+  assert.ok((await checked()) <= 5 && (await checked()) >= 1);
+  assert.equal((await store.signer(c.links[0]!.signer_id))!.otp_attempts, await checked(), 'chaque code comparé est décompté');
+  while ((await checked()) < 5) await assert.rejects(attempt(wrong), /Code incorrect/);
+  await assert.rejects(attempt(good), /Trop d’essais/);
+});
+
+test('demandes de signature : plafond quotidien par compte, vérifié avant tout envoi', async () => {
+  const clock = { t: Date.parse('2026-12-13T10:00:00Z') };
+  const { store, pdf, boxes } = await setup(clock);
+  const mails: MailMessage[] = [];
+  const asked: number[] = [];
+  let left = 1;
+  const limited = { ...store, async reserveMails(_u: string, n: number) { asked.push(n); if (n > left) return false; left -= n; return true; } };
+  const esign = createEsign({ store: limited, pdfLib, appUrl: 'https://immo-zen.fr/app/', mail: async (m) => { mails.push(m); }, now: () => new Date(clock.t) });
+  const input = (n: number) => ({ lease_id: 'l1', title: 'Bail', file_name: 'b.pdf', landlord_name: 'Paul', pdf, boxes, landlord: { email: 'p@x.fr', box: 0 },
+    tenants: Array.from({ length: n }, (_, i) => ({ tenant_id: null, name: `L${i}`, email: `l${i}@example.test`, box: i + 1 })) });
+  await assert.rejects(esign.create('u1', meta, input(2)), /Limite de 40 demandes de signature par jour/);
+  assert.equal(mails.length, 0);
+  assert.equal(await store.openRequestForLease('u1', 'l1'), null, 'aucune procédure créée');
+  const c = await esign.create('u1', meta, input(1));
+  assert.equal(mails.length, 1);
+  clock.t += 120_000;
+  await assert.rejects(esign.remind('u1', meta, c.links[0]!.signer_id), /Limite de 40/);
+  assert.deepEqual(asked, [2, 1, 1]);
+});

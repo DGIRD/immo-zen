@@ -62,6 +62,10 @@ export interface EsignStore {
   request(id: string): Promise<SignRequestRow | null>;
   insertSigners(rows: SignerRow[]): Promise<void>;
   updateSigner(id: string, patch: Partial<SignerRow>): Promise<void>;
+  /** Décompte un essai de code avant sa vérification ; false si un autre essai est passé entre-temps (`seen` : essais déjà lus). */
+  takeAttempt(id: string, seen: number): Promise<boolean>;
+  /** Réserve l'envoi de `count` demandes de signature pour aujourd'hui ; false si le plafond quotidien du compte serait dépassé. */
+  reserveMails(userId: string, count: number, max: number): Promise<boolean>;
   signers(requestId: string): Promise<SignerRow[]>;
   signerByToken(tokenHash: string): Promise<SignerRow | null>;
   signer(id: string): Promise<SignerRow | null>;
@@ -112,6 +116,8 @@ export const OTP_MINUTES = 10;
 export const OTP_MAX_ATTEMPTS = 5;
 export const OTP_MAX_PER_HOUR = 5;
 export const MAX_TENANTS = 6;
+/** Demandes de signature et rappels envoyés par compte et par jour. */
+export const MAX_MAILS_PER_DAY = 40;
 export const LANDLORD_CONSENT = 'Le bailleur a relu le bail et le signe électroniquement avec la signature enregistrée dans son compte Immo-Zen.';
 export const TENANT_CONSENT = 'J’ai lu l’intégralité du bail et j’accepte de le signer électroniquement. Je reconnais que ma signature électronique a la même valeur que ma signature manuscrite.';
 export const SIGNER_CONSENT = 'J’ai lu l’intégralité du document et j’accepte de le signer électroniquement. Je reconnais que ma signature électronique a la même valeur que ma signature manuscrite.';
@@ -177,6 +183,11 @@ export function createEsign(deps: EsignDeps) {
     const text = mailText(body);
     await deps.mail({ to: [to], subject, text, ...(deps.html ? { html: deps.html(subject, text) } : {}), attachments });
     return true;
+  }
+
+  async function reserve(userId: string, count: number) {
+    if (!deps.mail || !count) return;
+    if (!(await store.reserveMails(userId, count, MAX_MAILS_PER_DAY))) throw new EsignError(`Limite de ${MAX_MAILS_PER_DAY} demandes de signature par jour atteinte : réessayez demain.`, 429);
   }
 
   /** Procédure expirée : marquée au passage (lecture par le signataire ou le bailleur). */
@@ -288,6 +299,7 @@ export function createEsign(deps: EsignDeps) {
       if (new Set(used).size !== used.length || used.some((b) => !Number.isInteger(b) || !input.boxes[b])) throw new EsignError('Cadres de signature du document incohérents.');
       if (input.boxes.length > 12 || input.boxes.some((b) => ![b.page, b.x, b.y, b.width, b.height].every((n) => Number.isFinite(n)) || b.width < 60 || b.height < 40)) throw new EsignError('Cadres de signature du document invalides.');
 
+      await reserve(userId, input.tenants.length);
       const id = crypto.randomUUID();
       const created = iso();
       const r: SignRequestRow = {
@@ -354,6 +366,7 @@ export function createEsign(deps: EsignDeps) {
       if (new Set(used).size !== used.length || used.some((b) => !Number.isInteger(b) || !input.boxes[b]) || used.length !== input.boxes.length) throw new EsignError('Cadres de signature du document incohérents.');
       if (input.boxes.length > 12 || input.boxes.some((b) => ![b.page, b.x, b.y, b.width, b.height].every((n) => Number.isFinite(n)) || b.width < 60 || b.height < 40)) throw new EsignError('Cadres de signature du document invalides.');
 
+      await reserve(userId, input.signers.length);
       const id = crypto.randomUUID();
       const created = iso();
       const r: SignRequestRow = {
@@ -395,6 +408,7 @@ export function createEsign(deps: EsignDeps) {
       const r = await refresh((await store.request(s.request_id))!);
       if (r.status !== 'en_cours') throw new EsignError('La procédure n’est plus en cours.', 409);
       if (s.invited_at && now().getTime() - Date.parse(s.invited_at) < 60_000) throw new EsignError('Un lien vient d’être envoyé : patientez une minute.', 429);
+      await reserve(userId, 1);
       return invite(r, s, meta, 'relance');
     },
 
@@ -464,9 +478,10 @@ export function createEsign(deps: EsignDeps) {
       if (!s.otp_hash || !s.otp_expires_at) throw new EsignError('Demandez d’abord le code de signature.');
       if (Date.parse(s.otp_expires_at) < now().getTime()) throw new EsignError('Code expiré : demandez un nouveau code.');
       if (s.otp_attempts >= OTP_MAX_ATTEMPTS) throw new EsignError('Trop d’essais : demandez un nouveau code.', 429);
+      // essai décompté avant la vérification : des demandes simultanées ne donnent pas d'essais en plus
+      if (!(await store.takeAttempt(s.id, s.otp_attempts))) throw new EsignError('Une autre vérification est en cours : réessayez.', 429);
       const code = String(input.code ?? '').replace(/\s/g, '');
       if (!/^\d{6}$/.test(code) || (await otpHash(s.id, code)) !== s.otp_hash) {
-        await store.updateSigner(s.id, { otp_attempts: s.otp_attempts + 1 });
         await event(r, 'code_errone', meta, s.id);
         throw new EsignError(s.otp_attempts + 1 >= OTP_MAX_ATTEMPTS ? 'Code incorrect. Trop d’essais : demandez un nouveau code.' : 'Code incorrect.');
       }
