@@ -57,6 +57,7 @@ Immo-Zen lit les données de la page, puis, si des informations clés manquent, 
 Certains portails (SeLoger, Leboncoin…) refusent la lecture par le serveur. Avec l'**extension Immo-Zen** pour Chrome et Edge (voir docs/EXTENSION.md), coller le lien suffit : l'annonce est ouverte et lue dans votre navigateur, puis l'onglet se referme. Si le portail demande une vérification, l'onglet s'affiche pour que vous la fassiez. Sans l'extension, deux solutions :
 - sur ordinateur, le **favori « Envoyer à Immo-Zen »** (à glisser une fois dans la barre de favoris depuis « Ajouter depuis une annonce ») : sur la page d'une annonce, un clic ouvre Immo-Zen avec une nouvelle fiche remplie. La page est lue par votre navigateur, telle que vous la voyez ;
 - partout, **« ou coller le texte, ou déposer une capture »** : collez le texte de la page (Ctrl+A puis Ctrl+C) ou déposez jusqu'à 4 captures d'écran de l'annonce (prix, surface, pièces visibles). Immo-Zen les lit et remplit la fiche. Sur téléphone, c'est le chemin le plus simple : capture d'écran de l'annonce, puis « Ajouter depuis une capture d'écran ».
+- avec l'application Android, **« Partager » › Immo-Zen** depuis l'annonce (appli d'annonces ou navigateur) ou depuis la galerie (une ou plusieurs captures) : une nouvelle fiche s'ouvre et se remplit seule. Si le site refuse la lecture du lien partagé, partagez plutôt des captures de l'annonce.
 
 ## Passer un bien en « Acquis »
 

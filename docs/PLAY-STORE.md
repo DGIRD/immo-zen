@@ -13,6 +13,16 @@ met à jour l'application Android, sans nouvelle version sur le Play Store.
 | Mode Android de l'application web (achats masqués) | `src/domain/androidApp.ts` |
 | Page publique de suppression du compte | `site/suppression-compte.html` |
 
+## « Partager » › Immo-Zen (annonces)
+
+Depuis une appli d'annonces, Chrome ou la galerie, « Partager » › Immo-Zen envoie le lien, le texte ou jusqu'à 8
+captures d'écran (4 sont lues) à `https://immo-zen.fr/app/partage` (`shareTarget` dans `android/twa-manifest.json`,
+`share_target` dans `public/manifest.webmanifest`). Le service worker reçoit cet envoi (POST), le range dans le cache
+`immozen-partage` et ouvre `#/bien/nouveau?depuis=partage` ; la fiche le lit (`src/domain/sharedListing.ts`) :
+captures lues par l'IA, sinon lien, sinon texte. Le service worker doit être installé : l'application doit avoir été
+ouverte une fois. **Ce réglage est dans la coque Android : il faut une nouvelle version sur le Play Store** (workflow
+« Application Android » puis envoi du .aab) ; les versions 1.0.0 n'apparaissent pas dans le menu « Partager ».
+
 ## Paiements : pas d'achat dans l'application Android
 
 Les règles de Google Play interdisent de vendre un abonnement numérique dans l'application autrement que par la

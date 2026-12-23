@@ -8,7 +8,8 @@ import { Button, Checkbox, Help } from './components.tsx';
 import { BookmarkletHelp } from './ListingAddDialog.tsx';
 import { extensionVersion, readViaExtension } from '../domain/extensionBridge.ts';
 import { base64, shrinkImage } from '../pages/rental/receiptRead.ts';
-import { LISTING_MAX_IMAGES, type ListingImage } from '../../supabase/functions/_shared/listing.ts';
+import { emptyListing, LISTING_MAX_IMAGES, type ListingImage } from '../../supabase/functions/_shared/listing.ts';
+import { firstUrl, takeSharedListing } from '../domain/sharedListing.ts';
 
 /** Caractéristiques proposées au remplissage, dans l'ordre d'affichage. */
 export const LISTING_APPLY_FIELDS: [ListingField, string][] = [
@@ -57,7 +58,7 @@ export function ListingImport({ url, current, onApply, auto }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // ouverte d'emblée depuis « Ajouter depuis une capture d'écran » (téléphone)
-  const [paste, setPaste] = useState(() => readQueryOnce('depuis') === 'capture');
+  const [paste, setPaste] = useState(() => readQueryOnce('depuis') === 'capture' || readQueryOnce('depuis') === 'partage');
   const shotsRef = useRef<HTMLDivElement>(null);
   // ouverte pour une capture : la zone de dépôt est amenée à l'écran
   useEffect(() => {
@@ -153,10 +154,10 @@ export function ListingImport({ url, current, onApply, auto }: {
   /** Ajoute des captures (fichiers choisis, déposés ou collés) : réduites à 2 000 px en JPEG avant l'envoi. */
   async function addShots(files: File[]) {
     const imgs = files.filter((f) => f.type.startsWith('image/'));
-    if (!imgs.length) return;
+    if (!imgs.length) return [];
     setError(null);
     const room = LISTING_MAX_IMAGES - shots.length;
-    if (room <= 0) { setError(`${LISTING_MAX_IMAGES} captures au plus.`); return; }
+    if (room <= 0) { setError(`${LISTING_MAX_IMAGES} captures au plus.`); return []; }
     const added: typeof shots = [];
     for (const f of imgs.slice(0, room)) {
       const small = await shrinkImage(f);
@@ -164,8 +165,71 @@ export function ListingImport({ url, current, onApply, auto }: {
       added.push({ name: f.name || 'capture', img: { media_type: 'image/jpeg', data: await base64(small) }, preview: URL.createObjectURL(small) });
     }
     setShots((s) => [...s, ...added].slice(0, LISTING_MAX_IMAGES));
+    return added;
   }
   useEffect(() => () => { for (const s of shots) URL.revokeObjectURL(s.preview); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Captures lues par la lecture assistée (avec le texte s'il y en a) ; null et message si rien n'est lu. */
+  async function readShots(images: ListingImage[], withText: string): Promise<ListingData | null> {
+    try {
+      const r = await store.repo.platform.readListing({ images, ...(withText.trim() ? { text: withText.slice(0, 50_000) } : {}) });
+      const local = withText.trim() ? parseListing({ text: withText }) : null;
+      const l = local ? mergeListing(local, r.listing, 'lecture assistée') : r.listing;
+      if (nothing(l)) { setError('Aucune caractéristique reconnue sur la capture. Essayez une capture plus nette, montrant le prix et la surface.'); return null; }
+      return l;
+    } catch (e) {
+      setError(e instanceof FunctionUnavailable ? 'La lecture des captures n’est pas disponible ici : collez le texte de l’annonce.' : e instanceof Error ? e.message : String(e));
+      return null;
+    }
+  }
+
+  /** Nouvelle fiche : valeurs trouvées reprises sans attendre (champs vides et type) ; fiche existante : proposées. */
+  function applyOrShow(l: ListingData, finalUrl: string | null, assisted: boolean) {
+    const fields = [...new Set([...defaults(l), ...(l.property_type ? ['property_type' as const] : [])])];
+    if (location.hash.startsWith('#/bien/nouveau') && fields.length) { onApply(l, fields, finalUrl); setPaste(false); setText(''); }
+    else show(l, finalUrl, assisted);
+  }
+
+  // annonce reçue par « Partager » (Android) : captures lues par l'IA, sinon lien, sinon texte
+  const shareStarted = useRef(false);
+  useEffect(() => {
+    if (readQueryOnce('depuis') !== 'partage' || shareStarted.current) return;
+    shareStarted.current = true;
+    void (async () => {
+      const sh = await takeSharedListing();
+      if (!sh) return;
+      setBusy(true); setError(null);
+      try {
+        const words = [sh.title, sh.text].filter((t) => t && t !== sh.url).join('\n').trim();
+        const link = firstUrl(sh.url, sh.text, sh.title);
+        if (sh.files.length) {
+          const added = await addShots(sh.files);
+          if (sh.files.length > LISTING_MAX_IMAGES) setError(`Seules les ${LISTING_MAX_IMAGES} premières captures sont lues.`);
+          if (!added.length) return;
+          const l = await readShots(added.map((a) => a.img), words);
+          if (l) { applyOrShow(l, link, true); setShots([]); }
+          return;
+        }
+        if (link) {
+          try {
+            const r = await readLink(link);
+            if (nothing(r.l)) throw new Error(NOTHING_MSG);
+            applyOrShow(r.l, r.url, r.assisted);
+          } catch (e) {
+            onApply(emptyListing(), [], link); // le lien est gardé sur la fiche
+            if (words.replace(link, '').trim().length > 40) { const a = await analyse({ text: words }); if (!nothing(a.l)) { applyOrShow(a.l, link, a.assisted); return; } }
+            const msg = e instanceof Error ? e.message : String(e);
+            setError(/refuse la lecture automatique/.test(msg)
+              ? 'Le site de l’annonce refuse la lecture du lien. Sur l’annonce, faites une ou plusieurs captures d’écran (prix, surface, pièces, DPE), puis « Partager » › Immo-Zen : la fiche se remplit.'
+              : msg);
+          }
+          return;
+        }
+        if (words) { setText(words); const a = await analyse({ text: words }); if (nothing(a.l)) setError(NOTHING_MSG); else applyOrShow(a.l, null, a.assisted); }
+      } finally { setBusy(false); }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function readText() {
     setError(null); setFound(null);
@@ -173,16 +237,8 @@ export function ListingImport({ url, current, onApply, auto }: {
     setBusy(true);
     try {
       if (shots.length) {
-        // captures : lues par la lecture assistée (avec le texte collé s'il y en a)
-        try {
-          const r = await store.repo.platform.readListing({ images: shots.map((s) => s.img), ...(text.trim() ? { text: text.slice(0, 50_000) } : {}) });
-          const local = text.trim() ? parseListing({ text }) : null;
-          const l = local ? mergeListing(local, r.listing, 'lecture assistée') : r.listing;
-          if (nothing(l)) { setError('Aucune caractéristique reconnue sur la capture. Essayez une capture plus nette, montrant le prix et la surface.'); return; }
-          show(l, null, true);
-        } catch (e) {
-          setError(e instanceof FunctionUnavailable ? 'La lecture des captures n’est pas disponible ici : collez le texte de l’annonce.' : e instanceof Error ? e.message : String(e));
-        }
+        const l = await readShots(shots.map((s) => s.img), text);
+        if (l) show(l, null, true);
         return;
       }
       const { l, assisted } = await analyse({ text });
