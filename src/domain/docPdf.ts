@@ -29,6 +29,13 @@ export interface PdfDoc {
 
 const W = 595.28, H = 841.89;
 
+/** Espace insécable provisoire : un nombre n'est jamais séparé de ses milliers ni de son unité en fin de ligne. */
+const NB = '\u0001';
+const glueNumbers = (s: string): string => s
+  .replace(/(?<![\d.,])\d{1,3}(?: \d{3})+(?!\d)/g, (m) => m.replace(/ /g, NB))
+  .replace(/(\d) (?=(?:euros?|€|%|ans|mois|parts?|m²)(?![\p{L}\d]))/gu, `$1${NB}`)
+  .replace(/(n°) (?=\d)/g, `$1${NB}`);
+
 /**
  * Paraphe d'une partie : initiales du prénom et du nom (« M. Jean MARTIN » → « J.M. ») ; pour une société, celles
  * de son représentant (« DG HOLDING, représentée par M. David GIRARDEAU, président » → « D.G. »).
@@ -58,9 +65,14 @@ export async function buildDocPdf(lib: PdfLib, doc: PdfDoc): Promise<Uint8Array>
 
   const wrap = (text: string, f: typeof font, size: number, width: number): string[] => {
     const out: string[] = [];
-    for (const para of pdfSafe(text).split('\n')) {
+    for (const para of glueNumbers(pdfSafe(text)).split('\n')) {
       let line = '';
-      for (const word of para.split(/\s+/).filter(Boolean)) {
+      // groupe trop long pour la colonne : on revient aux espaces ordinaires
+      const words = para.split(/\s+/).filter(Boolean).flatMap((w) => {
+        const plain = w.replaceAll(NB, ' ');
+        return plain !== w && f.widthOfTextAtSize(plain, size) > width ? w.split(NB) : [plain];
+      });
+      for (const word of words) {
         const test = line ? `${line} ${word}` : word;
         if (f.widthOfTextAtSize(test, size) <= width) { line = test; continue; }
         if (line) out.push(line);
@@ -101,9 +113,28 @@ export async function buildDocPdf(lib: PdfLib, doc: PdfDoc): Promise<Uint8Array>
     }
   };
 
+  /** Mentions imprimées sous une rangée de deux cadres de signature, et leur hauteur. */
+  const signMentions = (b: Extract<PdfBlock, { t: 'sign' }>, i: number) => {
+    const bw = (W - 2 * M - 20) / 2;
+    const ment = b.parties.slice(i, i + 2).map((_, j) => (b.mentions?.[i + j] ? wrap(b.mentions[i + j]!, bold, 8.5, bw) : []));
+    return { ment, extra: Math.max(0, ...ment.map((m) => m.length)) * 11 };
+  };
+  /** Hauteur du titre, du texte et de la première rangée de cadres d'une section de signature (0 si le texte est long). */
+  const signHeight = (s: PdfSection): number => {
+    let h = A ? 39 : 24;
+    for (const b of s.blocks) {
+      if (b.t === 'sign') { h += 90 + signMentions(b, 0).extra; return h < H / 2 ? h : 0; }
+      if (b.t === 'signdate') h += lh + after;
+      else if (b.t === 'p') h += wrap(b.text, font, fs, W - 2 * M).length * lh + after;
+      else return 0;
+    }
+    return 0;
+  };
+
   for (const s of doc.sections) {
     if (s.newPage && y < H - M - 1) { page = pdf.addPage([W, H]); y = H - M; }
-    need(A ? 60 : 40);
+    // « Fait à …, le » reste sur la même page que les premiers cadres de signature
+    need(Math.max(A ? 60 : 40, signHeight(s)));
     y -= A ? 14 : 6;
     text(pdfSafe(s.title), M, A ? 12 : 11, bold);
     y -= A ? 7 : 5;
@@ -173,8 +204,7 @@ export async function buildDocPdf(lib: PdfLib, doc: PdfDoc): Promise<Uint8Array>
         const bw = (W - 2 * M - 20) / 2;
         for (let i = 0; i < b.parties.length; i += 2) {
           // mention imprimée en gras sous le cadre (« Bon pour acceptation… »)
-          const ment = b.parties.slice(i, i + 2).map((_, j) => (b.mentions?.[i + j] ? wrap(b.mentions[i + j]!, bold, 8.5, bw) : []));
-          const extra = Math.max(0, ...ment.map((m) => m.length)) * 11;
+          const { ment, extra } = signMentions(b, i);
           need(90 + extra);
           for (const [j, who] of b.parties.slice(i, i + 2).entries()) {
             const x = M + j * (bw + 20);
