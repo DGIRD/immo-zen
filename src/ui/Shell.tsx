@@ -53,7 +53,7 @@ export const ADD_ACTIONS: [string, string, string][] = [
   ['Ticket ou facture à scanner', '/depenses?ajout=justificatif', 'Photo ou PDF lus automatiquement, plusieurs à la fois'],
   ['Relevé bancaire', '/depenses?ajout=releve', 'Dépenses et loyers du relevé, en une fois'],
   ['Bien détenu', '/bien/nouveau?mode=owned', 'Un logement que vous possédez'],
-  ['Bien en prospection', '/bien/nouveau', 'Une annonce à étudier'],
+  ['Projet d’achat', '/bien/nouveau', 'Une annonce à étudier'],
   ['Bail et locataire', '/baux/nouveau', 'Nouveau locataire dans un bien'],
   ['Document', '/documents?ajout=document', 'Justificatif, diagnostic, contrat…'],
   ['Contact', '/contacts/nouveau', 'Agence, artisan, notaire…'],
@@ -100,7 +100,7 @@ export function AccountMenu() {
   const go = (to: string) => { setOpen(false); navigate(to); };
   return (
     <div className="menu account-menu" ref={ref}>
-      <button type="button" className="account-toggle" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} title={`Mon compte, paramètres (${email})`}>
+      <button type="button" className="account-toggle" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} title={`Mon compte, contacts, paramètres (${email})`}>
         <span className={`avatar sync-${sync.state}`} aria-hidden="true">{initial}</span>
         <span className="account-email">{label}</span><span className="account-caret" aria-hidden="true">▾</span>
         <span className="sr-only">Mon compte</span>
@@ -114,6 +114,7 @@ export function AccountMenu() {
           </div>
           <button type="button" role="menuitem" onClick={() => go('/compte')}>Mon compte</button>
           <button type="button" role="menuitem" onClick={() => go('/abonnement')}>Abonnement</button>
+          <button type="button" role="menuitem" onClick={() => go('/contacts')}>Contacts</button>
           <button type="button" role="menuitem" onClick={() => go('/parametres')}>Paramètres</button>
           {isAdmin && <button type="button" role="menuitem" onClick={() => go('/admin')}>Administration</button>}
           <div className="account-theme" role="group" aria-label="Thème">
@@ -169,8 +170,8 @@ export function HistoryMenu() {
 /** Barre du bas (téléphone) : les menus, rubrique active d'après la page. */
 const TABS: [string, string, string, ReactNode][] = [
   ['accueil', 'Accueil', '/', <path key="h" d="M4 11 12 4l8 7M6 9.5V20h12V9.5" />],
-  ['prospection', 'Prospection', '/prospection', <path key="a" d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />],
   ['biens', 'Mes biens', '/biens', <path key="b" d="M4 20V9l8-5 8 5v11M9 20v-6h6v6" />],
+  ['locataires', 'Locataires', '/locataires', <path key="l" d="M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.3 3.3 0 0 1 0 6.3M18 14.2a6 6 0 0 1 3.5 5.8" />],
   ['loyers', 'Loyers', '/loyers', <path key="c" d="M4 7h16v10H4zM4 10h16M8 14h3" />],
   ['impots', 'Impôts', '/declaration', <path key="d" d="M7 4h10v16l-2.5-1.5L12 20l-2.5-1.5L7 20zM9.5 9h5M9.5 12.5h5" />],
 ];
@@ -221,7 +222,7 @@ export function useSearchIndex(): Hit[] {
       return (links.find((lt) => !lt.left_on) ?? links[0])?.lease_id;
     };
     const hits: Hit[] = [];
-    for (const p of data.properties) hits.push({ kind: p.status === 'acquis' ? 'Bien' : 'Prospection', label: p.title, detail: [p.address, p.city].filter(Boolean).join(', '), to: `/bien/${p.id}` });
+    for (const p of data.properties) hits.push({ kind: p.status === 'acquis' ? 'Bien' : 'Projet d’achat', label: p.title, detail: [p.address, p.city].filter(Boolean).join(', '), to: `/bien/${p.id}` });
     for (const t of data.tenants) {
       const lid = leaseOf(t.id);
       const l = data.leases.find((x) => x.id === lid);

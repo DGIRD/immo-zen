@@ -42,7 +42,7 @@ test('Découverte : biens détenus et prospection', () => {
   assert.match(planViolation(decouverte, data, { table: 'properties', rows: [{ status: 'acquis' }] })!, /1 bien détenu au plus/);
   assert.match(planViolation(decouverte, data, { table: 'properties', current: data.properties[1]!, patch: { status: 'acquis' } })!, /1 bien détenu/, 'passage à Acquis');
   assert.equal(planViolation(decouverte, data, { table: 'properties', rows: [{ status: 'repere' }] }), null, '5e bien en prospection');
-  assert.match(planViolation(decouverte, data, { table: 'properties', rows: [{ status: 'repere' }, { status: 'visite' }] })!, /5 biens en prospection/, 'import de 2 biens');
+  assert.match(planViolation(decouverte, data, { table: 'properties', rows: [{ status: 'repere' }, { status: 'visite' }] })!, /5 projets d’achat/, 'import de 2 biens');
   assert.equal(planViolation(decouverte, data, { table: 'properties', current: data.properties[0]!, patch: { title: 'Renommé' } }), null, 'bien existant modifiable');
   assert.equal(planViolation(decouverte, data, { table: 'properties', current: data.properties[1]!, patch: { status: 'visite' } }), null, 'changement de statut dans la prospection');
   assert.equal(planViolation(essentiel, data, { table: 'properties', rows: [{ status: 'acquis' }] }), null, 'Essentiel : 2e bien détenu');

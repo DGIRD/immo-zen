@@ -125,7 +125,7 @@ export function App() {
   else {
     const item = NAV.find((n) => n.path === `/${a}`);
     if (item?.plannedLot) { active = item.key; page = <ComingSoonPage item={item} />; }
-    else page = <EmptyState title="Page introuvable" action={<Button onClick={() => navigate('/')}>Tableau de bord</Button>} />;
+    else page = <EmptyState title="Page introuvable" action={<Button onClick={() => navigate('/')}>Retour à l’accueil</Button>} />;
   }
 
   return <Layout active={active}>{page}</Layout>;

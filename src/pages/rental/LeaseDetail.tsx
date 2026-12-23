@@ -54,7 +54,7 @@ export function LeaseDetailPage({ id }: { id: string }) {
     <>
       <p className="crumbs"><a href={href('/baux')}>Locataires et baux</a>{property && <>, <a href={href(`/bien/${property.id}`)}>{property.title}</a></>}</p>
       <PageHeader title={`Bail ${property?.title ?? ''}${lease.label ? ` – ${lease.label}` : ''}`}
-        subtitle={<>{names || 'Aucun titulaire'}, location {lease.furnished ? 'meublée' : 'vide'} du {date(lease.start_date)}{lease.end_date ? ` au ${date(lease.end_date)}` : ', sans date de fin'}</>}
+        subtitle={<>{names || 'Aucun locataire'}, location {lease.furnished ? 'meublée' : 'vide'} du {date(lease.start_date)}{lease.end_date ? ` au ${date(lease.end_date)}` : ', sans date de fin'}</>}
         actions={<>
           <Button onClick={() => navigate(`/baux/${lease.id}/modifier`)}>Modifier</Button>
           <Button onClick={() => navigate(`/baux/${lease.id}/contrat`)}>Contrat de bail</Button>
@@ -75,7 +75,7 @@ export function LeaseDetailPage({ id }: { id: string }) {
       <RentRevision leaseId={lease.id} />
 
       <Tabs tabs={[['loyers', `Loyers et paiements (${new Set(charges.filter((v) => v.charge.kind === 'loyer').map((v) => v.charge.period_start.slice(0, 7))).size} mois, ${plural(payments.length, 'paiement')})`],
-        ['relances', `Relances${drafts ? ` (${drafts} à valider)` : ''}`], ['depot', 'Dépôt de garantie'], ['titulaires', `Titulaires (${titulaires.length})`], ['documents', 'Documents']]} value={tab} onChange={setTab} />
+        ['relances', `Relances${drafts ? ` (${drafts} à valider)` : ''}`], ['depot', 'Dépôt de garantie'], ['titulaires', `Locataires (${titulaires.length})`], ['documents', 'Documents']]} value={tab} onChange={setTab} />
 
       {tab === 'loyers' && (
         <Section title="Loyers et paiements" actions={<Button size="sm" onClick={() => setChargeForm(true)}>Ajouter une somme due</Button>}>
@@ -316,7 +316,7 @@ function Holders({ leaseId }: { leaseId: string }) {
   const access = useTenantAccess();
   const insurance = useInsurance();
   return (
-    <Section title="Titulaires du bail" actions={<Button size="sm" onClick={() => navigate(`/baux/${leaseId}/modifier`)}>Ajouter ou retirer</Button>}>
+    <Section title="Locataires du bail" actions={<Button size="sm" onClick={() => navigate(`/baux/${leaseId}/modifier`)}>Ajouter ou retirer</Button>}>
       <Help>Départ d’un colocataire : indiquez sa date de départ ; il reste dans l’historique et n’apparaît plus sur les quittances suivantes. Espace locataire : chaque titulaire invité consulte en ligne ses quittances et les documents partagés.</Help>
       <Help label="Assurance habitation">Assurance habitation : le locataire doit en justifier à l’entrée puis chaque année (loi du 6 juillet 1989, art. 7). « Demander l’attestation » lui envoie un lien de dépôt sans compte ; l’attestation se range dans les documents du bail, avec rappels automatiques tant qu’elle n’est pas déposée.</Help>
       <ul className="tasks">

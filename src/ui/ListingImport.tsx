@@ -10,7 +10,7 @@ import { extensionVersion, readViaExtension } from '../domain/extensionBridge.ts
 
 /** Caractéristiques proposées au remplissage, dans l'ordre d'affichage. */
 export const LISTING_APPLY_FIELDS: [ListingField, string][] = [
-  ['title', 'Titre'], ['property_type', 'Type'], ['price', 'Prix de présentation FAI'], ['surface', 'Surface'], ['rooms', 'Pièces'],
+  ['title', 'Titre'], ['property_type', 'Type'], ['price', 'Prix affiché, frais d’agence inclus'], ['surface', 'Surface'], ['rooms', 'Pièces'],
   ['address', 'Adresse'], ['zip', 'Code postal'], ['city', 'Ville'], ['dpe', 'DPE'], ['copro_charges_annual', 'Charges de copropriété'],
   ['property_tax_annual', 'Taxe foncière'], ['agency_fees', 'Honoraires d’agence (acquéreur)'], ['bedrooms', 'Chambres'], ['floor', 'Étage'], ['furnished', 'Meublé'],
 ];

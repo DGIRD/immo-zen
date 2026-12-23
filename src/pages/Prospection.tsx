@@ -66,13 +66,13 @@ export function ProspectionPage() {
     { label: r.p.status === 'archive' ? 'Désarchiver' : 'Archiver', onSelect: () => void actions.toggleArchive(r.p) },
     { label: 'Supprimer', danger: true, onSelect: () => void actions.del(r.p) },
   ];
-  const empty = <EmptyState title="Aucun bien en prospection" action={<Button variant="primary" onClick={() => navigate('/bien/nouveau')}>Ajouter un premier bien</Button>}>
+  const empty = <EmptyState title="Aucun projet d’achat" action={<Button variant="primary" onClick={() => navigate('/bien/nouveau')}>Ajouter un premier bien</Button>}>
     Saisissez le bien et sa simulation dans un seul écran, puis suivez-le jusqu’à l’offre.
   </EmptyState>;
 
   return (
     <>
-      <PageHeader title="Prospection" subtitle="Les biens que vous étudiez et qui ne sont pas encore acquis."
+      <PageHeader title="Projets d’achat" subtitle="Les biens que vous étudiez et qui ne sont pas encore acquis."
         actions={<>
           <Button onClick={() => setFromListing(true)}>Ajouter depuis une annonce</Button>
           <Button variant="primary" onClick={() => navigate('/bien/nouveau')}>Ajouter un bien</Button>

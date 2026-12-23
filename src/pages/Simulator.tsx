@@ -251,7 +251,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
       if (Object.keys(patch).length) { const up = await update('properties', prop, patch, `Le bien « ${prop.title} »`); if (up) lastProp.current = up; }
       const saved2 = { ...bien, agency_id: agencyId, agent_id: agentId };
       setBien(saved2); setBienBase(saved2);
-      if (!silent || created) notify(created ? `Bien « ${prop.title} » ajouté à la prospection avec sa simulation.` : 'Bien et simulation enregistrés.');
+      if (!silent || created) notify(created ? `Bien « ${prop.title} » ajouté à vos projets d’achat avec sa simulation.` : 'Bien et simulation enregistrés.');
       // création par l'enregistrement automatique : on reste sur la même saisie (adresse mise à jour sans recharger l'écran)
       if (created) { if (silent) history.replaceState(null, '', `#/bien/${prop.id}/modifier`); else navigate(`/bien/${prop.id}/modifier`); }
       return true;
@@ -285,9 +285,9 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
 
   return (
     <>
-      {linkedProperty && <p className="crumbs"><a href={href(isProspect(linkedProperty) ? '/prospection' : '/biens')}>{isProspect(linkedProperty) ? 'Prospection' : 'Mes biens'}</a>, <a href={href(`/bien/${linkedProperty.id}`)}>{linkedProperty.title}</a></p>}
-      <PageHeader title={!linkedProperty ? 'Ajouter un bien en prospection' : isProspect(linkedProperty) ? `Modifier « ${linkedProperty.title} »` : `Simulation – ${linkedProperty.title}`}
-        subtitle={!linkedProperty ? 'Fiche du bien et simulation en une seule saisie : à l’enregistrement, le bien est ajouté à la prospection.'
+      {linkedProperty && <p className="crumbs"><a href={href(isProspect(linkedProperty) ? '/prospection' : '/biens')}>{isProspect(linkedProperty) ? 'Projets d’achat' : 'Biens détenus'}</a>, <a href={href(`/bien/${linkedProperty.id}`)}>{linkedProperty.title}</a></p>}
+      <PageHeader title={!linkedProperty ? 'Ajouter un projet d’achat' : isProspect(linkedProperty) ? `Modifier « ${linkedProperty.title} »` : `Simulation – ${linkedProperty.title}`}
+        subtitle={!linkedProperty ? 'Fiche du bien et simulation en une seule saisie : à l’enregistrement, le bien est ajouté à vos projets d’achat.'
           : isProspect(linkedProperty) ? 'Fiche du bien et sa simulation : une seule simulation par bien, modifiable à tout moment.' : 'Hypothèses d’achat du bien. Sa fiche se modifie dans Mes biens.'}
         actions={<>
           {linkedProperty && <Button onClick={() => navigate(`/bien/${linkedProperty.id}`)}>Voir la fiche</Button>}
@@ -335,7 +335,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
                     options={STATUS_ORDER.filter((x) => x !== 'acquis' && x !== 'archive').map((x) => [x, STATUS_LABELS[x]] as const)} />
                   <AddressFields value={bien} onChange={(a) => setBien((b) => ({ ...b, ...a }))} />
                   <Select label="Type" value={bien.property_type} onChange={(v) => setB('property_type', (v ?? 'appartement') as PropertyType)} options={Object.entries(TYPE_LABELS) as [PropertyType, string][]} />
-                  {num('askingPrice', 'Prix de présentation FAI', '€', 'Prix affiché, frais d’agence inclus')}
+                  {num('askingPrice', 'Prix affiché, frais d’agence inclus', '€')}
                   {num('surface', 'Surface du logement', 'm²', 'Surface habitable (loi Carrez en copropriété)')}
                   <NumberInput label="Pièces" value={bien.rooms} onChange={(v) => setB('rooms', v === null ? null : Math.round(v))} />
                   <Select label="DPE" value={bien.dpe} onChange={(v) => setB('dpe', v)} allowEmpty="Non renseigné" options={DPE_VALUES.map((d) => [d, d] as const)} />
@@ -350,7 +350,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
                 </>
               ) : <p className="muted small field-full">Bien détenu : sa fiche se modifie dans Mes biens. La simulation ne la change pas.</p>}
             </div>
-            {(!linkedProperty || isProspect(linkedProperty)) && <Help>Une seule fiche : tout ce qui est saisi ici (bien, estimation, simulation, suivi des actions) est enregistré ensemble et repris tel quel dans la prospection.</Help>}
+            {(!linkedProperty || isProspect(linkedProperty)) && <Help>Une seule fiche : tout ce qui est saisi ici (bien, estimation, simulation, suivi des actions) est enregistré ensemble et repris tel quel dans vos projets d’achat.</Help>}
           </Section>
 
           {(!linkedProperty || isProspect(linkedProperty)) && (
@@ -383,7 +383,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
           <div id="sim-acquisition" className="anchor" />
           <Section title="Acquisition">
             <div className="grid">
-              {linkedProperty && !isProspect(linkedProperty) && num('askingPrice', 'Prix de présentation FAI', '€', 'Prix affiché, frais d’agence inclus')}
+              {linkedProperty && !isProspect(linkedProperty) && num('askingPrice', 'Prix affiché, frais d’agence inclus', '€')}
               {linkedProperty && !isProspect(linkedProperty) && num('surface', 'Surface du logement', 'm²')}
               {adv('priceMode', 'hors_honoraires') && <Select label="Le prix proposé est" value={inputs.priceMode} onChange={(v) => set('priceMode', v ?? 'hors_honoraires')}
                 options={[['hors_honoraires', 'Hors honoraires'], ['honoraires_inclus', 'Honoraires inclus']] as const} />}
@@ -394,7 +394,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
                 <output className="computed" aria-labelledby="nego">
                   {live?.negotiationAmount != null ? <>{money(live.negotiationAmount)}<small> soit {pct(live.negotiationPct)}</small></> : <small>Renseignez les deux prix</small>}
                 </output>
-                <small className="muted">Présentation FAI − prix proposé{inputs.priceMode === 'hors_honoraires' ? ' + frais d’agence' : ''} ({money(live?.offerFai)} FAI).</small>
+                <small className="muted">Prix affiché − prix proposé{inputs.priceMode === 'hors_honoraires' ? ' + frais d’agence' : ''} ({money(live?.offerFai)} frais d’agence inclus).</small>
               </div>
               {adv('notaryMode', 'percent') && <Select label="Frais de notaire" value={inputs.notaryMode} onChange={(v) => set('notaryMode', v ?? 'percent')}
                 options={[['percent', 'En % du prix'], ['amount', 'Montant connu']] as const} />}
@@ -457,14 +457,14 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
               {num('coproRecoverableAnnual', 'dont récupérables', '€ / an', 'Proposé à 80 % des charges de copropriété, modifiable')}
               {num('propertyTaxAnnual', 'Taxe foncière', '€ / an')}
               {adv('propertyTaxRecoverableAnnual') && num('propertyTaxRecoverableAnnual', 'dont part récupérable', '€ / an', 'Taxe d’enlèvement des ordures ménagères')}
-              {num('pnoAnnual', 'Assurance PNO', '€ / an')}
+              {num('pnoAnnual', 'Assurance du propriétaire', '€ / an')}
               {adv('managementAnnual') && num('managementAnnual', 'Gestion locative', '€ / an')}
-              {adv('gliAnnual') && num('gliAnnual', 'GLI', '€ / an', 'Garantie loyers impayés')}
+              {adv('gliAnnual') && num('gliAnnual', 'Assurance loyers impayés', '€ / an')}
               {adv('maintenanceAnnual') && num('maintenanceAnnual', 'Entretien', '€ / an')}
               {adv('vacancyAnnual') && num('vacancyAnnual', 'Vacance locative', '€ / an', 'Loyers perdus estimés')}
               {adv('otherChargesAnnual') && num('otherChargesAnnual', 'Autres charges', '€ / an')}
             </div>
-            {simple && <p className="muted small">Saisie essentielle : gestion locative, GLI, entretien, vacance, frais de garantie, différé… sont à zéro et masqués.{' '}
+            {simple && <p className="muted small">Saisie essentielle : gestion locative, assurance loyers impayés, entretien, vacance, frais de garantie, différé… sont à zéro et masqués.{' '}
               <button type="button" className="link" onClick={() => setSimple(false)}>Afficher toutes les hypothèses</button></p>}
           </Section>
         </div>
@@ -493,7 +493,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
               )}
               {!inputs.price && !inputs.askingPrice ? <p className="muted small results-empty">Renseignez le prix pour afficher le coût de l’opération, le financement et la rentabilité.</p> : <dl className="results">
                 {r.negotiationAmount !== null && <div><dt>Négociation</dt><dd>{money(r.negotiationAmount)} ({pct(r.negotiationPct)})</dd></div>}
-                {r.pricePerM2 !== null && <div><dt>Prix au m² (FAI)</dt><dd>{money(r.pricePerM2)}</dd></div>}
+                {r.pricePerM2 !== null && <div><dt>Prix au m² (frais d’agence inclus)</dt><dd>{money(r.pricePerM2)}</dd></div>}
                 <div><dt>Coût total de l’opération</dt><dd>{money(r.totalCost)}</dd></div>
                 <div className="sub"><dt>Prix hors honoraires</dt><dd>{money(r.netPrice)}</dd></div>
                 <div className="sub"><dt>Frais de notaire</dt><dd>{money(r.notaryFees)}</dd></div>
@@ -590,7 +590,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
       <details className="method">
         <summary>Méthode de calcul</summary>
         <ul>
-          <li>Négociation = prix de présentation FAI − prix proposé exprimé frais d’agence inclus ; en % du prix de présentation.</li>
+          <li>Négociation = prix affiché − prix proposé, tous deux frais d’agence inclus ; en % du prix affiché.</li>
           <li>Loyer hors charges = surface × loyer au m² (bas ou haut), ou montant saisi en « saisie libre ». Loyer charges comprises = loyer hors charges + provision.</li>
           <li>Charges récupérables et provision proposées à 80 % des charges de copropriété (par an, et par mois), arrondies à l’euro supérieur ; modifiables.</li>
           <li>Coût total = prix hors honoraires + frais d’agence + frais de notaire + travaux + mobilier + garantie + dossier.</li>
@@ -598,7 +598,7 @@ export function SimulatorPage({ propertyId }: { propertyId?: string }) {
           <li>Emprunt = coût total − apport (jamais négatif). Mensualité constante : capital × t / (1 − (1 + t)<sup>−n</sup>), t = taux annuel / 12 ; capital / n si le taux est nul.</li>
           <li>Intérêts du mois = capital restant × t, arrondis au centime ; la dernière mensualité solde exactement le capital.</li>
           <li>Assurance mensuelle = capital initial × taux annuel / 12, constante, due aussi pendant un différé.</li>
-          <li>Charges non récupérables = copropriété − part récupérable + taxe foncière − part récupérable + PNO + gestion + GLI + entretien + autres. Les provisions versées par le locataire sont supposées égales aux charges récupérables.</li>
+          <li>Charges non récupérables = copropriété − part récupérable + taxe foncière − part récupérable + assurance du propriétaire + gestion + assurance loyers impayés + entretien + autres. Les provisions versées par le locataire sont supposées égales aux charges récupérables.</li>
           <li>Rendement brut = loyers annuels / coût total. Rendement après charges = (loyers − vacance − charges non récupérables) / coût total.</li>
           <li>Cash-flow avant fiscalité = loyers − vacance − charges non récupérables − mensualités et assurance (capital compris, car il sort de la trésorerie).</li>
         </ul>

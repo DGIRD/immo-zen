@@ -38,19 +38,19 @@ export function OwnedPage() {
     ...(Object.keys(OCCUPATION_LABELS) as OccupationStatus[]).filter((o) => o !== r.p.occupation_status && o !== 'loue' && !r.rs.activeLeases.length)
       .map((o) => ({ label: `Occupation : ${OCCUPATION_LABELS[o]}`, onSelect: () => void update('properties', r.p, { occupation_status: o }, `Le bien « ${r.p.title} »`) })),
     ]),
-    { label: 'Revenir en prospection', onSelect: () => void actions.setStatus(r.p, 'sous_compromis') },
+    { label: 'Remettre en projet d’achat', onSelect: () => void actions.setStatus(r.p, 'sous_compromis') },
     { label: 'Supprimer', danger: true, onSelect: () => void actions.del(r.p) },
   ];
   const empty = (
     <EmptyState title="Aucun bien détenu pour l’instant"
       action={<Button variant="primary" onClick={() => navigate('/bien/nouveau?mode=owned')}>Ajouter un bien détenu</Button>}>
-      Un bien passé au statut « Acquis » en prospection apparaît ici automatiquement, avec son historique.
+      Un bien passé au statut « Acquis » dans Projets d’achat apparaît ici automatiquement, avec son historique.
     </EmptyState>
   );
 
   return (
     <>
-      <PageHeader title="Mes biens" subtitle="Les biens que vous détenez : acquis depuis la prospection ou ajoutés directement, et votre résidence principale ou secondaire pour le bilan patrimonial."
+      <PageHeader title="Biens détenus" subtitle="Les biens que vous détenez : acquis depuis vos projets d’achat ou ajoutés directement, et votre résidence principale ou secondaire pour le bilan patrimonial."
         actions={<>
           <Button onClick={() => navigate('/bien/nouveau?mode=owned&usage=residence_principale')}>Ajouter ma résidence</Button>
           <Button variant="primary" onClick={() => navigate('/bien/nouveau?mode=owned')}>Ajouter un bien détenu</Button>

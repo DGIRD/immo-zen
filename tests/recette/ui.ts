@@ -72,18 +72,18 @@ async function main() {
 
   await c('NAV-01', async () => {
     const seen: string[] = [];
-    // cinq menus ; sous-onglets dans Mes biens et Loyers et dépenses ; tableau de bord par le logo ; compte et paramètres dans le menu du compte
+    // cinq menus ; onglets dans Mes biens, Locataires et Loyers et dépenses ; compte et paramètres dans le menu du compte
     const pages: [string, string | RegExp, 'menu' | 'onglet' | 'logo' | 'compte', string][] = [
-      ['Tableau de bord', 'Tableau de bord', 'menu', 'Tableau de bord'], ['Prospection', 'Prospection', 'menu', 'Prospection'], ['Mes biens', 'Mes biens', 'menu', 'Mes biens'],
-      ['Locataires et baux', /Locataires et baux|Baux/, 'onglet', 'Mes biens'], ['Documents', 'Documents', 'onglet', 'Mes biens'], ['Contacts', 'Contacts', 'onglet', 'Mes biens'],
+      ['Accueil', 'Accueil', 'menu', 'Accueil'], ['Mes biens', 'Biens détenus', 'menu', 'Mes biens'], ['Projets d’achat', 'Projets d’achat', 'onglet', 'Mes biens'],
+      ['Documents', 'Documents', 'onglet', 'Mes biens'], ['Locataires', /Locataires et baux|Baux/, 'menu', 'Locataires'], ['Candidatures', 'Candidatures', 'onglet', 'Locataires'],
       ['Loyers et dépenses', 'Loyers et paiements', 'menu', 'Loyers et dépenses'], ['Dépenses', 'Dépenses', 'onglet', 'Loyers et dépenses'],
-      ['Impôts', 'Déclaration fiscale', 'menu', 'Impôts'], ['Mon compte', 'Mon compte', 'compte', ''], ['Paramètres', 'Paramètres', 'compte', ''],
+      ['Impôts', 'Déclaration fiscale', 'menu', 'Impôts'], ['Mon compte', 'Mon compte', 'compte', ''], ['Contacts', 'Contacts', 'compte', ''], ['Paramètres', 'Paramètres', 'compte', ''],
     ];
     for (const [label, heading, how, section] of pages) {
       if (how === 'compte') { await page.getByRole('button', { name: /Mon compte/ }).click(); await page.getByRole('menuitem', { name: label }).click(); }
       else if (how === 'logo') await page.locator('.brand').click();
       else if (how === 'onglet') await page.locator('.section-tabs').getByRole('link', { name: label }).click();
-      else await page.locator('#main-nav').getByRole('link', { name: label }).click();
+      else await page.locator('#main-nav .nav-group:not(.nav-mobile-only)').getByRole('link', { name: label }).click();
       await page.locator('main h1', { hasText: heading }).first().waitFor().catch(() => undefined);
       const h = await page.locator('main h1').first().innerText();
       assert.ok(typeof heading === 'string' ? h.includes(heading) : heading.test(h), `${label} → titre « ${h} »`);
@@ -91,21 +91,21 @@ async function main() {
       seen.push(label);
     }
     const main = (await page.locator('#main-nav .nav-group:not(.nav-mobile-only) a').allTextContents()).map((x) => x.trim()).filter((x) => x !== 'Gestion déléguée');
-    assert.deepEqual(main, ['Tableau de bord', 'Prospection', 'Mes biens', 'Loyers et dépenses', 'Impôts']);
+    assert.deepEqual(main, ['Accueil', 'Mes biens', 'Locataires', 'Loyers et dépenses', 'Impôts']);
     return `${seen.length} pages ouvertes depuis 5 menus (6 avec la gestion déléguée), leurs sous-onglets et le menu du compte`;
   });
 
   await c('NAV-03', async () => {
     await page.goto(url + '#/xyz');
     await page.getByText('Page introuvable', { exact: true }).waitFor();
-    await page.getByRole('button', { name: 'Tableau de bord' }).click();
-    await page.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
+    await page.getByRole('button', { name: 'Retour à l’accueil' }).click();
+    await page.getByRole('heading', { name: 'Accueil' }).waitFor();
   });
 
   await c('NAV-04', async () => {
     await page.goto(url + '#/prospection'); await page.locator('main h1').first().waitFor();
     await page.goto(url + '#/depenses'); await page.locator('main h1').first().waitFor();
-    await page.goBack(); await page.getByRole('heading', { name: 'Prospection' }).waitFor();
+    await page.goBack(); await page.getByRole('heading', { name: 'Projets d’achat' }).waitFor();
     await page.goForward(); await page.getByRole('heading', { name: 'Dépenses' }).waitFor();
   });
 
@@ -118,7 +118,7 @@ async function main() {
   });
 
   await c('TDB-03', async () => {
-    const sec = page.locator('section', { has: page.getByRole('heading', { name: 'Parcours de prospection' }) });
+    const sec = page.locator('section', { has: page.getByRole('heading', { name: 'Où en sont vos projets d’achat' }) });
     await sec.waitFor();
     const items = (await sec.locator('.pipeline li').allInnerTexts()).map((x) => T(x).replace(/\s+/g, ' '));
     assert.ok(items.length > 0, 'aucune étape affichée');
@@ -126,7 +126,7 @@ async function main() {
     const label = T(await first.locator('span').first().innerText());
     const n = Number(await first.locator('strong').innerText());
     await first.click();
-    await page.getByRole('heading', { name: 'Prospection' }).waitFor();
+    await page.getByRole('heading', { name: 'Projets d’achat' }).waitFor();
     await page.waitForTimeout(300);
     const rows = await page.locator('table.dt-table tbody tr').count();
     assert.equal(rows, n, `« ${label} » : ${rows} ligne(s) pour ${n} bien(s)`);
@@ -143,8 +143,8 @@ async function main() {
     const n = await rows.count();
     assert.equal(n, 1, `recherche « Studio » : ${n} ligne(s)`);
     await page.getByLabel('Rechercher dans le tableau').fill('');
-    await page.locator('thead').getByRole('button', { name: /Prix de présentation FAI/ }).click();
-    await page.locator('thead').getByRole('button', { name: /Prix de présentation FAI/ }).click();
+    await page.locator('thead').getByRole('button', { name: /Prix affiché/ }).click();
+    await page.locator('thead').getByRole('button', { name: /Prix affiché/ }).click();
     assert.equal(await page.locator('thead th[aria-sort="descending"]').count(), 1, 'tri décroissant');
     return `${all} biens, recherche → 1, tri croissant puis décroissant`;
   });

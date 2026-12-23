@@ -134,7 +134,7 @@ function Registry({ ctx }: { ctx: Ctx }) {
 }
 
 const missions = (m: Pick<Mandate, 'mission_location' | 'mission_gestion' | 'mission_gli'>) =>
-  [m.mission_location && 'Location', m.mission_gestion && 'Gestion', m.mission_gli && 'GLI'].filter(Boolean).join(' + ') || '—';
+  [m.mission_location && 'Location', m.mission_gestion && 'Gestion', m.mission_gli && 'Assurance loyers impayés'].filter(Boolean).join(' + ') || '—';
 
 function MandateForm({ ctx, mandate, onClose, onSaved }: { ctx: Ctx; mandate: Mandate | null; onClose: () => void; onSaved?: (m: Mandate) => void }) {
   const { data } = useStore();
@@ -293,7 +293,7 @@ function OwnerSpace({ ctx, id }: { ctx: Ctx; id: string }) {
   );
 }
 
-const REQUIRED_DOCS: [DocumentRow['category'], string][] = [['diagnostic', 'Diagnostics'], ['identite', 'Pièce d’identité du mandant'], ['assurance', 'Assurance (PNO)'], ['copropriete', 'Copropriété (règlement, appels de fonds)'], ['fiscal', 'Taxe foncière']];
+const REQUIRED_DOCS: [DocumentRow['category'], string][] = [['diagnostic', 'Diagnostics'], ['identite', 'Pièce d’identité du mandant'], ['assurance', 'Assurance du propriétaire'], ['copropriete', 'Copropriété (règlement, appels de fonds)'], ['fiscal', 'Taxe foncière']];
 
 function General({ m, p, active, tenants, leases, ctx }: { m: Mandate; p: Property | undefined; active: Lease | undefined; tenants: string; leases: Lease[]; ctx: Ctx }) {
   const { data } = useStore();
@@ -353,7 +353,7 @@ function Finances({ ctx, m, p, drafts, stored }: { ctx: Ctx; m: Mandate; p: Prop
   }
   return (
     <Section title="Relevés de gestion" actions={<Button onClick={() => void ctx.run(exportXlsx)} disabled={!drafts.length}>Exporter (Excel)</Button>}
-      info="Chaque mois : appelé et encaissé sur les baux du bien, honoraires (gestion, GLI, mise en location le mois d’entrée), interventions terminées à la charge du propriétaire. Arrêter le relevé le fige ; une fois versé, il ne change plus.">
+      info="Chaque mois : appelé et encaissé sur les baux du bien, honoraires (gestion, assurance loyers impayés, mise en location le mois d’entrée), interventions terminées à la charge du propriétaire. Arrêter le relevé le fige ; une fois versé, il ne change plus.">
       {dialog}
       {!drafts.length ? <p className="muted">Aucun mois depuis la prise d’effet du mandat.</p> : (
         <div className="dt-scroll"><table className="dt-table compact">
@@ -430,7 +430,7 @@ function Applications({ ctx, m, rentCc }: { ctx: Ctx; m: Mandate; rentCc: number
         {ex && <p className="muted small">Exclusivité de mise en location jusqu’au {date(ex)}.</p>}
       </Section>
       <Section title="Candidatures" actions={<><Checkbox label="Afficher les refusées" checked={showRefused} onChange={setShowRefused} /><Button variant="primary" onClick={() => setEdit('new')}>Ajouter une candidature</Button></>}
-        info={`Grille appliquée et affichée au propriétaire : revenus d’au moins 3 fois le loyer (${money(rentCc)} charges comprises), ou garantie solide (Visale, éligibilité GLI, garant aux revenus suffisants) ; dossier complet. Chaque refus est motivé, sans critère discriminatoire.`}>
+        info={`Grille appliquée et affichée au propriétaire : revenus d’au moins 3 fois le loyer (${money(rentCc)} charges comprises), ou garantie solide (Visale, éligibilité à l’assurance loyers impayés, garant aux revenus suffisants) ; dossier complet. Chaque refus est motivé, sans critère discriminatoire.`}>
         {!shown.length ? <p className="muted">Aucune candidature.</p> : (
           <div className="dt-scroll"><table className="dt-table compact">
             <thead><tr><th>Candidat</th><th className="num">Occupants</th><th className="num">Revenus</th><th>Garantie</th><th>Grille</th><th>Emménagement</th><th>Statut</th><th /></tr></thead>

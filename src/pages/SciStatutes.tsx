@@ -774,7 +774,7 @@ export function SciStatutesPage() {
             <span>Rédigés par votre avocat ou notaire : déposez-les, Immo-Zen prépare le reste du dossier et suit les formalités.</span>
           </label>
         </div>
-        <p className="small muted">Immo-Zen ne donne pas de conseil juridique ou fiscal personnalisé. L’apport d’un immeuble passe par un notaire. Frais légaux en plus : annonce légale, greffe (60,38 €).</p>
+        <p className="small muted">Immo-Zen ne donne pas de conseil juridique ou fiscal personnalisé. L’apport d’un immeuble passe par un notaire. Frais légaux en plus : {SOCIETY_OFFER.sciLegalFeesHt} € HT, soit {SOCIETY_OFFER.sciLegalFeesTtc} € TTC (annonce légale, greffe, bénéficiaires effectifs), à l’envoi du dossier.</p>
       </>
     ); break;
     case 'societe': body = (

@@ -22,31 +22,31 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'demarrer', title: 'Bien démarrer avec Immo-Zen', pages: ['dashboard'],
     keywords: ['commencer', 'demarrer', 'debut', 'premier', 'premiers pas', 'presentation', 'fonctionnement', 'utiliser', 'comment marche'],
     body: `Immo-Zen suit un bien de la recherche à la gestion :
-1. **Prospection** : « Ajouter un bien » ouvre la fiche du bien, où vous saisissez en une fois ses caractéristiques et sa simulation (prix, crédit, loyer, charges). Il n'y a plus de menu Simulateur : chaque bien a sa simulation.
-2. **Acquisition** : offre d'achat et dossier banque en PDF depuis la simulation, comparaison des structures (nom propre, LMNP, SCI), puis « Marquer comme acquis » fait passer le bien dans **Mes biens**, avec son historique.
+1. **Projets d'achat** (menu Mes biens) : « Ajouter un bien » ouvre la fiche du bien, où vous saisissez en une fois ses caractéristiques et sa simulation (prix, crédit, loyer, charges). Il n'y a plus de menu Simulateur : chaque bien a sa simulation.
+2. **Acquisition** : offre d'achat et dossier banque en PDF depuis la simulation, comparaison des structures (nom propre, LMNP, SCI), puis « Marquer comme acquis » fait passer le bien dans **Biens détenus**, avec son historique.
 3. **Gestion** : recevez les candidatures par un lien, créez le bail (Locataires et baux) et faites-le signer en ligne, suivez les loyers, émettez les quittances, saisissez ou importez les dépenses.
 4. **Déclaration fiscale** : les montants à reporter sont calculés chaque année selon le régime de chaque bien.
 Le site public (page d'accueil de l'adresse) présente Immo-Zen ; le bouton « Espace client » ouvre l'application.
-Le **tableau de bord** regroupe ce qui est à faire : relances, visites, impayés, quittances à émettre, révisions de loyer.`,
-    actions: [{ label: 'Ajouter un bien', path: '/bien/nouveau' }, { label: 'Mes biens', path: '/biens' }],
-    questions: ['Par où commencer ?', 'Comment ajouter un bien en prospection ?', 'Que montre le cash-flow du tableau de bord ?'],
+La page d'**Accueil** regroupe ce qui est à faire : relances, visites, impayés, quittances à émettre, révisions de loyer.`,
+    actions: [{ label: 'Ajouter un bien', path: '/bien/nouveau' }, { label: 'Biens détenus', path: '/biens' }],
+    questions: ['Par où commencer ?', 'Comment ajouter un bien en prospection ?', 'Que montre le cash-flow de la page d’accueil ?'],
   },
   {
-    id: 'tableau-de-bord', title: 'Tableau de bord', pages: ['dashboard'],
+    id: 'tableau-de-bord', title: 'Accueil (tableau de bord)', pages: ['dashboard'],
     keywords: ['tableau', 'bord', 'accueil', 'cash', 'flow', 'cashflow', 'previsionnel', 'a faire', 'relances', 'indicateurs'],
-    body: `Le tableau de bord affiche les biens en prospection, les relances à faire, les biens détenus et le **cash-flow prévisionnel** mensuel : loyers charges comprises (bail en cours, sinon loyer saisi) − charges annuelles / 12 − mensualité de crédit, avant impôts. Un bien sans loyer, charges ni crédit renseignés reprend sa simulation.
+    body: `La page d'Accueil affiche les projets d'achat, les relances à faire, les biens détenus et le **cash-flow prévisionnel** mensuel : loyers charges comprises (bail en cours, sinon loyer saisi) − charges annuelles / 12 − mensualité de crédit, avant impôts. Un bien sans loyer, charges ni crédit renseignés reprend sa simulation.
 Avec des baux : impayés échus, quittances à émettre, relances à valider, loyers encaissés de l'année. La liste « À faire » regroupe impayés, relances, visites, tâches et révisions de loyer possibles.`,
   },
   {
-    id: 'prospection', title: 'Prospection : fiche et simulation en une seule saisie', pages: ['prospection', 'simulateur'],
+    id: 'prospection', title: 'Projets d’achat (prospection) : fiche et simulation en une seule saisie', pages: ['prospection', 'simulateur'],
     keywords: ['prospection', 'ajouter', 'bien', 'annonce', 'lien', 'seloger', 'leboncoin', 'favori', 'repere', 'statut', 'visite', 'offre', 'simulation', 'saisie', 'double', 'fiche', 'agence', 'agent', 'relance'],
-    body: `« Ajouter un bien » (Prospection) ouvre la **fiche du bien** : titre, statut, adresse avec saisie automatique, type, prix de présentation FAI, surface, pièces, DPE, lien de l'annonce (avec « Remplir depuis l'annonce »), puis l'estimation DVF, la **simulation** et le **suivi des actions** (agence, agent, prochaine action, date de relance, visite, commentaires, points de vigilance). **Enregistrer** crée le bien en prospection avec sa simulation.
-**Une seule simulation par bien** : sur la fiche, « Modifier la fiche et la simulation » rouvre ce même écran, et chaque enregistrement met à jour la simulation et le tableau Prospection. Il n'y a plus de menu Simulateur.
-**Scénarios d'offre** : sur la fiche d'un bien en prospection, onglet Simulation, « Ajouter un scénario » compare jusqu'à 4 offres côte à côte. Un scénario ne change que le prix proposé (frais d'agence inclus), les travaux, l'apport et la durée du crédit (avec son taux) ; le loyer, les charges et les frais viennent de la simulation. « Retenir » applique le scénario à la simulation et au prix proposé de la fiche ; l'offre d'achat (PDF) part du scénario retenu. La colonne « Scénarios d'offre » du tableau Prospection les résume.
-La prospection ne liste que les biens recherchés : les biens détenus restent dans **Mes biens**.
-**Depuis une annonce** : « Ajouter depuis une annonce » (Prospection) lit le lien et ouvre une fiche déjà remplie (prix, surface, pièces, adresse, DPE, charges, taxe foncière) ; à vérifier. SeLoger, Leboncoin et quelques portails refusent la lecture automatique : sur ordinateur, utilisez le favori « Envoyer à Immo-Zen » (proposé dans la même fenêtre), sinon collez le texte de l'annonce.
-Le tableau Prospection permet recherche, tri, filtres par statut, colonnes personnalisables, comparaison de 2 à 4 biens, exports Excel/CSV/JSON. 15 statuts suivent le parcours, de « Repéré » à « Sous compromis ».`,
-    actions: [{ label: 'Ajouter un bien', path: '/bien/nouveau' }, { label: 'Prospection', path: '/prospection' }],
+    body: `**Mes biens → Projets d'achat** : « Ajouter un bien » ouvre la **fiche du bien** : titre, statut, adresse avec saisie automatique, type, prix affiché (frais d'agence inclus), surface, pièces, DPE, lien de l'annonce (avec « Remplir depuis l'annonce »), puis l'estimation DVF, la **simulation** et le **suivi des actions** (agence, agent, prochaine action, date de relance, visite, commentaires, points de vigilance). **Enregistrer** crée le projet d'achat avec sa simulation.
+**Une seule simulation par bien** : sur la fiche, « Modifier la fiche et la simulation » rouvre ce même écran, et chaque enregistrement met à jour la simulation et le tableau Projets d'achat. Il n'y a plus de menu Simulateur.
+**Scénarios d'offre** : sur la fiche d'un projet d'achat, onglet Simulation, « Ajouter un scénario » compare jusqu'à 4 offres côte à côte. Un scénario ne change que le prix proposé (frais d'agence inclus), les travaux, l'apport et la durée du crédit (avec son taux) ; le loyer, les charges et les frais viennent de la simulation. « Retenir » applique le scénario à la simulation et au prix proposé de la fiche ; l'offre d'achat (PDF) part du scénario retenu. La colonne « Scénarios d'offre » du tableau Projets d'achat les résume.
+Projets d'achat ne liste que les biens recherchés : ceux que vous possédez sont dans **Biens détenus**.
+**Depuis une annonce** : « Ajouter depuis une annonce » (Projets d'achat) lit le lien et ouvre une fiche déjà remplie (prix, surface, pièces, adresse, DPE, charges, taxe foncière) ; à vérifier. SeLoger, Leboncoin et quelques portails refusent la lecture automatique : sur ordinateur, utilisez le favori « Envoyer à Immo-Zen » (proposé dans la même fenêtre), sinon collez le texte de l'annonce.
+Le tableau Projets d'achat permet recherche, tri, filtres par statut, colonnes personnalisables, comparaison de 2 à 4 biens, exports Excel/CSV/JSON. 15 statuts suivent le parcours, de « Repéré » à « Sous compromis ».`,
+    actions: [{ label: 'Ajouter un bien', path: '/bien/nouveau' }, { label: 'Projets d’achat', path: '/prospection' }],
     questions: ['Comment ajouter un bien en prospection ?', 'Comment ajouter un bien depuis une annonce SeLoger ou Leboncoin ?', 'Comment comparer plusieurs biens ?', 'Où saisir l’agence et la date de relance ?'],
   },
   {
@@ -60,7 +60,7 @@ En prospection, l'écart entre le prix proposé et l'estimation s'affiche ; dans
   {
     id: 'simulateur', title: 'Simulation d’un bien : calculs, rendement et cash-flow', pages: ['prospection', 'simulateur'],
     keywords: ['simulateur', 'calcul', 'cash', 'flow', 'cashflow', 'rendement', 'rentabilite', 'rentable', 'negociation', 'fai', 'notaire', 'frais', 'agence', 'credit', 'emprunt', 'mensualite', 'apport', 'differe', 'amortissement', 'tableau', 'loyer', 'm2', 'metre', 'bas', 'haut', 'copropriete', 'provision', '80', 'pno', 'scenario', 'simulation', 'hypotheses'],
-    body: `- **Négociation** = prix de présentation FAI − prix proposé frais d'agence compris, en € et en %.
+    body: `- **Négociation** = prix affiché − prix proposé, tous deux frais d'agence inclus, en € et en %.
 - **Loyer hors charges** = surface × loyer au m² bas ou haut (sélecteur), ou « Saisie libre ». Loyer charges comprises = loyer + provision.
 - **Charges de copropriété** : part récupérable et provision proposées à 80 % (arrondies à l'euro supérieur), modifiables.
 - **Coût total** = prix hors honoraires + frais d'agence + notaire (7,5 % par défaut) + travaux + mobilier + garantie + dossier. Indiquez si le prix inclut les honoraires pour ne pas les compter deux fois.
@@ -72,13 +72,13 @@ Une seule simulation par bien, modifiable à tout moment depuis la fiche (« Mod
   {
     id: 'acquisition', title: 'Passer un bien en « Acquis »', pages: ['prospection', 'biens'],
     keywords: ['acquis', 'acheter', 'achat', 'transferer', 'mes biens', 'photographie', 'revenir'],
-    body: `Sur la fiche du bien, **Marquer comme acquis** (ou statut « Acquis ») le transfère dans **Mes biens**, sans doublon et avec tout son historique. Les hypothèses de la simulation sont figées (« photographie à l'acquisition »). En cas d'erreur : menu Plus → « Revenir en prospection ».`,
+    body: `Sur la fiche du bien, **Marquer comme acquis** (ou statut « Acquis ») le transfère dans **Biens détenus**, sans doublon et avec tout son historique. Les hypothèses de la simulation sont figées (« photographie à l'acquisition »). En cas d'erreur : menu Plus → « Remettre en projet d'achat ».`,
   },
   {
-    id: 'mes-biens', title: 'Mes biens : loyer, charges, crédit, cash-flow', pages: ['biens'],
-    keywords: ['mes biens', 'detenu', 'proprietaire', 'charges', 'annuelles', 'taxe', 'fonciere', 'pno', 'gli', 'gestion', 'credit', 'pret', 'capital', 'restant', 'cash', 'flow', 'regime', 'fiscal', 'occupation', 'loue', 'appartement', 'maison', 'ajouter un bien', 'ajouter mon appartement', 'ajouter ma maison', 'deja proprietaire'],
-    body: `Un bien détenu porte : mode de détention, **régime fiscal** (micro-foncier, réel foncier, micro-BIC, LMNP réel, IS), date et coût d'acquisition, loyer et provision, **charges annuelles** (taxe foncière, copropriété, PNO, gestion locative, GLI, autres) et **crédit** (montant, taux, durée, première échéance, assurance ; mensualité calculée ou saisie, capital restant dû). « Reprendre le crédit de la simulation » recopie celui du scénario acquis.
-Le tableau Mes biens affiche locataire actif, « Loué » dès qu'un bail est en cours, encaissements et dépenses de l'année, solde locatif, **cash-flow prévisionnel** (loyer CC − charges / 12 − crédit), cash-flow réel (encaissé − payé) et l'**estimation du prix actuel** (fourchette DVF ou saisie manuelle).`,
+    id: 'mes-biens', title: 'Biens détenus : loyer, charges, crédit, cash-flow', pages: ['biens'],
+    keywords: ['mes biens', 'detenu', 'proprietaire', 'charges', 'annuelles', 'taxe', 'fonciere', 'pno', 'gli', 'assurance loyers impayes', 'gestion', 'credit', 'pret', 'capital', 'restant', 'cash', 'flow', 'regime', 'fiscal', 'occupation', 'loue', 'appartement', 'maison', 'ajouter un bien', 'ajouter mon appartement', 'ajouter ma maison', 'deja proprietaire'],
+    body: `Un bien détenu porte : mode de détention, **régime fiscal** (micro-foncier, réel foncier, micro-BIC, LMNP réel, IS), date et coût d'acquisition, loyer et provision, **charges annuelles** (taxe foncière, copropriété, assurance du propriétaire, gestion locative, assurance loyers impayés, autres) et **crédit** (montant, taux, durée, première échéance, assurance ; mensualité calculée ou saisie, capital restant dû). « Reprendre le crédit de la simulation » recopie celui du scénario acquis.
+Le tableau Biens détenus affiche locataire actif, « Loué » dès qu'un bail est en cours, encaissements et dépenses de l'année, solde locatif, **cash-flow prévisionnel** (loyer CC − charges / 12 − crédit), cash-flow réel (encaissé − payé) et l'**estimation du prix actuel** (fourchette DVF ou saisie manuelle).`,
     actions: [{ label: 'Ajouter un bien détenu', path: '/bien/nouveau?mode=owned' }],
     questions: ['Comment renseigner mon crédit ?', 'Comment est calculé le cash-flow d’un bien ?', 'Où indiquer le régime fiscal ?'],
   },
@@ -90,8 +90,8 @@ Le tableau Mes biens affiche locataire actif, « Loué » dès qu'un bail est en
   {
     id: 'baux', title: 'Locataires et baux', pages: ['locataires'],
     keywords: ['bail', 'baux', 'locataire', 'colocation', 'titulaire', 'nouveau', 'creer', 'saisir', 'meuble', 'vide', 'echeances', 'depot', 'garantie', 'fin', 'depart', 'colocataire', 'ajouter un colocataire', 'ajouter un locataire'],
-    body: `**Nouveau bail** : bien détenu, titulaire(s) (créez-les au besoin), dates, loyer hors charges, provision ou forfait de charges, jour de paiement, dépôt de garantie. Une ligne mensuelle est créée pour chaque mois passé (depuis le début du bail ou la date choisie dans Paramètres), puis le 1er de chaque mois.
-Colocation : bail solidaire (plusieurs titulaires, une ligne par mois) ou baux distincts (une ligne par mois et par bail) ; date de départ d'un colocataire dans l'onglet Titulaires. Fin du bail : les mois suivants non réglés sont annulés, le reste dû du dernier mois entre dans le solde de sortie. La fiche du bail regroupe les lignes mensuelles, relances, dépôt de garantie (suivi à part du solde), titulaires et documents.`,
+    body: `**Nouveau bail** : bien détenu, locataire(s) (créez-les au besoin), dates, loyer hors charges, provision ou forfait de charges, jour de paiement, dépôt de garantie. Une ligne mensuelle est créée pour chaque mois passé (depuis le début du bail ou la date choisie dans Paramètres), puis le 1er de chaque mois.
+Colocation : bail solidaire (plusieurs locataires, une ligne par mois) ou baux distincts (une ligne par mois et par bail) ; date de départ d'un colocataire dans l'onglet Locataires. Fin du bail : les mois suivants non réglés sont annulés, le reste dû du dernier mois entre dans le solde de sortie. La fiche du bail regroupe les lignes mensuelles, relances, dépôt de garantie (suivi à part du solde), locataires et documents.`,
     actions: [{ label: 'Nouveau bail', path: '/baux/nouveau' }],
     questions: ['Comment créer un bail ?', 'Comment gérer une colocation ?', 'Comment suivre le dépôt de garantie ?'],
   },
@@ -107,7 +107,7 @@ Loyer, charges, dépôt, dates et IRL viennent du bail ; le reste se complète �
   {
     id: 'candidatures', title: 'Candidatures : recevoir les dossiers des locataires', pages: ['candidatures', 'locataires'],
     keywords: ['candidature', 'candidatures', 'candidat', 'candidats', 'candidater', 'postuler', 'dossier locataire', 'dossier de location', 'garant', 'visale', 'choisir un locataire', 'trouver un locataire', 'revenus du locataire', 'taux d effort'],
-    body: `**Mes biens → Candidatures** reçoit les dossiers des candidats à la location.
+    body: `**Locataires → Candidatures** reçoit les dossiers des candidats à la location.
 1. **Créer un lien** : bien, titre, location vide ou meublée, loyer hors charges, provision, dépôt de garantie, date de disponibilité, nombre de locataires, message.
 2. Copiez le lien dans votre annonce. Le candidat remplit son dossier sans créer de compte : identité, situation, revenus, garant (une personne ou Visale) et pièces. Seules les pièces autorisées par la loi (décret n° 2015-1437) sont demandées, 20 Mo maximum par document.
 3. Vous voyez revenus, taux d'effort et pièces, puis **Retenir** ou **Refuser**.
@@ -124,7 +124,7 @@ Un dossier non retenu est supprimé automatiquement après 3 mois.`,
 2. Fiche du bail → **Contrat de bail** → **Signer et envoyer pour signature électronique**.
 3. Chaque locataire reçoit par e-mail un lien personnel valable 30 jours, et un code à usage unique ; il signe sans créer de compte.
 4. Quand tous ont signé, le bail et son dossier de preuve sont rangés dans Documents et envoyés aux signataires.
-Suivi dans **Mes biens → Signatures** : état de chaque signataire, **Relancer**, **Annuler**. Les statuts et le pouvoir d'une SCI créée dans Immo-Zen se signent de la même façon.
+Suivi dans **Mes biens → Documents → Signatures** : état de chaque signataire, **Relancer**, **Annuler**. Les statuts et le pouvoir d'une SCI créée dans Immo-Zen se signent de la même façon.
 C'est une signature électronique simple : elle est valable, mais seule la signature qualifiée est présumée fiable en cas de contestation. Le constat des lieux d'entrée se fait et se signe sur place ; remettez aussi les annexes du bail (diagnostics, notice).`,
     actions: [{ label: 'Signatures', path: '/signatures' }, { label: 'Paramètres', path: '/parametres' }],
     questions: ['Comment faire signer un bail à distance ?', 'Où suivre les signatures en attente ?'],
@@ -132,7 +132,7 @@ C'est une signature électronique simple : elle est valable, mais seule la signa
   {
     id: 'attestation-assurance', title: 'Attestation d’assurance du locataire', pages: ['locataires', 'documents'],
     keywords: ['attestation', 'attestations', 'assurance habitation', 'attestation d assurance', 'assurance du locataire', 'multirisque', 'risques locatifs'],
-    body: `**Mes biens → Locataires et baux**, onglet Locataires : menu « ⋯ » du locataire → **Demander l'attestation d'assurance**, ou **Demander les attestations d'assurance manquantes** pour tous. Le bouton existe aussi sur la fiche du bail, onglet Titulaires.
+    body: `**Locataires → Locataires et baux**, onglet Locataires : menu « ⋯ » du locataire → **Demander l'attestation d'assurance**, ou **Demander les attestations d'assurance manquantes** pour tous. Le bouton existe aussi sur la fiche du bail, onglet Locataires.
 Le locataire reçoit un lien valable 60 jours et dépose son attestation sans créer de compte ; deux rappels partent automatiquement à 7 jours d'intervalle. Le fichier est rangé dans Documents et vous êtes prévenu. La colonne Assurance indique : à demander, demandée, à jour, à renouveler ou expirée.
 Le locataire doit justifier de son assurance à l'entrée, puis chaque année à votre demande (loi du 6 juillet 1989, art. 7).`,
     actions: [{ label: 'Locataires et baux', path: '/locataires' }],
@@ -151,7 +151,7 @@ Le locataire doit justifier de son assurance à l'entrée, puis chaque année à
   {
     id: 'choisir-structure', title: 'Choisir la structure : nom propre, LMNP, SCI ou holding', pages: ['structures', 'prospection'],
     keywords: ['structure', 'structures', 'comparer', 'comparateur', 'nom propre', 'lmnp', 'sci', 'jeanbrun', 'holding', 'sci a l is', 'passer en societe', 'transferer un bien', 'apport en societe', 'dividendes', 'compte courant', 'sortir l argent'],
-    body: `**Prospection → Choisir la structure** compare les façons d'acheter, en trois onglets :
+    body: `**Mes biens → Sociétés → Choisir la structure** compare les façons d'acheter, en trois onglets :
 - **Nouveau projet** : nom propre, LMNP, Jeanbrun, SCI à l'IS et holding côte à côte (impôts, effort mensuel, enrichissement net de l'achat à la revente). Partez d'un bien simulé ou saisissez un projet.
 - **Passer un bien détenu en société** : coût et intérêt du transfert d'un bien que vous possédez déjà.
 - **Sortir l'argent de la société** : remboursement du compte courant, dividendes, rémunération.
@@ -162,7 +162,7 @@ Ce sont des simulations générales, pas un conseil : validez le choix avec un e
   {
     id: 'creer-sci', title: 'Créer une SCI', pages: ['creer-sci', 'structures', 'societes'],
     keywords: ['sci', 'creer une sci', 'creation', 'statuts', 'kbis', 'immatriculation', 'immatriculer', 'annonce legale', 'guichet unique', 'associe', 'associes', 'gerant', 'greffe', 'societe civile', 'monter une sci'],
-    body: `**Prospection → Créer une SCI** : un dossier guidé, étape par étape, de la saisie jusqu'au Kbis.
+    body: `**Mes biens → Sociétés → Créer une SCI** : un dossier guidé, étape par étape, de la saisie jusqu'au Kbis.
 1. Vous répondez aux questions (projet, société, siège, associés et apports, gérance, règles, bénéficiaires effectifs) et déposez les pièces demandées à chaque étape ; pièce d'identité et justificatif de domicile sont lus automatiquement.
 2. Les **statuts types**, à l'IR ou à l'IS, validés par un avocat, sont complétés avec vos réponses. Vous pouvez aussi déposer vos propres statuts.
 3. Signature électronique ou sur papier, puis envoi du dossier.
@@ -175,7 +175,7 @@ En haut de l'écran, **Contact** écrit à Immo-Zen et **Documents** regroupe le
   {
     id: 'societes', title: 'Sociétés et indivisions', pages: ['societes', 'biens'],
     keywords: ['societes', 'indivision', 'indivisions', 'indivisaire', 'sarl de famille', 'quote part', 'detention', 'plafond lmnp', 'ajouter une structure'],
-    body: `**Mes biens → Sociétés et indivisions** indique qui détient chaque bien : le foyer, une indivision, une SCI, une SARL de famille ou une holding. **Ajouter une structure** : nom, type, associés et parts, puis biens détenus. Immo-Zen vérifie que le régime fiscal de chaque bien correspond, liste les déclarations à déposer pour chaque structure et suit le plafond LMNP du foyer. Pour créer une nouvelle SCI : « Créer une SCI ».`,
+    body: `**Mes biens → Sociétés** indique qui détient chaque bien : le foyer, une indivision, une SCI, une SARL de famille ou une holding. **Ajouter une structure** : nom, type, associés et parts, puis biens détenus. Immo-Zen vérifie que le régime fiscal de chaque bien correspond, liste les déclarations à déposer pour chaque structure et suit le plafond LMNP du foyer. Pour créer une nouvelle SCI : « Créer une SCI ».`,
     actions: [{ label: 'Sociétés et indivisions', path: '/societes' }],
     questions: ['Comment déclarer un bien détenu en indivision ?'],
   },
@@ -191,7 +191,7 @@ Elle efface définitivement le compte, les biens, locataires, loyers, dépenses 
     id: 'espace-locataire', title: 'Espace locataire', pages: ['locataires', 'documents'],
     keywords: ['espace', 'locataire', 'inviter', 'invitation', 'acces', 'portail', 'partager', 'quittances', 'documents', 'revoquer', 'compte'],
     body: `Chaque locataire peut avoir son **espace en lecture seule** : son logement, ses quittances et reçus (PDF) et les documents que vous partagez.
-1. Renseignez son e-mail (fiche locataire), puis **Inviter à l'espace locataire** (liste des locataires ou onglet Titulaires du bail).
+1. Renseignez son e-mail (fiche locataire), puis **Inviter à l'espace locataire** (liste des locataires ou onglet Locataires du bail).
 2. Il reçoit un lien, valable 30 jours et utilisable uniquement avec son adresse e-mail, pour créer son compte.
 3. Partagez un document : case « Visible dans l'espace locataire » à l'ajout, ou menu « ⋯ » → Partager avec le locataire (document rattaché à son bail).
 **Aperçu de l'espace locataire** montre ce qu'il voit. **Révoquer l'accès** le ferme immédiatement. Le locataire ne voit jamais vos autres biens, vos dépenses ni les documents non partagés.`,
@@ -269,7 +269,7 @@ Les montants viennent des loyers encaissés et dépenses payées de l'année ; l
   {
     id: 'contacts', title: 'Contacts', pages: ['contacts'],
     keywords: ['contact', 'contacts', 'agence', 'agent', 'artisan', 'notaire', 'banque', 'syndic', 'echange'],
-    body: `Agences, agents, artisans, notaires, banques, syndics… avec coordonnées, organisme, secteur, notes, date de relance, biens liés et échanges. Une agence créée depuis la fiche d'un bien y apparaît automatiquement.`,
+    body: `Menu de votre nom, en haut à droite → **Contacts** : agences, agents, artisans, notaires, banques, syndics… avec coordonnées, organisme, secteur, notes, date de relance, biens liés et échanges. Une agence créée depuis la fiche d'un bien y apparaît automatiquement.`,
   },
   {
     id: 'sauvegarde', title: 'Exports, sauvegarde et import', pages: ['parametres'],
@@ -284,7 +284,7 @@ Les montants viennent des loyers encaissés et dépenses payées de l'année ; l
   {
     id: 'navigation', title: 'Se repérer : menu, Nouveau, recherche, thème', pages: ['dashboard', 'compte', 'parametres'],
     keywords: ['menu', 'navigation', 'rechercher', 'recherche', 'ctrl k', 'nouveau', 'ajouter', 'theme', 'sombre', 'clair', 'installer', 'application', 'telephone', 'mobile', 'deconnexion', 'alertes', 'annuler'],
-    body: `Le menu commence par le **Tableau de bord** (ce qui est à faire, chiffres clés), puis **Prospection** (onglets Prospection, Choisir la structure, Créer une SCI ; simulations, offre d'achat, dossiers banque), **Mes biens** (onglets Mes biens, Sociétés et indivisions, Locataires et baux, Candidatures, Documents, Signatures, Contacts), **Loyers et dépenses** (onglets Loyers et paiements, Dépenses), **Impôts** (déclaration fiscale, documents fiscaux) et, pour l'administrateur, la gestion déléguée. En haut à droite : **Rechercher** (ou Ctrl+K) retrouve un bien, un locataire, une quittance, une dépense ou un contact ; **+ Nouveau** ajoute un paiement, une dépense, un bien, un bail, un document ou un contact ; votre **nom** (ou initiale sur téléphone) ouvre Mon compte, l'abonnement, les paramètres, le thème (auto, clair, sombre), l'installation de l'application sur le téléphone et la déconnexion. Sur téléphone, la barre du bas donne Accueil, Prospection, Biens, le bouton +, Loyers et Impôts. Les exports (Excel, CSV) sont regroupés sous le bouton « Exporter la liste ».`,
+    body: `Le menu a cinq entrées : **Accueil** (ce qui est à faire, chiffres clés), **Mes biens** (onglets Biens détenus, Projets d'achat, Sociétés avec Choisir la structure et Créer une SCI, Documents avec Signatures ; simulations, offre d'achat et dossiers banque se font depuis un projet d'achat), **Locataires** (onglets Locataires et baux, Candidatures), **Loyers et dépenses** (onglets Loyers et paiements, Dépenses), **Impôts** (déclaration fiscale, documents fiscaux) et, pour l'administrateur, la gestion déléguée. En haut à droite : **Rechercher** (ou Ctrl+K) retrouve un bien, un locataire, une quittance, une dépense ou un contact ; **+ Nouveau** ajoute un paiement, une dépense, un bien, un bail, un document ou un contact ; votre **nom** (ou initiale sur téléphone) ouvre Mon compte, l'abonnement, les contacts, les paramètres, le thème (auto, clair, sombre), l'installation de l'application sur le téléphone et la déconnexion. Sur téléphone, la barre du bas donne Accueil, Prospection, Biens, le bouton +, Loyers et Impôts. Les exports (Excel, CSV) sont regroupés sous le bouton « Exporter la liste ».`,
   },
   {
     id: 'infos-personnelles', title: 'Mon compte : informations personnelles', pages: ['compte'],
@@ -294,23 +294,23 @@ Les montants viennent des loyers encaissés et dépenses payées de l'année ; l
   {
     id: 'encadrement-complement', title: 'Encadrement des loyers et complément de loyer', pages: ['simulateur', 'prospection', 'biens', 'baux'],
     keywords: ['encadrement', 'plafond', 'loyer de reference', 'loyer de référence majoré', 'zone', 'quartier', 'complement de loyer', 'complément', 'zone tendue', 'lille', 'lyon', 'bordeaux', 'montpellier', 'plaine commune', 'est ensemble', 'pays basque', 'grenoble'],
-    body: `Dans les 9 territoires où les loyers sont encadrés (Paris, Lille-Hellemmes-Lomme, Lyon et Villeurbanne, Bordeaux, Montpellier, Plaine Commune, Est Ensemble, Pays basque, Grenoble-Alpes Métropole), Immo-Zen applique le plafond légal (loyer de référence majoré × surface) dans le loyer de marché d'un bien. La **zone d'encadrement est trouvée d'après l'adresse** (avec le numéro de rue) ; vous pouvez la changer si elle est erronée. À Grenoble, ou sans numéro de rue, choisissez-la vous-même. Les plafonds sont chargés automatiquement (Ville de Paris ; ailleurs données ouvertes de Loyer Conforme d'après les arrêtés préfectoraux) : seul l'arrêté publié fait foi. **Complément de loyer** : dans la prospection (section Loyer de marché), le bail (Durée et loyer) et le contrat de bail, cochez « Appliquer un complément de loyer », indiquez le montant et les caractéristiques exceptionnelles qui le justifient (mentionnées au bail). Il n'est possible que si le loyer de base est fixé au plafond, et il est interdit pour un logement classé F ou G ou présentant un des défauts listés (sanitaires sur le palier, humidité, vis-à-vis à moins de 10 m…). Le bouton « Fixer le loyer à … (plafond + complément) » remplit le loyer.`,
+    body: `Dans les 9 territoires où les loyers sont encadrés (Paris, Lille-Hellemmes-Lomme, Lyon et Villeurbanne, Bordeaux, Montpellier, Plaine Commune, Est Ensemble, Pays basque, Grenoble-Alpes Métropole), Immo-Zen applique le plafond légal (loyer de référence majoré × surface) dans le loyer de marché d'un bien. La **zone d'encadrement est trouvée d'après l'adresse** (avec le numéro de rue) ; vous pouvez la changer si elle est erronée. À Grenoble, ou sans numéro de rue, choisissez-la vous-même. Les plafonds sont chargés automatiquement (Ville de Paris ; ailleurs données ouvertes de Loyer Conforme d'après les arrêtés préfectoraux) : seul l'arrêté publié fait foi. **Complément de loyer** : dans la fiche d'un projet d'achat (section Loyer de marché), le bail (Durée et loyer) et le contrat de bail, cochez « Appliquer un complément de loyer », indiquez le montant et les caractéristiques exceptionnelles qui le justifient (mentionnées au bail). Il n'est possible que si le loyer de base est fixé au plafond, et il est interdit pour un logement classé F ou G ou présentant un des défauts listés (sanitaires sur le palier, humidité, vis-à-vis à moins de 10 m…). Le bouton « Fixer le loyer à … (plafond + complément) » remplit le loyer.`,
   },
   {
     id: 'dossiers-banque', title: 'Offre d’achat et dossier banque (PDF)', pages: ['simulateur', 'prospection', 'biens'],
     keywords: ['dossier banque', 'dossier de financement', 'banque', 'courtier', 'sci', 'is', 'societe', 'caution', 'garanties', 'endettement', 'differentiel', 'ponderation', 'pieces justificatives', 'points forts', 'offre d achat', 'faire une offre'],
-    body: `**Offre d'achat (PDF)** : sur la fiche du bien en prospection, « Modifier la fiche et la simulation », puis menu Documents → **Offre d'achat (PDF)**. Prix proposé, financement et conditions suspensives viennent de la simulation, votre identité de Mon compte. Relisez, signez et envoyez l'offre au vendeur ou à l'agence.
+    body: `**Offre d'achat (PDF)** : sur la fiche du projet d'achat, « Modifier la fiche et la simulation », puis menu Documents → **Offre d'achat (PDF)**. Prix proposé, financement et conditions suspensives viennent de la simulation, votre identité de Mon compte. Relisez, signez et envoyez l'offre au vendeur ou à l'agence.
 Depuis la même simulation, deux dossiers PDF distincts (sur téléphone, dans le menu « … ») : **Dossier banque particulier** quand vous empruntez en votre nom (points forts, emprunteurs, revenus, crédits, épargne, endettement selon la méthode choisie, bilan patrimonial, bien, plan de financement, prêt, rentabilité, pièces à fournir) et **Dossier banque SCI à l'IS** quand la société emprunte et que vous vous portez caution (points forts, cash-flow avant et après impôt sur les sociétés sur 10 ans, taux de couverture de la dette, point mort locatif, société et associés, garanties proposées, puis votre situation complète de caution : revenus, crédits, épargne et patrimoine, car la caution solidaire vous engage sur tout le prêt). Le taux d'endettement peut être retiré du dossier, calculé avec des loyers pondérés ou par la méthode différentielle. Simulation indicative : seule l'offre de prêt de la banque fait foi.`,
   },
   {
     id: 'abonnement', title: 'Abonnement et accès support', pages: ['abonnement', 'compte', 'parametres'],
     keywords: ['abonnement', 'payer', 'prix', 'tarif', 'stripe', 'facture', 'resilier', 'essai', 'gratuit', 'formule', 'support'],
-    body: `**Offre Découverte** : gratuite et sans limite de durée (1 bien détenu, 5 en prospection, 100 Mo). **Phase de lancement** : toutes les fonctions sont ouvertes sans abonnement jusqu'au 28 février 2027 ; les limites des formules s'appliquent à partir du 1er mars 2027. **Formules** : Essentiel 6,90 €/mois ou 69 €/an (5 biens), Patrimoine 12,90 € ou 129 € (biens illimités, cash-flow consolidé), Pro 24,90 € ou 249 € (déclaration fiscale et une société incluses) ; option société 4,90 €/mois par structure supplémentaire. **Mon compte › Abonnement** : état de l'accès (offre Découverte, abonnement, résiliation programmée, fin d'accès), offres et paiement sécurisé par Stripe, puis espace client Stripe pour factures, moyen de paiement et résiliation. Si l'accès prend fin, les données restent consultables et exportables. **Paramètres → Accès support** : autorisez pour 7 jours le support à voir un résumé chiffré de votre compte (chaque consultation est journalisée).`,
+    body: `**Offre Découverte** : gratuite et sans limite de durée (1 bien détenu, 5 projets d'achat, 100 Mo ; projets d'achat illimités à partir d'Essentiel). **Phase de lancement** : toutes les fonctions sont ouvertes sans abonnement jusqu'au 28 février 2027 ; les limites des formules s'appliquent à partir du 1er mars 2027. **Formules** : Essentiel 6,90 €/mois ou 69 €/an (5 biens), Patrimoine 12,90 € ou 129 € (biens illimités, cash-flow consolidé), Pro 24,90 € ou 249 € (déclaration fiscale et une société incluses) ; option société 4,90 €/mois par structure supplémentaire. **Mon compte › Abonnement** : état de l'accès (offre Découverte, abonnement, résiliation programmée, fin d'accès), offres et paiement sécurisé par Stripe, puis espace client Stripe pour factures, moyen de paiement et résiliation. Si l'accès prend fin, les données restent consultables et exportables. **Paramètres → Accès support** : autorisez pour 7 jours le support à voir un résumé chiffré de votre compte (chaque consultation est journalisée).`,
   },
   {
     id: 'parametres', title: 'Paramètres', pages: ['parametres'],
     keywords: ['parametres', 'reglages', 'valeurs', 'defaut', 'modele', 'bailleur', 'relance'],
-    body: `Paramètres : valeurs par défaut de la simulation (notaire, agence, taux, durée, assurance, PNO), gestion locative (nom et adresse du bailleur, modèles de relance), sauvegarde et import, reprise des anciennes simulations, compte et accès support.`,
+    body: `Paramètres : valeurs par défaut de la simulation (notaire, agence, taux, durée, assurances), gestion locative (nom et adresse du bailleur, modèles de relance), sauvegarde et import, compte et accès support.`,
   },
 ];
 

@@ -69,7 +69,7 @@ export function SettingsPage() {
   }
 
   async function importLegacy(list: LegacySimulation[]) {
-    if (!(await ask('Reprendre les simulations de l’ancienne version', <>{list.length} simulation(s) trouvée(s) dans ce navigateur et absente(s) de votre compte seront ajoutées à la prospection, avec un scénario chacune. Une sauvegarde de votre compte est téléchargée avant l’opération.</>, 'Reprendre', false))) return;
+    if (!(await ask('Reprendre les simulations de l’ancienne version', <>{list.length} simulation(s) trouvée(s) dans ce navigateur et absente(s) de votre compte seront ajoutées à vos projets d’achat, avec un scénario chacune. Une sauvegarde de votre compte est téléchargée avant l’opération.</>, 'Reprendre', false))) return;
     setBusy(true);
     try {
       backupNow();
@@ -119,7 +119,7 @@ export function SettingsPage() {
           {numField('interestRate', 'Taux du crédit', '% / an')}
           {numField('loanYears', 'Durée du crédit', 'ans')}
           {numField('insuranceRate', 'Assurance emprunteur', '% / an')}
-          {numField('pnoAnnual', 'Assurance PNO', '€ / an')}
+          {numField('pnoAnnual', 'Assurance du propriétaire', '€ / an')}
         </div>
       </Section>
 
@@ -142,16 +142,15 @@ export function SettingsPage() {
         <Help>L’import affiche d’abord un aperçu ; les doublons (même bien, même contact) sont ignorés ; une sauvegarde de l’état actuel est téléchargée juste avant. La sauvegarde contient aussi la gestion locative (baux, loyers, quittances, dépenses, fiches des documents) ; sa réimportation n’est pas encore disponible et les fichiers eux-mêmes restent dans le stockage.</Help>
       </Section>
 
-      <Section collapsible defaultOpen={false} title="Données de l’ancienne version">
-        <p>Les simulations enregistrées en ligne dans l’ancienne version sont reprises automatiquement lors de la mise en service (biens en prospection, scénarios et contacts agence/agent).</p>
-        {legacy.length > 0 ? (
+      {legacy.length > 0 && (
+        <Section title="Simulations de l’ancienne version">
           <div className="note">
             <p>{legacy.length} simulation(s) de l’ancienne version sont présentes dans ce navigateur mais absentes de votre compte (enregistrées hors connexion dans l’ancienne application).</p>
             <ul className="plain small">{legacy.slice(0, 8).map((s) => <li key={s.id}>{String(s.title ?? s.number ?? s.id)}</li>)}{legacy.length > 8 && <li>…</li>}</ul>
             <Button variant="primary" disabled={busy} onClick={() => void importLegacy(legacy)}>Reprendre ces simulations</Button>
           </div>
-        ) : <p className="muted small">Aucune simulation de l’ancienne version en attente dans ce navigateur.</p>}
-      </Section>
+        </Section>
+      )}
 
       <OwnerAlerts />
 

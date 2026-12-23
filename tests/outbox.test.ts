@@ -164,7 +164,7 @@ test('file d’e-mails : séquence de bienvenue en HTML illustré, version texte
   assert.match(m1!, /img\/email\/simulation\.jpg/);
   assert.match(m2!, /1&nbsp;070&nbsp;€/);
   assert.match(m2!, /#economies/);
-  assert.match(m3!, /Démarrer mon essai gratuit/);
+  assert.match(m3!, /Commencer gratuitement/);
   assert.match(m3!, /img\/email\/quittance\.jpg/);
   for (const h of [m1!, m2!, m3!]) {
     assert.ok(h.includes(unsub), 'désinscription');
