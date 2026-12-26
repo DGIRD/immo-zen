@@ -245,6 +245,17 @@ export interface TaxPropertyInputs {
   bilan_opening_equity?: number;
   /** Bilan 2033-A (foyer, par année) : corrections manuelles, conservées même annulées. */
   bilan_corrections?: BilanCorrection[];
+  /** Dépenses oubliées d'une année déjà déclarée (params › foyer), par identifiant de dépense. */
+  late_expenses?: Record<string, LateExpense>;
+}
+
+/** Dépense oubliée d'une année déjà déclarée : hors des calculs tant que la rectification n'est pas déposée. */
+export interface LateExpense {
+  /** Année déclarée où la dépense aurait dû figurer. */
+  year: number;
+  added: string;
+  /** Date de dépôt de la rectification ; vide : à régulariser. */
+  filed_on?: string | null;
 }
 
 /** Correction manuelle d'une ligne du bilan, avec son motif ; une correction annulée reste dans l'historique. */

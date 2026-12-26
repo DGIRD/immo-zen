@@ -15,6 +15,9 @@ import { breakdown, inCategory, namedCategories, othersLabels, OTHERS, type Brea
 import { coveredIncomeIds, incomeDuplicates } from '../../domain/incomeOverlap.ts';
 import { expenseYears, isDepreciable } from '../../domain/fiscal.ts';
 import { round2 } from '../../domain/simulator.ts';
+import { expenseYear, lateStatus } from '../../domain/regularisation.ts';
+import { LATE_REQUIRED, LateChoice, useLate, type LateAnswer } from '../../ui/LateChoice.tsx';
+import { href } from '../../ui/router.ts';
 import { DataTable, type Column } from '../../ui/DataTable.tsx';
 import { GridEditor, type GridColumn } from '../../ui/GridEditor.tsx';
 import { expenseDuplicates, findDuplicates, sameExpense } from '../../domain/duplicates.ts';
@@ -38,6 +41,8 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
   const store = useStore();
   const { data } = store;
   const { ask, dialog } = useConfirm();
+  const late = useLate();
+  const toFix = data.expenses.filter((e) => lateStatus(e, late.inputs) === 'a_regulariser');
   const [edit, setEdit] = useState<Expense | 'new' | null>(() => (!propertyId && new URLSearchParams(location.hash.split('?')[1] ?? '').get('ajout') === 'depense' ? 'new' : null));
   // ?ajout=releve (barre du haut, tableau de bord) : ouvre directement l'import du relevé bancaire
   const [importing, setImporting] = useState(() => new URLSearchParams(location.hash.split('?')[1] ?? '').get('ajout') === 'releve');
@@ -86,6 +91,8 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
     { id: 'nature', label: 'Nature', value: (e) => EXPENSE_NATURE_LABELS[e.nature] },
     { id: 'amort', label: 'Amortissement', value: (e) => (isDepreciable(e) ? expenseYears(e, data.settings?.tax_inputs?.params?.[e.property_id] ?? {}) : null),
       render: (e) => (isDepreciable(e) ? `${String(expenseYears(e, data.settings?.tax_inputs?.params?.[e.property_id] ?? {})).replace('.', ',')} ans${e.amortization_years ? '' : ' (défaut)'}` : '—'), defaultHidden: false },
+    { id: 'late', label: 'Déclaration', value: (e) => (lateStatus(e, late.inputs) === 'a_regulariser' ? `à régulariser ${expenseYear(e)}` : null), mobile: true,
+      render: (e) => (lateStatus(e, late.inputs) === 'a_regulariser' ? <a className="pill pill-warn" href={href('/declaration')} title="Oubliée d’une année déjà déclarée : hors des calculs jusqu’à la rectification">à régulariser {expenseYear(e)}</a> : '') },
     { id: 'supplier', label: 'Fournisseur', value: (e) => e.supplier },
     { id: 'label', label: 'Libellé', value: (e) => e.label, defaultHidden: true },
     { id: 'dup', label: 'Doublon', value: (e) => (dups.ids.has(e.id) ? 'doublon possible' : null), mobile: true,
@@ -135,6 +142,8 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
       // nouvelle catégorie : la nature suit, sauf si elle avait été choisie à la main
       if (values.category && row.nature === defaultNature(row.category)) patch.nature = defaultNature(values.category as ExpenseCategory);
       if ((patch.payment_status ?? row.payment_status) === 'a_payer') patch.paid_on = null;
+      // payée le jour même : la date de paiement suit la date modifiée
+      else if (patch.expense_date && !('paid_on' in values) && row.paid_on === row.expense_date) patch.paid_on = patch.expense_date;
       else if (!(patch.paid_on ?? row.paid_on)) patch.paid_on = (patch.expense_date ?? row.expense_date);
       if (await store.update('expenses', row, patch, `La dépense du ${date(row.expense_date)}`)) n++;
     }
@@ -149,7 +158,8 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
   };
   async function duplicate(e: Expense) {
     const { id: _i, user_id: _u, version: _v, created_at: _c, updated_at: _up, import_ref: _r, document_id: _d, ...rest } = e;
-    if (await store.create('expenses', { ...rest, document_id: null, import_ref: null })) store.notify('Ligne dupliquée.');
+    const copy = await store.create('expenses', { ...rest, document_id: null, import_ref: null });
+    if (copy && (lateStatus(e, late.inputs) !== 'a_regulariser' || await late.mark([copy]))) store.notify('Ligne dupliquée.');
   }
 
   return (
@@ -175,6 +185,10 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
         <p className="note note-info income-dup-note">{incomeDups.length} recette{incomeDups.length > 1 ? 's' : ''} importée{incomeDups.length > 1 ? 's' : ''} d’un relevé {incomeDups.length > 1 ? 'sont' : 'est'} aussi saisie{incomeDups.length > 1 ? 's' : ''} en paiement{incomeDups.length > 1 ? 's' : ''} sur le bail : elles ne sont comptées qu’une fois, depuis Loyers et paiements.{' '}
           <button type="button" className="link" onClick={() => setCleanup(true)}>Voir et nettoyer ces doublons</button></p>
       )}
+      {toFix.length > 0 && !grid && (
+        <p className="note note-warn">{toFix.length} dépense{toFix.length > 1 ? 's' : ''} oubliée{toFix.length > 1 ? 's' : ''} d’une année déjà déclarée ({money2(round2(toFix.reduce((a, e) => a + e.amount, 0)))}), hors de la déclaration pour l’instant.{' '}
+          <a href={href('/declaration')}>Régulariser</a></p>
+      )}
       {extraShown.length > 0 && !grid && status !== 'doublons' && (
         <p className="note note-warn">{extraShown.length} ligne{extraShown.length > 1 ? 's semblent' : ' semble'} en double (même bien, même montant, même date ou même catégorie à quelques jours).{' '}
           <button type="button" className="link" onClick={() => setStatus('doublons')}>Afficher les doublons</button>{' · '}
@@ -198,10 +212,19 @@ export function ExpensesPage({ propertyId }: { propertyId?: string }) {
         rowActions={(e) => [
           { label: 'Modifier', onSelect: () => setEdit(e) },
           ...(e.payment_status === 'a_payer' ? [{ label: 'Marquer payée aujourd’hui', onSelect: () => void store.update('expenses', e, { payment_status: 'paye', paid_on: todayParis() }, 'La dépense') }] : []),
+          ...(lateStatus(e, late.inputs) === 'a_regulariser'
+            ? [{ label: `Déjà dans la déclaration ${expenseYear(e)}`, onSelect: () => void late.unmark([e.id]) }]
+            : !lateStatus(e, late.inputs) && late.question(e) ? [{ label: `Oubliée de la déclaration ${expenseYear(e)}`, onSelect: () => void late.mark([e]) }] : []),
           { label: 'Dupliquer', onSelect: () => void duplicate(e) },
           { label: 'Supprimer', danger: true, onSelect: () => void del([e]) },
         ]}
-        bulkActions={(sel, clear) => <Button size="sm" variant="danger" onClick={async () => { if (await del(sel)) clear(); }}>Supprimer ({sel.length})</Button>}
+        bulkActions={(sel, clear) => {
+          const forgotten = sel.filter((e) => !lateStatus(e, late.inputs) && late.question(e));
+          return <>
+            {forgotten.length > 0 && <Button size="sm" onClick={async () => { if (await late.mark(forgotten)) clear(); }}>Oubliées de la déclaration ({forgotten.length})</Button>}
+            <Button size="sm" variant="danger" onClick={async () => { if (await del(sel)) clear(); }}>Supprimer ({sel.length})</Button>
+          </>;
+        }}
         empty={<EmptyState title="Aucune dépense" action={owned.length > 0 && <Button variant="primary" onClick={() => setEdit('new')}>Ajouter une dépense</Button>}>
           {owned.length ? 'Copropriété, taxe foncière, assurances, intérêts, travaux, mobilier, entretien, gestion…' : <>Ajoutez d’abord un bien dans <a href="#/biens">Mes biens</a>.</>}
         </EmptyState>} />
@@ -230,8 +253,14 @@ export function ExpenseDialog({ expense, onClose, propertyId }: { expense: Expen
   const [busy, setBusy] = useState(false);
   const [dups, setDups] = useState<Expense[] | null>(null);
   const [reading, setReading] = useState(false);
+  const late = useLate();
+  const [answer, setAnswer] = useState<LateAnswer | null>(null);
   const k = existing?.id ?? (expense === 'new' ? 'new' : null);
-  if (k !== key) { setKey(k); setD(existing ? { ...existing } : blank()); setFile(null); setErr(null); setDups(null); }
+  if (k !== key) { setKey(k); setD(existing ? { ...existing } : blank()); setFile(null); setErr(null); setDups(null); setAnswer(existing && lateStatus(existing, late.inputs) === 'a_regulariser' ? 'oubliee' : null); }
+  const status = existing ? lateStatus(existing, late.inputs) : null;
+  const asked = d.category && d.expense_date && d.property_id ? late.question({ property_id: d.property_id, category: d.category, expense_date: d.expense_date, payment_status: d.payment_status ?? 'paye', paid_on: d.paid_on ?? null }) : null;
+  // déjà classée, ou enregistrée avant cette année-là : la question ne se repose que si l'année change
+  const lateYear = asked && !(existing && status !== 'a_regulariser' && expenseYear(existing) === asked) ? asked : null;
 
   /** Montant, date, fournisseur et catégorie lus sur le justificatif choisi (nouvelle dépense) ; les champs restent modifiables. */
   async function fillFromFile(f: File) {
@@ -264,6 +293,7 @@ export function ExpenseDialog({ expense, onClose, propertyId }: { expense: Expen
     if ((d.recoverable_amount ?? 0) < 0 || (d.recoverable_amount ?? 0) > d.amount) return setErr('La part récupérable doit être comprise entre 0 et le montant.');
     if (d.amortization_years != null && !(d.amortization_years > 0 && d.amortization_years <= 50)) return setErr('Durée d’amortissement entre 1 et 50 ans.');
     if (d.payment_status === 'paye' && !d.paid_on) return setErr('Indiquez la date de paiement.');
+    if (lateYear && !answer) return setErr(LATE_REQUIRED);
     if (!dups) {
       const same = findDuplicates({ id: existing?.id, property_id: d.property_id, amount: round2(d.amount), expense_date: d.expense_date, category: d.category!, label: d.label ?? null, supplier: d.supplier ?? null }, store.data.expenses, sameExpense);
       if (same.length) { setDups(same); return; }
@@ -281,7 +311,11 @@ export function ExpenseDialog({ expense, onClose, propertyId }: { expense: Expen
       const payload: Insert<Expense> = { ...rest, amount: round2(d.amount), recoverable_amount: round2(d.recoverable_amount ?? 0), supplier: d.supplier?.trim() || null, label: d.label?.trim() || null,
         paid_on: d.payment_status === 'paye' ? d.paid_on : null, document_id: documentId };
       const row = existing ? await store.update('expenses', existing, payload, 'La dépense') : await store.create('expenses', payload);
-      if (row) { store.notify('Dépense enregistrée.'); onClose(); }
+      if (!row) return;
+      if (lateYear && answer === 'oubliee') await late.mark([row]);
+      else if (status === 'a_regulariser') await late.unmark([row.id]);
+      store.notify(lateYear && answer === 'oubliee' ? `Dépense enregistrée, à régulariser dans la déclaration ${lateYear}.` : 'Dépense enregistrée.');
+      onClose();
     } finally {
       setBusy(false);
     }
@@ -303,7 +337,7 @@ export function ExpenseDialog({ expense, onClose, propertyId }: { expense: Expen
       </div>
       <div className="grid">
         <NumberInput label={d.category === 'loyer' ? 'Montant reçu' : 'Montant TTC'} suffix="€" value={d.amount ?? null} onChange={(v) => set('amount', v ?? undefined)} />
-        <TextInput label="Date" type="date" value={d.expense_date} onChange={(v) => set('expense_date', v)} />
+        <TextInput label="Date" type="date" value={d.expense_date} onChange={(v) => { setDups(null); if (v.slice(0, 4) !== d.expense_date?.slice(0, 4)) setAnswer(null); setD((x) => ({ ...x, expense_date: v, ...(x.payment_status === 'paye' && x.paid_on === x.expense_date ? { paid_on: v } : {}) })); }} />
         <Select label="Bien" value={d.property_id || null} onChange={(v) => set('property_id', v ?? '')} allowEmpty="Choisir…" options={owned.map((p) => [p.id, p.title] as const)} />
         <Select label="Catégorie" value={d.category!} onChange={(v) => setD((x) => ({ ...x, category: v ?? 'autre', nature: existing ? x.nature : defaultNature(v ?? 'autre') }))} options={existing?.category === 'loyer' ? [...CATS, LEGACY_LOYER] : CATS} />
       </div>
@@ -323,6 +357,7 @@ export function ExpenseDialog({ expense, onClose, propertyId }: { expense: Expen
           <TextArea label="Notes" value={d.notes} onChange={(v) => set('notes', v || null)} rows={2} />
         </div>
       </details>
+      {lateYear && <LateChoice year={lateYear} value={answer} onChange={(v) => { setErr(null); setAnswer(v); }} />}
       {dups && <DupWarning dups={dups} titles={new Map(store.data.properties.map((p) => [p.id, p.title]))} />}
       {err && <p className="form-error" role="alert">{err}</p>}
     </Modal>
@@ -336,10 +371,15 @@ function QuickAdd({ owned, defaultProperty }: { owned: { id: string; title: stri
   const [d, setD] = useState({ property_id: defaultProperty, expense_date: today, category: 'copropriete' as ExpenseCategory, label: '', amount: '' });
   const [busy, setBusy] = useState(false);
   const [dups, setDups] = useState<Expense[] | null>(null);
+  const late = useLate();
+  const [answer, setAnswer] = useState<LateAnswer | null>(null);
+  const [asking, setAsking] = useState(false);
+  const lateYear = d.property_id && d.expense_date ? late.question({ ...d, payment_status: 'paye', paid_on: d.expense_date }) : null;
   const amount = Number(d.amount.replace(/\s/g, '').replace(',', '.'));
   const ok = d.property_id && d.expense_date && Number.isFinite(amount) && amount > 0;
   async function add() {
     if (!ok) { store.notify('Indiquez le bien, la date et un montant positif.', 'error'); return; }
+    if (lateYear && !answer) { setAsking(true); return; }
     if (!dups) {
       const same = findDuplicates({ property_id: d.property_id, amount: round2(amount), expense_date: d.expense_date, category: d.category, label: d.label.trim() || null, supplier: null }, store.data.expenses, sameExpense);
       if (same.length) { setDups(same); return; }
@@ -348,10 +388,14 @@ function QuickAdd({ owned, defaultProperty }: { owned: { id: string; title: stri
     try {
       const row = await store.create('expenses', { property_id: d.property_id, expense_date: d.expense_date, category: d.category, nature: defaultNature(d.category),
         label: d.label.trim() || null, amount: round2(amount), recoverable_amount: 0, payment_status: 'paye', paid_on: d.expense_date, supplier: null });
-      if (row) { store.notify('Ligne ajoutée.'); setD((x) => ({ ...x, label: '', amount: '' })); setDups(null); }
+      if (row) {
+        if (lateYear && answer === 'oubliee') await late.mark([row]);
+        store.notify(lateYear && answer === 'oubliee' ? `Ligne ajoutée, à régulariser dans la déclaration ${lateYear}.` : 'Ligne ajoutée.');
+        setD((x) => ({ ...x, label: '', amount: '' })); setDups(null);
+      }
     } finally { setBusy(false); }
   }
-  const upd = (patch: Partial<typeof d>) => { setDups(null); setD({ ...d, ...patch }); };
+  const upd = (patch: Partial<typeof d>) => { setDups(null); if (patch.expense_date !== undefined && patch.expense_date.slice(0, 4) !== d.expense_date.slice(0, 4)) { setAnswer(null); setAsking(false); } setD({ ...d, ...patch }); };
   return (
     <>
     <form className="quick-add" onSubmit={(e) => { e.preventDefault(); void add(); }} aria-label="Ajout rapide d’une dépense">
@@ -366,6 +410,7 @@ function QuickAdd({ owned, defaultProperty }: { owned: { id: string; title: stri
       <input aria-label="Montant" placeholder="Montant €" inputMode="decimal" value={d.amount} onChange={(e) => upd({ amount: e.target.value })} />
       <Button type="submit" variant="primary" disabled={busy}>{dups ? 'Ajouter quand même' : '+ Ajouter'}</Button>
     </form>
+    {asking && lateYear && <LateChoice year={lateYear} value={answer} onChange={setAnswer}><p className="small">Choisissez, puis cliquez de nouveau sur « + Ajouter ».</p></LateChoice>}
     {dups && <DupWarning dups={dups} titles={new Map(owned.map((p) => [p.id, p.title]))} onCancel={() => setDups(null)} />}
     </>
   );

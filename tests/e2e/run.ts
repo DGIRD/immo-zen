@@ -2069,6 +2069,11 @@ async function main() {
       await quick.getByLabel('Libellé').fill(label);
       await quick.getByLabel('Montant').fill(amount);
       await quick.getByRole('button', { name: '+ Ajouter' }).click();
+      // après le 15 juin, l'année précédente est déclarée : l'application demande si la dépense y figurait
+      if (new Date().toISOString().slice(0, 10) > `${Number(lastYear) + 1}-06-15`) {
+        await page.getByLabel(/Oui, déjà dans la déclaration/).check();
+        await quick.getByRole('button', { name: '+ Ajouter' }).click();
+      }
       await page.getByText('Ligne ajoutée.').last().waitFor();
     };
     await page.goto(url + '#/depenses');
@@ -2434,6 +2439,63 @@ async function main() {
     await sec.getByText('Meuble : Lit et literie').waitFor();
     assert.match(await sec.innerText(), /5 ans/);
     await page.screenshot({ path: join(out, '27-amortissements.png'), fullPage: true });
+  });
+
+  await step('dépense oubliée d’une année déclarée : question, mise de côté, régularisation', async () => {
+    const y = Number(await page.evaluate(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()).slice(0, 4))) - 2;
+    const setRegime = async (regime: string) => {
+      await page.goto(url + '#/declaration');
+      await page.getByLabel('Année des revenus').selectOption(String(y + 2)); // année de détention du parking
+      await page.getByRole('tab', { name: /Vérifier/ }).click();
+      await page.getByLabel('Régime de Parking détenu').selectOption(regime);
+      await page.waitForFunction((r) => (document.querySelector('select[aria-label="Régime de Parking détenu"]') as HTMLSelectElement | null)?.value === r, regime);
+      await page.waitForTimeout(500);
+    };
+    await page.goto(url + '#/declaration');
+    await page.getByLabel('Année des revenus').selectOption(String(y + 2));
+    await page.getByRole('tab', { name: /Vérifier/ }).click();
+    const regime = await page.getByLabel('Régime de Parking détenu').inputValue();
+    await setRegime('reel_bic');
+    await page.goto(url + '#/depenses');
+    await page.getByRole('button', { name: 'Ajouter une dépense' }).first().click();
+    const dlg = page.locator('dialog[open]');
+    await dlg.getByLabel('Bien').selectOption({ label: 'Parking détenu' });
+    await dlg.getByLabel('Catégorie').selectOption('assurance');
+    await dlg.getByLabel('Montant TTC').fill('321');
+    await dlg.getByLabel('Libellé').fill('Assurance oubliée');
+    await dlg.getByLabel('Date', { exact: true }).fill(`${y}-05-10`);
+    assert.equal(await dlg.getByLabel('Payée le').inputValue(), `${y}-05-10`, 'la date de paiement suit la date');
+    await dlg.getByRole('button', { name: 'Enregistrer' }).click();
+    await dlg.getByText('Précisez si la dépense figurait').waitFor();
+    await dlg.getByLabel(/Non, oubliée/).check();
+    await page.screenshot({ path: join(out, '80-depense-oubliee.png') });
+    await dlg.getByRole('button', { name: 'Enregistrer' }).click();
+    await page.getByText(`à régulariser dans la déclaration ${y}.`).waitFor();
+    await page.getByRole('link', { name: 'Régulariser', exact: true }).click();
+    const panel = page.locator('.late-panel');
+    await panel.getByRole('heading', { name: 'À régulariser (1)' }).waitFor();
+    assert.match((await panel.innerText()).replace(/[\u202f\u00a0]/g, ' '), /321,00 €/);
+    await page.screenshot({ path: join(out, '81-a-regulariser.png'), fullPage: true });
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await noHorizontalScroll(page);
+    await panel.screenshot({ path: join(out, '81-a-regulariser-mobile.png') });
+    await page.setViewportSize(size);
+    const [pdf] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: 'Dossier et lettre (PDF)' }).click()]);
+    assert.equal(pdf.suggestedFilename(), `immo-zen-regularisation-${y}.pdf`);
+    await pdf.saveAs(join(out, '81-regularisation.pdf'));
+    const [liasse] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: 'Liasse corrigée (PDF)' }).click()]);
+    assert.equal(liasse.suggestedFilename(), `immo-zen-liasse-lmnp-${y}-rectificative.pdf`);
+    await liasse.saveAs(join(out, '81-liasse-rectificative.pdf'));
+    await panel.getByRole('button', { name: 'Rectification déposée' }).click();
+    await page.locator('dialog[open]').getByRole('button', { name: 'Enregistrer le dépôt' }).click();
+    await panel.getByText(/1 dépense .* régularisée, rectification déposée le/).waitFor();
+    // retour à l'état initial pour la suite du parcours
+    await page.goto(url + '#/depenses');
+    await page.getByLabel('Période').selectOption(`annee:${y}`);
+    await page.locator('table.dt-table tbody tr', { hasText: '321,00' }).getByRole('button', { name: /Supprimer la dépense/ }).click();
+    await page.getByLabel('Période').selectOption(`annee:${y + 2}`);
+    await setRegime(regime);
   });
 
   await step('Mes biens : décomposition du coût d’acquisition, reprise dans la déclaration au réel', async () => {

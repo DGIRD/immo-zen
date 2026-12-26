@@ -25,6 +25,8 @@ export interface LiasseInput {
   editedOn: string;
   /** Imprimés officiels (PDF de impots.gouv.fr) ; à défaut, formulaires redessinés. */
   cerfa?: CerfaSources | null;
+  /** Liasse corrigée d'une année déjà déclarée. */
+  rectificative?: boolean;
 }
 
 const r0 = (v: number) => Math.round(v);
@@ -151,7 +153,7 @@ export function liasseDoc(i: LiasseInput): PdfDoc {
   ] });
 
   return {
-    title: `Liasse fiscale LMNP - exercice ${year}`,
+    title: `Liasse fiscale LMNP${i.rectificative ? ' rectificative' : ''} - exercice ${year}`,
     subtitle: `${i.declarant?.name ? `${i.declarant.name} - ` : ''}document de travail édité par Immo-Zen le ${fr(i.editedOn)} à partir des loyers encaissés, des dépenses payées et des amortissements. Ce n'est pas l'imprimé officiel : la liasse 2031 et 2033 se dépose en ligne (espace professionnel sur impots.gouv.fr ou télétransmission). Montants des formulaires à l'euro. À vérifier avec les notices 2031-NOT et 2033-NOT ; ne vaut pas conseil fiscal.`,
     sections,
     footer: `Immo-Zen - liasse LMNP ${year} - document de travail`,
