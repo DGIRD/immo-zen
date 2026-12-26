@@ -9,6 +9,8 @@ import { EstimatePanel } from '../ui/EstimatePanel.tsx';
 import { MarketRentPanel } from '../ui/MarketRentPanel.tsx';
 import { RenegotiationHint } from '../ui/LoanRateHint.tsx';
 import { normalizeInputs, simulate, simulatedCashflow } from '../domain/simulator.ts';
+import { maxPriceFor } from '../domain/simLevers.ts';
+import { SimResult } from '../ui/SimResult.tsx';
 import { PurchaseOfferButton } from './PurchaseOffer.tsx';
 import { OfferScenariosPanel } from './OfferScenarios.tsx';
 import { Button, EmptyState, Help, KeyValue, PageHeader, Section, StatusBadge, Tabs, TextInput, useConfirm } from '../ui/components.tsx';
@@ -259,14 +261,17 @@ function SimulationPanel({ propertyId, main, offer, offers }: {
   offers?: (main: Scenario) => React.ReactNode;
 }) {
   const r = main ? scenarioResult(main) : null;
+  const balance = useMemo(() => (main && r && r.cashflowMonthlyYear1 < 0 ? maxPriceFor(normalizeInputs(main.inputs), r.monthlyRent, 0) : null), [main]);
   return (
     <>
       <Section title="Simulation" actions={<>{main && offer?.(main)}<Button variant="primary" size="sm" onClick={() => navigate(`/bien/${propertyId}/modifier`)}>{main ? 'Modifier la simulation' : 'Créer la simulation'}</Button></>}>
         {!main ? <EmptyState title="Aucune simulation">Renseignez prix, financement, loyer et charges pour estimer le coût, le crédit, le rendement et le cash-flow de ce bien.</EmptyState>
-          : r ? <KeyValue items={[
-            ['Coût total', money(r.totalCost)], ['Emprunt', money(r.loanAmount)], ['Mensualité', money(r.monthlyPaymentWithInsurance)],
-            ['Rendement brut', pct(r.grossYield)], ['Cash-flow / mois', money(simulatedCashflow(r))], ['Mise à jour', date(main.updated_at)],
-          ]} />
+          : r ? <>
+            {simulatedCashflow(r) !== null && <SimResult r={r} balance={balance} wide />}
+            <KeyValue items={simulatedCashflow(r) !== null
+              ? [['Prix proposé', money(r.offerFai)], ['Emprunt', money(r.loanAmount)], ['Mise à jour', date(main.updated_at)]]
+              : [['Coût total', money(r.totalCost)], ['Emprunt', money(r.loanAmount)], ['Mensualité', money(r.monthlyPaymentWithInsurance)], ['Mise à jour', date(main.updated_at)]]} />
+          </>
           : <p className="muted">Hypothèses invalides : ouvrez la simulation pour les corriger.</p>}
         <Help>Une seule simulation par bien : modifiez-la autant que vous le souhaitez, elle met à jour la fiche (prix, surface, travaux, loyer). Pour comparer plusieurs offres, utilisez les scénarios d’offre.</Help>
       </Section>

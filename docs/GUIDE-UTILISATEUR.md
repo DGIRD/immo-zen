@@ -77,6 +77,13 @@ Accessible seul ou depuis un bien en prospection ; seuls les biens en prospectio
 
 Le **prix affiché, frais d'agence inclus**, permet de calculer la négociation (en euros et en %) par rapport au prix proposé, frais d'agence compris. Le **loyer hors charges** se calcule à partir de la surface et d'un loyer au m² **bas** ou **haut** (sélecteur), ou se saisit librement ; le **loyer charges comprises** y ajoute la provision. En saisissant les charges de copropriété, la part récupérable et la provision sont proposées à 80 % (arrondies à l'euro supérieur) et restent modifiables. L'assurance PNO est proposée à 99 € par an. Le **cash-flow** n'est simulé qu'une fois le loyer connu (loyer au m² et surface, ou loyer saisi) : sans loyer, il s'affiche « — » au lieu d'un montant négatif fait des seules charges.
 
+**Faire varier le prix et le loyer** : trois vues, en tête d'un projet déjà chiffré (en saisie complète, bouton « Ouvrir les curseurs »).
+- **Curseurs** : prix d'achat (frais d'agence inclus), loyer possible et apport, avec des raccourcis (prix demandé, −5 à −15 %, prix d'équilibre, loyers de marché). Un loyer réglé ainsi remplace le loyer calculé au m².
+- **Tableau** : ce qui reste chaque mois pour plusieurs prix et plusieurs loyers ; une case cliquée s'applique à la simulation.
+- **Objectif** : le montant à garder chaque mois donne le prix à ne pas dépasser, et le loyer qu'il faudrait au prix demandé.
+
+Ces réglages modifient la simulation du bien, enregistrée automatiquement ; « Annuler mes essais » reprend les valeurs de l'ouverture de l'écran.
+
 Les résultats sont avant impôts et ne constituent pas un conseil financier.
 
 ## Locataires et baux
