@@ -515,9 +515,9 @@ ${faq([
     title: 'Calcul plus-value immobilière : avant et après la réforme 2028',
     updated: '2026-12-16',
     h1: 'Calcul de la plus-value immobilière : régime actuel et réforme 2028',
-    description: 'Calculez gratuitement l’impôt sur la plus-value d’un bien locatif avec les abattements actuels, et comparez avec la réforme votée par le Sénat (20 % après 2 ans, sans abattement, ventes à partir de 2028). Sans inscription.',
-    pitch: 'L’impôt sur la plus-value de votre bien locatif avec les règles actuelles, et le même calcul avec la réforme votée par le Sénat.',
-    card: 'Impôt sur la plus-value aujourd’hui et avec la réforme 2028 votée par le Sénat.',
+    description: 'Calculez gratuitement l’impôt sur la plus-value d’un bien locatif avec les abattements actuels, et comparez avec la réforme votée par le Sénat (20 % après 2 ans, sans abattement), écartée du budget 2027. Sans inscription.',
+    pitch: 'L’impôt sur la plus-value de votre bien locatif avec les règles actuelles, et le même calcul avec la réforme votée par le Sénat, écartée du budget 2027.',
+    card: 'Impôt sur la plus-value aujourd’hui et avec la réforme votée par le Sénat, écartée du budget 2027.',
     script: 'plus-value.js',
     guides: [['rentabilite-patrimoine-projet-de-vie', 'Rentabilité, patrimoine et projet de vie'], ['location-nue-ou-meublee-lmnp', 'Location nue ou meublée : quel régime fiscal ?']],
     form: `<form class="calc tool-form" id="calc-plusvalue" aria-labelledby="form-title">
@@ -565,7 +565,7 @@ ${faq([
 <li><strong>Surtaxe</strong> de 2 % à 6 % quand la plus-value imposable dépasse 50 000 €.</li>
 </ul>
 <h2 id="reforme">La réforme votée par le Sénat</h2>
-<p>Le 24 novembre 2026, le Sénat a voté pour les ventes à partir du 1er janvier 2028 : un taux global de 20 % après deux ans de détention (32 % avant), la suppression des abattements et de la surtaxe, et un prix d’achat revalorisé de l’inflation. Le gouvernement y est opposé et le texte n’est pas définitif. Le simulateur suppose que les forfaits de frais et de travaux sont conservés. Le détail est dans notre article <a href="../actualites/plus-value-immobiliere-reforme-senat-2028.html">sur la réforme des plus-values</a>.</p>
+<p>Le 24 novembre 2026, le Sénat a voté pour les ventes à partir du 1er janvier 2028 : un taux global de 20 % après deux ans de détention (32 % avant), la suppression des abattements et de la surtaxe, et un prix d’achat revalorisé de l’inflation. Cette réforme n’a pas été retenue dans le budget 2027, adopté définitivement le 18 décembre 2026 : les règles actuelles restent en place, et la comparaison n’a plus qu’une valeur d’illustration. Le simulateur suppose que les forfaits de frais et de travaux sont conservés. Le détail est dans notre article <a href="../actualites/plus-value-immobiliere-reforme-senat-2028.html">sur la réforme des plus-values</a>.</p>
 <h2 id="exemple">Exemple chiffré</h2>
 <p>Un appartement acheté 150 000 € en juin 2012 et vendu 250 000 € en juin 2027 (15 ans de détention, forfaits de 7,5 % et 15 %, hypothèses d’illustration) :</p>
 <table>
@@ -582,8 +582,9 @@ ${faq([
 <h2 id="faq">Questions fréquentes</h2>
 ${faq([
   ['La résidence principale est-elle concernée ?', 'Non. Sa vente reste exonérée dans les deux régimes.'],
-  ['Faut-il vendre avant 2028 ?', 'Pas sur la base d’un vote du Sénat : la mesure peut être retirée avant l’adoption définitive du budget, et l’indice d’inflation retenu change tout le calcul. Elle concerne surtout les détentions de plus de 20 ans.'],
+  ['Faut-il vendre avant 2028 ?', 'Pas à cause de cette réforme : elle n’a pas été retenue dans le budget 2027, adopté définitivement le 18 décembre 2026. Les abattements pour durée de détention restent en place.'],
   ['Pourquoi ajouter les amortissements LMNP ?', 'Depuis la loi de finances pour 2025, les amortissements déduits pendant la location meublée sont réintégrés dans la plus-value lors de la revente, sauf exceptions (résidences services notamment).'],
+  ['Je vends un meublé en 2027 : l’impôt peut-il être reporté ?', 'Le budget 2027 le prévoit pour un loueur non professionnel qui réinvestit tout le prix de vente, dans les neuf mois, dans un logement neuf loué nu sous le statut du bailleur privé. La loi n’est pas encore promulguée, et ce calculateur n’en tient pas compte.'],
   ['Le calcul est-il exact pour ma vente ?', 'C’est une estimation : il ne gère ni les exonérations particulières (première cession d’un logement, faibles revenus), ni les biens détenus en SCI, ni le calcul exact des années de détention par le notaire.'],
 ])}`,
   }
