@@ -480,7 +480,7 @@ ${faq([
 <li><strong>Toutes les locations</strong> : l’exception votée par le Sénat pour les locations commencées au plus tard le 1er octobre 2026 n’a pas été retenue. Les bailleurs déjà installés sont concernés.</li>
 <li><strong>Fin du report</strong> : la part non déduite à partir de 2027 est perdue. Le stock d’amortissements non déduits avant 2027 reste déductible, hors plafond, jusqu’au 31 décembre 2036.</li>
 </ul>
-<p>Le budget 2027 a été adopté définitivement le 18 décembre 2026 ; le Conseil constitutionnel doit se prononcer avant la promulgation, attendue d’ici la fin de l’année. Les règles s’appliquent aux revenus de 2027. Suivez l’évolution dans notre article <a href="../actualites/budget-2027-lmnp-plafonnement-amortissements.html">sur le plafonnement des amortissements LMNP</a>.</p>
+<p>Le budget 2027 a été adopté définitivement le 18 décembre 2026 ; le Conseil constitutionnel, saisi notamment sur cet article par des sénateurs, doit se prononcer avant la promulgation, attendue d’ici la fin de l’année. Les règles s’appliquent aux revenus de 2027. Suivez l’évolution dans notre article <a href="../actualites/budget-2027-lmnp-plafonnement-amortissements.html">sur le plafonnement des amortissements LMNP</a>.</p>
 <h2 id="methode">Comment le calcul est fait</h2>
 <ul>
 <li><strong>Amortissement actuel</strong> d’un bien = valeur du bâti ÷ durée d’amortissement.</li>
@@ -503,7 +503,7 @@ ${faq([
 <p>Le résultat est le même que le bien soit loué depuis 2025 ou depuis 2027 : le texte retenu ne fait plus de différence.</p>
 <h2 id="faq">Questions fréquentes</h2>
 ${faq([
-  ['Le plafonnement s’applique-t-il dès 2027 ?', 'Dans le texte, il s’appliquerait aux revenus de 2027, déclarés au printemps 2028. Il faut d’abord que la loi de finances soit définitivement adoptée, validée par le Conseil constitutionnel et promulguée.'],
+  ['Le plafonnement s’applique-t-il dès 2027 ?', 'Oui, sauf censure : il vise les revenus de 2027, déclarés au printemps 2028. Le budget a été adopté définitivement le 18 décembre 2026 ; le Conseil constitutionnel, saisi le 21 décembre, notamment sur cet article, doit encore se prononcer avant la promulgation.'],
   ['Ma location a commencé avant le 1er octobre 2026 : suis-je protégé ?', 'Non. Le Sénat avait voté cette exception, mais le texte retenu par le gouvernement et adopté par l’Assemblée ne la reprend pas : toutes les locations meublées au réel sont concernées.'],
   ['Le micro-BIC est-il concerné ?', 'Non : au micro-BIC, il n’y a pas d’amortissement, seulement un abattement forfaitaire. Avec le plafonnement, l’écart entre micro-BIC et réel se réduit pour certains biens.'],
   ['Que deviennent les amortissements reportés ?', 'Le stock non déduit avant 2027 reste déductible, sans plafond, jusqu’au 31 décembre 2036 (pour les meublés de tourisme, dans la limite de la moitié du résultat). En revanche, la part plafonnée à partir de 2027 n’est plus reportable.'],
