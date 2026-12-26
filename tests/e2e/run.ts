@@ -3179,7 +3179,11 @@ async function main() {
         f.method = 'post'; f.enctype = 'multipart/form-data'; f.action = 'partage';
         for (const [k, v] of Object.entries(fields)) { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.append(i); }
         if (image) {
-          const blob = await (await fetch('icon-192.png')).blob();
+          // capture longue (« Capturer plus ») : 1 080 × 7 000 px, découpée avant la lecture
+          const c = document.createElement('canvas'); c.width = 1080; c.height = 7000;
+          const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, 1080, 7000); g.fillStyle = '#000'; g.font = '48px sans-serif';
+          for (let y = 100; y < 7000; y += 400) g.fillText(`Ligne ${y}`, 40, y);
+          const blob = await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!), 'image/png'));
           const dt = new DataTransfer(); dt.items.add(new File([blob], 'capture.png', { type: 'image/png' }));
           const i = document.createElement('input'); i.type = 'file'; i.name = 'captures'; i.files = dt.files; f.append(i);
         }
@@ -3201,6 +3205,8 @@ async function main() {
     await ap.waitForURL(/depuis=partage/);
     await ap.getByText('La lecture des captures n’est pas disponible ici').waitFor();
     await ap.getByRole('img', { name: 'Capture 1' }).waitFor();
+    const parts = await ap.getByRole('img', { name: /^Capture \d+$/ }).count();
+    assert.ok(parts >= 4 && parts <= 8, `capture longue découpée en ${parts} morceaux`);
     assert.equal(await ap.evaluate(async () => (await caches.keys()).includes('immozen-partage')), false, 'partage effacé après lecture');
     await a.close();
   });
