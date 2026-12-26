@@ -309,7 +309,8 @@ export const LISTING_AI_SCHEMA = {
 
 /** Capture d'écran d'annonce envoyée à la lecture assistée. */
 export interface ListingImage { media_type: 'image/jpeg' | 'image/png' | 'image/webp'; data: string }
-export const LISTING_MAX_IMAGES = 4;
+/** Images lues par appel : jusqu'à 4 captures, une capture longue étant découpée en plusieurs morceaux. */
+export const LISTING_MAX_IMAGES = 8;
 /** Taille maximale d'une capture, encodée en base64 (environ 3 Mo d'image). */
 export const LISTING_MAX_IMAGE_B64 = 4_000_000;
 

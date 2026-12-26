@@ -92,3 +92,41 @@ export async function readReceiptFile(file: File, assisted: PlatformApi['readRec
   }
   return { receipt: emptyReceipt(), file, how: 'manuel', note: 'Type de fichier non lu automatiquement : complétez la ligne.' };
 }
+
+/**
+ * Capture d'écran pour la lecture assistée. Une capture longue (« Capturer plus » sur Android) est découpée en
+ * morceaux à peu près carrés qui se chevauchent : réduite d'un bloc, son texte deviendrait illisible.
+ */
+export async function sliceForReading(file: File, maxSlices = 8): Promise<Blob[]> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('image illisible')); i.src = url; });
+    const w = img.naturalWidth, h = img.naturalHeight;
+    if (!w || !h) return [];
+    const plan = sliceRanges(w, h, maxSlices);
+    const out: Blob[] = [];
+    for (const [y0, y1] of plan) {
+      const k = Math.min(1, 1400 / w, 2000 / (y1 - y0));
+      const c = document.createElement('canvas');
+      c.width = Math.round(w * k); c.height = Math.round((y1 - y0) * k);
+      const g = c.getContext('2d');
+      if (!g) continue;
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, y0, w, y1 - y0, 0, 0, c.width, c.height);
+      const b = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
+      if (b) out.push(b);
+    }
+    return out;
+  } catch { return []; } finally { URL.revokeObjectURL(url); }
+}
+
+/** Tranches [début, fin[ en pixels : hauteur d'environ 1,4 fois la largeur, 8 % de chevauchement. */
+export function sliceRanges(w: number, h: number, maxSlices = 8): [number, number][] {
+  const tall = h / w > 2.6; // un écran de téléphone fait environ 2,2 fois sa largeur
+  if (!tall) return [[0, h]];
+  let sliceH = Math.round(w * 1.4);
+  let n = Math.ceil((h - sliceH * 0.08) / (sliceH * 0.92));
+  if (n > maxSlices) { n = maxSlices; sliceH = Math.ceil(h / (n * 0.92 + 0.08)); }
+  const step = (h - sliceH) / Math.max(1, n - 1);
+  return Array.from({ length: n }, (_, i) => { const y0 = Math.round(i * step); return [y0, Math.min(h, y0 + sliceH)] as [number, number]; });
+}

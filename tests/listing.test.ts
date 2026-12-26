@@ -111,3 +111,16 @@ test('partage Android : le lien est retrouvé dans le texte partagé par une app
   assert.equal(firstUrl('', 'Appartement 3 pièces'), null);
   assert.equal(firstUrl('(voir https://c.fr/ad/9)'), 'https://c.fr/ad/9');
 });
+
+test('capture longue : découpée en tranches lisibles qui se chevauchent', async () => {
+  const { sliceRanges } = await import('../src/pages/rental/receiptRead.ts');
+  assert.deepEqual(sliceRanges(1080, 2400), [[0, 2400]], 'capture normale : entière');
+  const r = sliceRanges(1080, 9000);
+  assert.ok(r.length >= 5 && r.length <= 8, `${r.length} tranches`);
+  assert.equal(r[0]![0], 0);
+  assert.equal(r.at(-1)![1], 9000, 'jusqu’en bas');
+  for (let i = 1; i < r.length; i++) assert.ok(r[i]![0] < r[i - 1]![1], 'chevauchement');
+  const capped = sliceRanges(1080, 40000, 3);
+  assert.equal(capped.length, 3);
+  assert.equal(capped.at(-1)![1], 40000);
+});
