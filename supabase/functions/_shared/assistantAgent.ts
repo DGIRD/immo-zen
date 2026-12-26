@@ -380,7 +380,7 @@ export interface AccountRows {
   leaseTenants: { lease_id: string; tenant_id: string; left_on: string | null }[];
   charges: { id: string; lease_id: string; kind: string; period_start: string; due_date: string; rent_amount: number; charges_amount: number; cancelled_at: string | null;
     /** Reste dû reporté sur le mois suivant : la dette est portée par la ligne « report » de ce mois. */
-    carried_to?: string | null }[];
+    carried_to?: string | null; purchase_prorata?: boolean; }[];
   allocations: { charge_id: string; payment_id?: string; amount: number }[];
   expenses: { property_id: string; expense_date: string; amount: number; category: string; supplier: string | null; label: string | null; payment_status: string }[];
   documents: { property_id: string | null; category: string; title: string; created_at: string }[];
@@ -417,7 +417,7 @@ export const TABLE_COLUMNS: Record<AccountTable, [string, string]> = {
   leases: ['leases', 'id,property_id,label,furnished,start_date,end_date,rent_hc,charges_amount,deposit_amount,payment_day,irl_enabled,irl_base_label,irl_base_value,last_revision_on'],
   tenants: ['tenants', 'id,first_name,last_name,archived_at'],
   leaseTenants: ['lease_tenants', 'lease_id,tenant_id,left_on'],
-  charges: ['rent_charges', 'id,lease_id,kind,period_start,due_date,rent_amount,charges_amount,cancelled_at,carried_to,received_at,excess_mode'],
+  charges: ['rent_charges', 'id,lease_id,kind,period_start,due_date,rent_amount,charges_amount,cancelled_at,carried_to,received_at,excess_mode,purchase_prorata'],
   allocations: ['payment_allocations', 'charge_id,payment_id,amount'],
   expenses: ['expenses', 'property_id,expense_date,amount,category,supplier,label,payment_status'],
   documents: ['documents', 'property_id,category,title,created_at'],
@@ -507,7 +507,7 @@ export function accountView(rows: Partial<AccountRows>, topic: DataTopic, opts: 
     const due = round2(inPeriod.filter((c) => c.kind !== 'report').reduce((s, c) => s + Number(c.rent_amount) + Number(c.charges_amount), 0));
     const received = round2(inPeriod.reduce((s, c) => s + (paid.get(c.id) ?? 0), 0));
     const lease = new Map(leases.map((l) => [l.id, l]));
-    const unpaid = charges.filter((c) => c.due_date < opts.today && rest(c) > 0)
+    const unpaid = charges.filter((c) => !c.purchase_prorata && c.due_date < opts.today && rest(c) > 0)
       .sort((a, b) => a.due_date.localeCompare(b.due_date))
       .map((c) => ({ bien: title.get(lease.get(c.lease_id)?.property_id ?? '') ?? '?', locataires: tenantNames(c.lease_id).join(', '), mois: c.period_start.slice(0, 7), echeance: c.due_date, reste_du: rest(c), ...(c.kind === 'report' ? { nature: 'reste dû reporté du mois précédent' } : {}) }));
     return { periode: period.label, appele: due, encaisse: received, reste_a_encaisser_periode: round2(inPeriod.reduce((s, c) => s + rest(c), 0)), impayes_a_ce_jour: unpaid.slice(0, 30), total_impayes_a_ce_jour: round2(unpaid.reduce((s, u) => s + u.reste_du, 0)) };

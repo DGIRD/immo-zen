@@ -9,7 +9,7 @@ import { MarketRentPanel } from '../../ui/MarketRentPanel.tsx';
 import { RentComplementFields } from '../../ui/RentComplement.tsx';
 import { date, money, money2, todayParis } from '../../domain/format.ts';
 import { LEASE_BACKLOG_WARN, leaseLedger, leaseStartIssue, leaseState, leaseTenants, monthLabel, pastChargeCount, purchaseRentStart, startChangeImpact, tenantName, type StartChangeImpact } from '../../domain/rental.ts';
-import { ledgerSettings, ledgerStart } from '../../domain/ledger.ts';
+import { ledgerSettings, ledgerStart, prorataDay } from '../../domain/ledger.ts';
 import { syncLedgerWith } from './ledgerSync.ts';
 import { round2 } from '../../domain/simulator.ts';
 import { DataTable, type Column } from '../../ui/DataTable.tsx';
@@ -221,6 +221,7 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
   const acquiredAt = acquiredEdit ?? selected?.acquired_at ?? null;
   const boughtOccupied = !!purchaseRentStart(d.start_date ?? '', selected?.acquired_at);
   const rentsFrom = purchaseRentStart(d.start_date ?? '', acquiredAt);
+  const prorata = prorataDay({ start_date: d.start_date ?? '', end_date: d.end_date || null }, ledgerSettings(data.settings?.rental_settings), acquiredAt);
   const [relocSnap, setRelocSnap] = useState<MarketRentSnapshot | null>(null);
   const capSnap = relocSnap ?? selected?.market_rent ?? null;
   const contract: Partial<LeaseContract> = d.contract ?? {};
@@ -377,6 +378,7 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
       {show(1) && <Section title="Durée et loyer">
         {boughtOccupied && <p className="note" role="status">{rentsFrom
           ? <>Bail antérieur à l’achat du bien ({date(acquiredAt)}) : les loyers et quittances commencent en <strong>{monthLabel(rentsFrom)}</strong>, premier mois plein après l’achat.
+            {prorata && <> Le loyer du mois de l’achat (à partir du {date(prorata)}) a sa propre ligne, au prorata : sans quittance ni relance, car il est souvent versé par le vendeur.</>}
             {existing ? ' Les lignes antérieures sans paiement ni quittance sont retirées.' : ''} Corrigez la date d’achat si elle est inexacte.</>
           : <>Le bail commence à l’achat du bien ou après : les loyers sont suivis depuis le début du bail.</>}</p>}
         <div className="grid">

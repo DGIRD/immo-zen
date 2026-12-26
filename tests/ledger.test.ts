@@ -364,3 +364,22 @@ test('logement acheté occupé : lignes antérieures à l’achat retirées, sau
   assert.equal(row(d, today, '2026-10').due, 1000);
   assert.equal(d.payments.length, 1, 'paiement conservé');
 });
+
+test('mois de l’achat au prorata : ni report, ni impayé, ni quittance ; paiement enregistrable', () => {
+  const today = '2026-11-10';
+  const d = db(lease({ start_date: '2026-10-01' }), today);
+  const l = lease({ start_date: '2020-01-01' });
+  d.leases = [l];
+  d.charges.unshift({ ...d.charges[0]!, id: 'pro', period_start: '2026-09-12', period_end: '2026-09-30', due_date: '2026-09-12', rent_amount: 570, charges_amount: 63.33, purchase_prorata: true });
+  const run = () => { for (let i = 0; i < 2; i++) apply(d, ledgerPlan({ lease: l, charges: d.charges, payments: d.payments, allocations: d.allocations, receipts: d.receipts, settings: S, today, acquiredAt: '2026-09-12' })); };
+  run();
+  const sept = () => row(d, today, '2026-09');
+  assert.ok(d.charges.some((c) => c.id === 'pro'), 'ligne conservée');
+  assert.deepEqual([sept().status, sept().overdueRest, sept().carriedOut], ['a_venir', 0, 0]);
+  assert.equal(row(d, today, '2026-10').carryIn, 0, 'rien n’est reporté sur le premier mois plein');
+  assert.ok(!ledgerTodo(rows(d, today), d.allocations, d.receipts, S).unpaid.some((r) => r.month === '2026-09'));
+  pay(d, 633.33, '2026-09-12');
+  run();
+  assert.equal(sept().status, 'reglee');
+  assert.equal(monthQuittance(sept(), d.allocations, d.receipts), null, 'pas de quittance');
+});

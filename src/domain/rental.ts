@@ -47,6 +47,16 @@ export function purchaseRentStart(leaseStart: string, acquiredAt: string | null 
   return m === 12 ? iso(y + 1, 1, 1) : iso(y, m + 1, 1);
 }
 
+/**
+ * Logement acheté occupé en cours de mois : premier jour de la part de loyer revenant à l'acheteur (jour de l'achat compris).
+ * Null si le bail commence à l'achat ou après, est terminé avant, ou si l'achat a lieu un 1er (mois entier déjà suivi).
+ * Même règle que iz_generate_rent_charges.
+ */
+export function purchaseProrataDay(lease: Pick<Lease, 'start_date' | 'end_date'>, acquiredAt: string | null | undefined): string | null {
+  if (!acquiredAt || !purchaseRentStart(lease.start_date, acquiredAt) || acquiredAt.endsWith('-01')) return null;
+  return lease.end_date && lease.end_date < acquiredAt ? null : acquiredAt;
+}
+
 export interface PlannedCharge {
   period_start: string;
   period_end: string;
@@ -198,6 +208,11 @@ export function allocatedByPayment(allocations: Allocation[]): Map<string, numbe
   return m;
 }
 
+/** Part du mois de l'achat : ligne calculée comme un bail qui commencerait ce jour-là, pour ce seul mois. */
+export function planPurchaseProrata(lease: Pick<Lease, 'start_date' | 'end_date' | 'rent_hc' | 'charges_amount' | 'payment_day'>, day: string, until: string): PlannedCharge | null {
+  return planCharges({ ...lease, start_date: day }, until)[0] ?? null;
+}
+
 export function chargeStatus(c: RentCharge, allocated: number, today: string): ChargeStatus {
   if (c.cancelled_at) return 'annulee';
   const total = chargeTotal(c);
@@ -206,6 +221,8 @@ export function chargeStatus(c: RentCharge, allocated: number, today: string): C
   // reste dû reporté sur le mois suivant : la dette est portée par la ligne de report
   if (c.carried_to) return 'reportee';
   if (allocated > 0) return 'partielle';
+  // part du mois de l'achat, attendue du vendeur : jamais un impayé du locataire
+  if (c.purchase_prorata) return 'a_venir';
   // exigible le jour même : en retard à partir du lendemain (même règle que chargeViews)
   return c.due_date >= today ? 'a_venir' : 'impayee';
 }
@@ -227,7 +244,7 @@ export function chargeViews(charges: RentCharge[], allocations: Allocation[], to
     const paid = alloc.get(c.id) ?? 0;
     const remaining = c.cancelled_at || c.carried_to ? 0 : round2(Math.max(0, total - paid));
     const status = chargeStatus(c, paid, today);
-    const overdue = !c.cancelled_at && remaining > 0 && c.due_date < today;
+    const overdue = !c.cancelled_at && !c.purchase_prorata && remaining > 0 && c.due_date < today;
     return { charge: c, total, paid, remaining, status, overdue, daysLate: overdue ? dayDiff(c.due_date, today) : 0 };
   }).sort((a, b) => a.charge.due_date.localeCompare(b.charge.due_date));
 }
@@ -249,7 +266,9 @@ export interface LeaseLedger {
 export function leaseLedger(charges: RentCharge[], payments: Payment[], allocations: Allocation[], today: string): LeaseLedger {
   const active = charges.filter((c) => !c.cancelled_at);
   // un report reprend le reste dû d'un mois précédent : il ne s'ajoute pas au montant dû
-  const due = round2(active.filter((c) => c.kind !== 'report').reduce((a, c) => a + chargeTotal(c), 0));
+  // part du mois de l'achat : comptée pour ce qui est réglé seulement (le locataire a pu payer le vendeur)
+  const alloc = allocatedByCharge(allocations);
+  const due = round2(active.filter((c) => c.kind !== 'report').reduce((a, c) => a + (c.purchase_prorata ? Math.min(chargeTotal(c), alloc.get(c.id) ?? 0) : chargeTotal(c)), 0));
   const received = round2(payments.reduce((a, p) => a + p.amount, 0));
   const views = chargeViews(active, allocations, today);
   const overdue = round2(views.filter((v) => v.overdue).reduce((a, v) => a + v.remaining, 0));

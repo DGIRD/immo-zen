@@ -7,9 +7,9 @@ import { createDemoPlatform } from './platform.ts';
  * Les e-mails sont placés en file mais ne partent jamais.
  */
 import { applyStatusRules, statusEventSummary } from '../domain/property.ts';
-import { allocatedByCharge, chargeTotal, LEASE_START_MIN, leaseTenants, planCharges, startChangeImpact, tenantName } from '../domain/rental.ts';
+import { allocatedByCharge, chargeTotal, LEASE_START_MIN, leaseTenants, planCharges, planPurchaseProrata, startChangeImpact, tenantName } from '../domain/rental.ts';
 import { round2 } from '../domain/simulator.ts';
-import { ledgerSettings, ledgerStart } from '../domain/ledger.ts';
+import { ledgerSettings, ledgerStart, prorataDay, staleProrata } from '../domain/ledger.ts';
 import { todayParis } from '../domain/format.ts';
 import { EMPTY_SNAPSHOT, RepoError, type Repo, type SessionInfo, type Snapshot, type UpdateResult } from './repo.ts';
 import type { LeaseRevision, TenantAccount } from './types.ts';
@@ -190,7 +190,7 @@ export function createDemoRepo(storage: Storage = localStorage): Repo {
   function afterAllocation(db: Db, chargeId: string) {
     const c = db.rent_charges.find((x) => x.id === chargeId)!;
     const l = db.leases.find((x) => x.id === c.lease_id)!;
-    if (!l.receipt_auto_send || c.cancelled_at || allocated(db, c.id) !== chargeTotal(c) || hasQuittance(db, c.id)) return;
+    if (!l.receipt_auto_send || c.purchase_prorata || c.cancelled_at || allocated(db, c.id) !== chargeTotal(c) || hasQuittance(db, c.id)) return;
     const r = issue(db, c.id, 'quittance');
     if (r.tenant_emails.length) queueReceipt(db, r);
   }
@@ -414,8 +414,13 @@ export function createDemoRepo(storage: Storage = localStorage): Repo {
       const l = db.leases.find((x) => x.id === leaseId) ?? fail('Bail introuvable.');
       let n = 0;
       const ls = ledgerSettings(db.user_settings.rental_settings);
-      for (const c of planCharges(l, until ?? today(), ledgerStart(l, ls, db.properties.find((p) => p.id === l.property_id)?.acquired_at))) {
-        if (db.rent_charges.some((x) => x.lease_id === l.id && x.kind === 'loyer' && x.period_start === c.period_start)) continue;
+      const acquired = db.properties.find((p) => p.id === l.property_id)?.acquired_at;
+      const gone = new Set(staleProrata(l, ls, acquired, db.rent_charges, db.payment_allocations, db.receipts).map((c) => c.id));
+      db.rent_charges = db.rent_charges.filter((c) => !gone.has(c.id));
+      const day = prorataDay(l, ls, acquired);
+      const prorata = day ? planPurchaseProrata(l, day, until ?? today()) : null;
+      for (const c of [...(prorata ? [{ ...prorata, purchase_prorata: true }] : []), ...planCharges(l, until ?? today(), ledgerStart(l, ls, acquired))]) {
+        if (db.rent_charges.some((x) => x.lease_id === l.id && x.kind === 'loyer' && x.period_start.slice(0, 7) === c.period_start.slice(0, 7))) continue;
         insertOne(db, 'rent_charges', { lease_id: l.id, kind: 'loyer', ...c });
         n++;
       }

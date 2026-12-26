@@ -4,7 +4,7 @@ import * as pdfLib from 'pdf-lib';
 import type { Allocation, Expense, Lease, Payment, RentCharge } from '../src/data/types.ts';
 import {
   alignToPaid, autoAllocate, chargeStatus, chargeViews, daysInMonth, eur, expenseTotals, leaseLedger, leaseState, planCharges,
-  propertyRentalSummary, purchaseRentStart, renderTemplate, DEFAULT_REMINDER_TEMPLATES,
+  planPurchaseProrata, propertyRentalSummary, purchaseProrataDay, purchaseRentStart, renderTemplate, DEFAULT_REMINDER_TEMPLATES,
 } from '../src/domain/rental.ts';
 import { buildReceiptPdf, pdfSafe, receiptLines, type ReceiptData } from '../supabase/functions/_shared/receiptPdf.ts';
 
@@ -173,4 +173,20 @@ test('logement acheté occupé : loyers à partir du premier mois plein suivant 
   assert.equal(purchaseRentStart('2020-05-01', null), null, 'date d’achat inconnue');
   const p = planCharges(lease({ start_date: '2020-05-10' }), '2026-05-20', purchaseRentStart('2020-05-10', '2026-03-12'));
   assert.deepEqual(p.map((c) => [c.period_start, c.rent_amount]), [['2026-04-01', 900], ['2026-05-01', 900]]);
+});
+
+test('mois de l’achat : part de l’acheteur au prorata, jour de l’achat compris', () => {
+  const l = lease({ start_date: '2020-05-10' });
+  assert.equal(purchaseProrataDay(l, '2026-03-12'), '2026-03-12');
+  assert.equal(purchaseProrataDay(l, '2026-03-01'), null, 'achat un 1er : mois entier déjà suivi');
+  assert.equal(purchaseProrataDay(lease({ start_date: '2026-03-20' }), '2026-03-12'), null, 'bail signé après l’achat');
+  assert.equal(purchaseProrataDay(lease({ start_date: '2020-05-10', end_date: '2026-03-05' }), '2026-03-12'), null, 'bail terminé avant l’achat');
+  const p = planPurchaseProrata(l, '2026-03-12', '2026-05-31')!;
+  assert.deepEqual([p.period_start, p.period_end, p.rent_amount, p.charges_amount], ['2026-03-12', '2026-03-31', 580.65, 38.71], '20 jours sur 31');
+  assert.equal(planPurchaseProrata(lease({ start_date: '2020-05-10', end_date: '2026-03-21' }), '2026-03-12', '2026-05-31')!.rent_amount, 290.32, 'bail terminé dans le mois : 10 jours');
+  const c = charge('a', '2026-03-12', '2026-03-12', 580.65, 38.71, { purchase_prorata: true });
+  const v = chargeViews([c], [], '2026-06-01')[0]!;
+  assert.deepEqual([v.status, v.overdue], ['a_venir', false], 'jamais un impayé du locataire');
+  assert.equal(leaseLedger([c], [], [], '2026-06-01').balance, 0, 'solde du locataire inchangé');
+  assert.equal(leaseLedger([c], [pay('p', 619.36, '2026-03-12')], [alloc('p', 'a', 619.36)], '2026-06-01').balance, 0, 'réglé : solde toujours nul');
 });

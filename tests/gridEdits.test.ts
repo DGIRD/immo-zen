@@ -138,10 +138,13 @@ test('date d’achat corrigée : lignes d’avant l’achat retirées, puis rét
   const lease = await repo.insert('leases', { property_id: prop.id, start_date: '2020-01-01', rent_hc: 900, charges_amount: 100, charges_mode: 'provision',
     deposit_amount: 900, payment_day: 5, furnished: false } as never) as Lease;
   await repo.generateCharges(lease.id);
-  assert.deepEqual(await months(), [m3, cur], 'achat au milieu du mois précédent : première ligne le mois suivant');
+  assert.deepEqual(await months(), [m2, m3, cur], 'achat au milieu du mois : ligne au prorata, puis mois entiers');
+  const first = async () => (await repo.loadAll()).charges.find((c) => c.period_start.startsWith(m2))!;
+  assert.deepEqual([(await first()).period_start, (await first()).purchase_prorata], [`${m2}-15`, true]);
   const r = await repo.update('properties', prop.id, prop.version, { acquired_at: `${m1}-01` });
   await syncLedgerWith(repo, { leaseIds: [lease.id] });
   assert.deepEqual(await months(), [m1, m2, m3, cur]);
+  assert.deepEqual([(await first()).period_start, (await first()).rent_amount], [`${m2}-01`, 900], 'ancien prorata remplacé par le mois entier');
   await repo.update('properties', prop.id, (r as { row: { version: number } }).row.version, { acquired_at: `${m2}-01` });
   await syncLedgerWith(repo, { leaseIds: [lease.id] });
   assert.deepEqual(await months(), [m2, m3, cur]);
