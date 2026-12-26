@@ -57,7 +57,7 @@ Immo-Zen lit les données de la page, puis, si des informations clés manquent, 
 Certains portails (SeLoger, Leboncoin…) refusent la lecture par le serveur. Avec l'**extension Immo-Zen** pour Chrome et Edge (voir docs/EXTENSION.md), coller le lien suffit : l'annonce est ouverte et lue dans votre navigateur, puis l'onglet se referme. Si le portail demande une vérification, l'onglet s'affiche pour que vous la fassiez. Sans l'extension, deux solutions :
 - sur ordinateur, le **favori « Envoyer à Immo-Zen »** (à glisser une fois dans la barre de favoris depuis « Ajouter depuis une annonce ») : sur la page d'une annonce, un clic ouvre Immo-Zen avec une nouvelle fiche remplie. La page est lue par votre navigateur, telle que vous la voyez ;
 - partout, **« ou coller le texte, ou déposer une capture »** : collez le texte de la page (Ctrl+A puis Ctrl+C) ou déposez jusqu'à 4 captures d'écran de l'annonce (prix, surface, pièces visibles). Immo-Zen les lit et remplit la fiche. Sur téléphone, c'est le chemin le plus simple : capture d'écran de l'annonce, puis « Ajouter depuis une capture d'écran ».
-- avec l'application Android, **« Partager » › Immo-Zen** depuis l'annonce (appli d'annonces ou navigateur) ou depuis la galerie (une ou plusieurs captures) : une nouvelle fiche s'ouvre et se remplit seule. Si le site refuse la lecture du lien partagé, partagez plutôt des captures de l'annonce.
+- avec l'application Android, **« Partager » › Immo-Zen** depuis l'annonce (appli d'annonces ou navigateur) ou depuis la galerie (une ou plusieurs captures) : une nouvelle fiche s'ouvre et se remplit seule. Si le site refuse la lecture du lien partagé (SeLoger, par exemple), partagez plutôt une **capture longue** de l'annonce : capture d'écran, puis « Capturer plus » jusqu'en bas de la page. Immo-Zen la découpe et la lit en entier.
 
 ## Passer un bien en « Acquis »
 
@@ -76,6 +76,13 @@ En saisie essentielle, l'adresse, la surface, l'usage et le loyer suffisent ; ch
 Accessible seul ou depuis un bien en prospection ; seuls les biens en prospection y sont proposés. **Le simulateur alimente la prospection** : une simulation enregistrée sans bien choisi crée un bien « Repéré » (donnez-lui un titre), avec les prix, la surface, les travaux et le loyer simulés ; pour un bien déjà en prospection, le scénario principal met à jour ces valeurs sur sa fiche. Les résultats se mettent à jour à chaque saisie. Indiquez si le prix inclut les honoraires d'agence pour éviter de les compter deux fois. Enregistrez plusieurs scénarios par bien ; le premier devient le **scénario principal** (modifiable dans l'onglet Simulations de la fiche), utilisé dans les tableaux et la comparaison. Le tableau d'amortissement s'affiche par année ou par mois et s'exporte en Excel. « Méthode de calcul » détaille les formules. Les valeurs par défaut se règlent dans **Paramètres**.
 
 Le **prix affiché, frais d'agence inclus**, permet de calculer la négociation (en euros et en %) par rapport au prix proposé, frais d'agence compris. Le **loyer hors charges** se calcule à partir de la surface et d'un loyer au m² **bas** ou **haut** (sélecteur), ou se saisit librement ; le **loyer charges comprises** y ajoute la provision. En saisissant les charges de copropriété, la part récupérable et la provision sont proposées à 80 % (arrondies à l'euro supérieur) et restent modifiables. L'assurance PNO est proposée à 99 € par an. Le **cash-flow** n'est simulé qu'une fois le loyer connu (loyer au m² et surface, ou loyer saisi) : sans loyer, il s'affiche « — » au lieu d'un montant négatif fait des seules charges.
+
+**Faire varier le prix et le loyer** : trois vues, en tête d'un projet déjà chiffré (en saisie complète, bouton « Ouvrir les curseurs »).
+- **Curseurs** : prix d'achat (frais d'agence inclus), loyer possible et apport, avec des raccourcis (prix demandé, −5 à −15 %, prix d'équilibre, loyers de marché). Un loyer réglé ainsi remplace le loyer calculé au m².
+- **Tableau** : ce qui reste chaque mois pour plusieurs prix et plusieurs loyers ; une case cliquée s'applique à la simulation.
+- **Objectif** : le montant à garder chaque mois donne le prix à ne pas dépasser, et le loyer qu'il faudrait au prix demandé.
+
+Ces réglages modifient la simulation du bien, enregistrée automatiquement ; « Annuler mes essais » reprend les valeurs de l'ouverture de l'écran.
 
 Les résultats sont avant impôts et ne constituent pas un conseil financier.
 

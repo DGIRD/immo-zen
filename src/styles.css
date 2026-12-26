@@ -651,7 +651,7 @@ button.figure { text-align: left; font: inherit; background: none; border: 0; bo
 .bookmarklet { cursor: grab; border-style: dashed; }
 [data-android="app"] .bookmarklet-help { display: none; }
 .listing-shots { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; margin: .5rem 0; padding: .5rem; border: 1px dashed var(--line); border-radius: var(--radius); }
-.listing-shot-list { display: flex; gap: .5rem; list-style: none; margin: 0; padding: 0; width: 100%; }
+.listing-shot-list { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; margin: 0; padding: 0; width: 100%; }
 .listing-shot-list li { position: relative; }
 .listing-shot-list img { width: 96px; height: 96px; object-fit: cover; object-position: top; border-radius: 6px; border: 1px solid var(--line); }
 .listing-shot-list .icon-btn { position: absolute; top: -8px; right: -8px; background: var(--paper); border-radius: 50%; }
@@ -1482,3 +1482,76 @@ fieldset.partner legend { font-weight: 600; display: flex; gap: .6rem; align-ite
 .mfa-steps li { margin-bottom: .6rem; }
 .mfa-qr { display: block; margin: .6rem 0; background: #fff; padding: 8px; border-radius: 8px; border: 1px solid var(--line); }
 .mfa-secret { overflow-wrap: anywhere; font-size: 1rem; }
+
+/* Simulation : résultat en grand (panneau sapin, identique dans les deux thèmes) */
+.sim-results { overflow: hidden; }
+.sim-hero.cashflow { --gain: #a9e5bd; --loss: #ffc0b2; margin: -1.1rem -1.25rem .9rem; padding: 1.25rem; gap: 1.1rem; border: 0; background: #1f4a45; color: #fff; }
+.sim-results > h2 + .sim-hero.cashflow { margin-top: .8rem; }
+.sim-hero.wide { margin: 0 0 1rem; border-radius: var(--radius); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1.25rem 2.5rem; align-items: center; }
+.sim-hero.wide .sim-kpis { border: 0; padding: 0; }
+.sim-hero strong { display: block; font-size: clamp(2.6rem, 5vw, 3.4rem); line-height: 1.05; white-space: nowrap; }
+.sim-hero.pos strong { color: var(--gain); }
+.sim-hero.neg strong { color: var(--loss); }
+.sim-hero strong small { color: inherit; }
+.sim-hero p { margin: .4rem 0 0; font-size: .92rem; }
+.sim-hero .sim-hero-note { margin: 0; font-size: .82rem; color: #cfe0da; }
+.sim-hero dl, .sim-hero dd { margin: 0; }
+.sim-bars { display: grid; gap: .5rem; }
+.sim-bar { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr); gap: .5rem; align-items: center; font-size: .9rem; }
+.sim-bar dd { display: grid; grid-template-columns: minmax(0, 1fr) 4.9rem; gap: .5rem; align-items: center; }
+.sim-bar b { text-align: right; font-weight: 600; white-space: nowrap; }
+.sim-bar-track { position: relative; height: 22px; }
+.sim-bar-track i { position: absolute; top: 0; bottom: 0; min-width: 2px; border-radius: 4px; background: #e3ede7; }
+.sim-bar.credit i { background: #8fb8ae; }
+.sim-bar.charges i { background: #d9b56a; }
+.pos .sim-bar.rest i { background: var(--gain); }
+.neg .sim-bar.rest i { background: var(--loss); }
+.sim-kpis { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: .75rem; align-items: end; padding-top: .9rem; border-top: 1px solid rgb(255 255 255 / .22); }
+.sim-kpis dt { font-size: .82rem; color: #cfe0da; }
+.sim-kpis dd { font-family: var(--serif); font-size: 1.12rem; font-weight: 600; white-space: nowrap; }
+@media (min-width: 1001px) { .sim-layout { grid-template-columns: minmax(0, 1fr) minmax(340px, 380px); } }
+
+/* Simulation : faire varier le prix, le loyer et l'apport */
+.levers-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; margin-bottom: 1rem; }
+.levers-head .period-toggle button { min-height: 38px; padding: .3rem 1rem; font-size: .92rem; }
+.levers-head .period-toggle button.on, .lever-chips [aria-pressed="true"] { background: var(--sapin); color: var(--surface); }
+.lever { padding-bottom: 1rem; margin-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.lever:last-child { padding-bottom: 0; margin-bottom: 0; border-bottom: 0; }
+.lever-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .4rem 1rem; }
+.lever-top label { font-family: var(--serif); font-size: 1.12rem; font-weight: 600; }
+.lever-value { display: flex; gap: .4rem; }
+.lever-value > button { width: 44px; min-height: 44px; border: 1px solid var(--field-border); border-radius: var(--radius); background: var(--surface); font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.lever-value > button:hover:not(:disabled) { border-color: var(--sapin); background: var(--mousse); }
+.lever-value > button:disabled { opacity: .45; cursor: default; }
+.lever-value input { width: 7rem; padding: 0 .6rem; border: 1px solid var(--field-border); border-radius: var(--radius) 0 0 var(--radius); background: var(--surface); font-size: 1rem; font-weight: 600; }
+.lever input[type="range"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: .2rem 0 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.lever input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 9px; background: linear-gradient(to right, var(--sapin) var(--fill), var(--line-strong) var(--fill)); }
+.lever input[type="range"]::-moz-range-track { height: 8px; border-radius: 9px; background: linear-gradient(to right, var(--sapin) var(--fill), var(--line-strong) var(--fill)); }
+.lever input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10px; border: 3px solid var(--sapin); border-radius: 50%; background: var(--surface); box-shadow: 0 2px 6px rgb(0 0 0 / .2); }
+.lever input[type="range"]::-moz-range-thumb { box-sizing: border-box; width: 28px; height: 28px; border: 3px solid var(--sapin); border-radius: 50%; background: var(--surface); }
+.lever-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.lever-chips button { min-height: 38px; padding: .3rem .8rem; border: 1px solid var(--line-strong); border-radius: 99px; background: var(--paper); font-size: .86rem; cursor: pointer; }
+.lever-chips button:hover { border-color: var(--sapin); }
+.lever-goal { margin: 0 0 1.2rem; padding: 0; border: 0; }
+.lever-goal legend { padding: 0; margin-bottom: .5rem; font-family: var(--serif); font-size: 1.12rem; font-weight: 600; }
+.lever-grid { width: 100%; min-width: 500px; border-collapse: separate; border-spacing: 4px; }
+.lever-grid th { padding: .2rem .3rem; font-size: .88rem; font-weight: 600; text-align: center; white-space: nowrap; }
+.lever-grid th small { display: block; font-weight: 400; color: var(--ink-soft); }
+.lever-grid tr > :first-child { position: sticky; left: 0; z-index: 1; text-align: left; background: var(--surface); }
+.lever-grid td { padding: 0; text-align: center; }
+.lever-grid td button { width: 100%; min-height: 46px; padding: 0 .3rem; border: 2px solid transparent; border-radius: var(--radius); font-weight: 600; white-space: nowrap; cursor: pointer; color: var(--ink); background: color-mix(in srgb, var(--tone) var(--strength), var(--surface)); }
+.lever-grid .pos { --tone: var(--vert); }
+.lever-grid .neg { --tone: var(--brique); }
+.lever-grid td button:hover { border-color: var(--line-strong); }
+.lever-grid td button[aria-pressed="true"] { border-color: var(--ink); }
+.goal-answer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem 1.5rem; padding: 1rem 1.1rem; border-radius: var(--radius); background: var(--mousse); }
+.goal-answer span { display: block; }
+.goal-answer strong { display: block; font-family: var(--serif); font-size: 2.2rem; line-height: 1.15; white-space: nowrap; }
+.goal-answer strong.none { font-size: 1.15rem; white-space: normal; }
+.goal-answer p { flex-basis: 100%; margin: 0; }
+.goal-bars { display: grid; gap: .8rem; margin: .8rem 0 0; }
+.goal-bars > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; }
+.goal-bars dd { margin: 0; font-weight: 600; }
+.goal-bars span { grid-column: 1 / -1; position: relative; height: 18px; border-radius: 4px; background: var(--mousse); }
+.goal-bars i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--sapin); }
+.goal-bars u { position: absolute; top: -4px; bottom: -4px; width: 3px; background: var(--ocre); }

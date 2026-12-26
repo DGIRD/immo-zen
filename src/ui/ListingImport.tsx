@@ -7,7 +7,7 @@ import { money } from '../domain/format.ts';
 import { Button, Checkbox, Help } from './components.tsx';
 import { BookmarkletHelp } from './ListingAddDialog.tsx';
 import { extensionVersion, readViaExtension } from '../domain/extensionBridge.ts';
-import { base64, shrinkImage } from '../pages/rental/receiptRead.ts';
+import { base64, sliceForReading } from '../pages/rental/receiptRead.ts';
 import { emptyListing, LISTING_MAX_IMAGES, type ListingImage } from '../../supabase/functions/_shared/listing.ts';
 import { firstUrl, takeSharedListing } from '../domain/sharedListing.ts';
 
@@ -70,6 +70,9 @@ export function ListingImport({ url, current, onApply, auto }: {
   const [text, setText] = useState('');
   /** Captures d'écran de l'annonce (réduites en JPEG), lues par la lecture assistée. */
   const [shots, setShots] = useState<{ name: string; img: ListingImage; preview: string }[]>([]);
+  // lien refusé par le site : la capture devient l'action principale
+  const refused = !!error && /refuse la lecture automatique/.test(error);
+  useEffect(() => { if (refused) setTimeout(() => shotsRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 100); }, [refused]);
   const [found, setFound] = useState<{ l: ListingData; url: string | null; assisted: boolean } | null>(null);
   const [chosen, setChosen] = useState<Set<ListingField>>(new Set());
   const empty = (v: unknown) => v === null || v === undefined || v === '' || v === 0;
@@ -156,13 +159,18 @@ export function ListingImport({ url, current, onApply, auto }: {
     const imgs = files.filter((f) => f.type.startsWith('image/'));
     if (!imgs.length) return [];
     setError(null);
-    const room = LISTING_MAX_IMAGES - shots.length;
-    if (room <= 0) { setError(`${LISTING_MAX_IMAGES} captures au plus.`); return []; }
+    let room = LISTING_MAX_IMAGES - shots.length;
+    if (room <= 0) { setError('Assez de captures : retirez-en une pour en ajouter.'); return []; }
     const added: typeof shots = [];
-    for (const f of imgs.slice(0, room)) {
-      const small = await shrinkImage(f);
-      if (!small) { setError(`Image illisible : ${f.name || 'capture'}. Utilisez une capture PNG ou JPEG.`); continue; }
-      added.push({ name: f.name || 'capture', img: { media_type: 'image/jpeg', data: await base64(small) }, preview: URL.createObjectURL(small) });
+    for (const f of imgs) {
+      if (room <= 0) { setError('Assez de captures : seules les premières sont lues.'); break; }
+      // capture longue : découpée en morceaux lisibles (comptent chacun pour une image)
+      const parts = await sliceForReading(f, room);
+      if (!parts.length) { setError(`Image illisible : ${f.name || 'capture'}. Utilisez une capture PNG ou JPEG.`); continue; }
+      for (const p of parts) {
+        added.push({ name: f.name || 'capture', img: { media_type: 'image/jpeg', data: await base64(p) }, preview: URL.createObjectURL(p) });
+      }
+      room -= parts.length;
     }
     setShots((s) => [...s, ...added].slice(0, LISTING_MAX_IMAGES));
     return added;
@@ -204,7 +212,6 @@ export function ListingImport({ url, current, onApply, auto }: {
         const link = firstUrl(sh.url, sh.text, sh.title);
         if (sh.files.length) {
           const added = await addShots(sh.files);
-          if (sh.files.length > LISTING_MAX_IMAGES) setError(`Seules les ${LISTING_MAX_IMAGES} premières captures sont lues.`);
           if (!added.length) return;
           const l = await readShots(added.map((a) => a.img), words);
           if (l) { applyOrShow(l, link, true); setShots([]); }
@@ -220,7 +227,7 @@ export function ListingImport({ url, current, onApply, auto }: {
             if (words.replace(link, '').trim().length > 40) { const a = await analyse({ text: words }); if (!nothing(a.l)) { applyOrShow(a.l, link, a.assisted); return; } }
             const msg = e instanceof Error ? e.message : String(e);
             setError(/refuse la lecture automatique/.test(msg)
-              ? 'Le site de l’annonce refuse la lecture du lien. Sur l’annonce, faites une ou plusieurs captures d’écran (prix, surface, pièces, DPE), puis « Partager » › Immo-Zen : la fiche se remplit.'
+              ? 'Le site de l’annonce refuse la lecture automatique du lien. Sur l’annonce, faites une capture d’écran puis « Capturer plus » pour prendre toute la page, et choisissez-la ci-dessous (ou « Partager » › Immo-Zen) : la fiche se remplit.'
               : msg);
           }
           return;
@@ -260,12 +267,12 @@ export function ListingImport({ url, current, onApply, auto }: {
             onPaste={(e) => { const f = [...e.clipboardData.files]; if (f.length) { e.preventDefault(); void addShots(f); } }}
             placeholder="Sur la page de l’annonce : tout sélectionner (Ctrl+A ou ⌘A), copier, puis coller ici. Une capture d’écran se colle aussi ici." />
           <div ref={shotsRef} className="listing-shots" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void addShots([...e.dataTransfer.files]); }}>
-            <label className="btn btn-secondary btn-sm">
-              Déposer une capture d’écran
+            <label className={`btn btn-sm ${refused ? 'btn-primary' : 'btn-secondary'}`}>
+              {refused ? 'Choisir la capture de l’annonce' : 'Déposer une capture d’écran'}
               <input type="file" accept="image/*" multiple hidden aria-label="Captures d’écran de l’annonce"
                 onChange={(e) => { void addShots([...(e.target.files ?? [])]); e.target.value = ''; }} />
             </label>
-            <span className="muted small">Jusqu’à {LISTING_MAX_IMAGES} captures : prix, surface, pièces, adresse, DPE, charges.</span>
+            <span className="muted small">Une capture longue de l’annonce suffit (sur Android : capture d’écran, puis « Capturer plus »). Prix, surface, pièces, adresse, DPE, charges.</span>
             {shots.length > 0 && <ul className="listing-shot-list">{shots.map((s, i) => (
               <li key={s.preview}><img src={s.preview} alt={`Capture ${i + 1}`} />
                 <button type="button" className="icon-btn" aria-label={`Retirer la capture ${i + 1}`} onClick={() => { URL.revokeObjectURL(s.preview); setShots((x) => x.filter((_, j) => j !== i)); }}>×</button></li>

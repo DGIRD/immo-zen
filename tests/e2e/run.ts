@@ -2930,16 +2930,40 @@ async function main() {
     await q.getByLabel('Ville').fill('Orléans');
     await q.getByLabel('Surface', { exact: true }).fill('62');
     await q.getByLabel('Prix demandé').fill('168000');
-    await q.getByLabel('Loyer possible').fill('820');
+    const lev = q.locator('.levers');
+    await lev.getByLabel('Loyer possible', { exact: true }).fill('820');
     const res = q.locator('.sim-results');
     await res.getByText('Est-ce une bonne affaire ?').waitFor();
     await res.getByText(/achetez autour de/).waitFor();
+    // tableau : une case applique son prix et son loyer ; objectif : prix maximum ; « Annuler » absent d'un nouveau bien
+    await lev.getByRole('button', { name: 'Tableau' }).click();
+    assert.equal(await lev.locator('.lever-grid td button[aria-pressed=true]').count(), 1, 'combinaison actuelle repérée');
+    await lev.locator('.lever-grid tbody tr').first().locator('td button').last().click();
+    assert.match(await lev.locator('.lever-grid [aria-pressed=true]').innerText(), /€/);
+    await lev.getByRole('button', { name: 'Objectif' }).click();
+    await lev.getByLabel('Loyer possible', { exact: true }).fill('820');
+    await lev.getByRole('button', { name: 'Simuler ce prix' }).click();
+    await res.getByText('Il vous reste').waitFor();
+    assert.equal(await lev.getByRole('button', { name: 'Annuler mes essais' }).count(), 0);
+    await lev.getByRole('button', { name: /^Demandé/ }).click();
+    await res.getByText('Il vous manque').waitFor();
     await q.screenshot({ path: join(out, '70-ajouter-un-bien-essentiel.png'), fullPage: true });
     await q.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await q.getByRole('heading', { name: 'Modifier « Appartement 62 m², Orléans »' }).waitFor();
     // les rubriques repliées s'ouvrent au besoin
     await q.locator('details', { has: q.getByRole('heading', { name: 'Financement' }) }).locator('summary').first().click();
     await q.getByLabel('Taux du crédit').waitFor();
+    // projet rouvert : curseurs en premier, essais annulables
+    await q.reload();
+    const slider = q.getByRole('slider', { name: 'Régler le prix au curseur' });
+    await slider.waitFor();
+    assert.ok(!(await q.getByLabel('Prix demandé').isVisible()), 'fiche repliée');
+    await slider.focus();
+    await q.keyboard.press('ArrowLeft');
+    assert.match((await q.getByLabel('Prix d’achat', { exact: true }).inputValue()).replace(/\s/g, ''), /^167000$/);
+    await q.getByRole('button', { name: 'Annuler mes essais' }).click();
+    await q.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await q.getByText('Bien et simulation enregistrés.').first().waitFor();
     const stored = await q.evaluate(() => { const d = JSON.parse(localStorage.getItem('immozen:demo:v1')!); const p = d.properties[0]; return { n: d.properties.length, price: p.asking_price, offer: p.offer_price, rent: p.estimated_rent, s: p.surface }; });
     assert.deepEqual(stored, { n: 1, price: 168000, offer: 168000, rent: 820, s: 62 });
     // bien déjà détenu : même principe
@@ -3179,7 +3203,11 @@ async function main() {
         f.method = 'post'; f.enctype = 'multipart/form-data'; f.action = 'partage';
         for (const [k, v] of Object.entries(fields)) { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.append(i); }
         if (image) {
-          const blob = await (await fetch('icon-192.png')).blob();
+          // capture longue (« Capturer plus ») : 1 080 × 7 000 px, découpée avant la lecture
+          const c = document.createElement('canvas'); c.width = 1080; c.height = 7000;
+          const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, 1080, 7000); g.fillStyle = '#000'; g.font = '48px sans-serif';
+          for (let y = 100; y < 7000; y += 400) g.fillText(`Ligne ${y}`, 40, y);
+          const blob = await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!), 'image/png'));
           const dt = new DataTransfer(); dt.items.add(new File([blob], 'capture.png', { type: 'image/png' }));
           const i = document.createElement('input'); i.type = 'file'; i.name = 'captures'; i.files = dt.files; f.append(i);
         }
@@ -3201,6 +3229,8 @@ async function main() {
     await ap.waitForURL(/depuis=partage/);
     await ap.getByText('La lecture des captures n’est pas disponible ici').waitFor();
     await ap.getByRole('img', { name: 'Capture 1' }).waitFor();
+    const parts = await ap.getByRole('img', { name: /^Capture \d+$/ }).count();
+    assert.ok(parts >= 4 && parts <= 8, `capture longue découpée en ${parts} morceaux`);
     assert.equal(await ap.evaluate(async () => (await caches.keys()).includes('immozen-partage')), false, 'partage effacé après lecture');
     await a.close();
   });
