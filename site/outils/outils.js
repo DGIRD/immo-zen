@@ -171,24 +171,22 @@
     set('lm-imp-apres', eur.format(Math.round(r.imposableApres)));
   });
 
-  // ---------- 1 quater. Plus-value immobilière : régime actuel et réforme 2028
+  // ---------- 1 quater. Plus-value immobilière
   wire($('calc-plusvalue'), (f) => {
     const achat = f.get('date_achat'), vente = f.get('date_vente');
     if (!achat || !vente) { set('pv-result', '—'); return; }
-    const r = window.ImmoZenPlusValue.calcul({ prixAchat: num(f.get('achat')), prixVente: num(f.get('vente')), fraisReels: num(f.get('frais')), travauxReels: num(f.get('travaux')), amortissements: num(f.get('amort')), achat, vente, inflation: num(f.get('inflation')) / 100 });
-    const e = r.ecart;
-    set('pv-result', `${e > 0 ? '+' : e < 0 ? '−' : ''} ${eur.format(Math.abs(Math.round(e)))}`.trim());
-    $('pv-result')?.classList.toggle('neg', e > 0);
-    set('pv-verdict', r.actuel.pvBrute <= 0 ? 'Pas de plus-value imposable avec ces montants.'
-      : e < 0 ? `La réforme vous ferait payer ${eur.format(Math.abs(Math.round(e)))} de moins sur cette vente.`
-      : e > 0 ? `La réforme vous ferait payer ${eur.format(Math.round(e))} de plus sur cette vente.` : 'Même impôt dans les deux régimes.');
+    const r = window.ImmoZenPlusValue.calcul({ prixAchat: num(f.get('achat')), prixVente: num(f.get('vente')), fraisReels: num(f.get('frais')), travauxReels: num(f.get('travaux')), amortissements: num(f.get('amort')), achat, vente });
+    const { pvBrute, total } = r.actuel;
+    set('pv-result', eur.format(Math.round(total)));
+    set('pv-verdict', pvBrute <= 0 ? 'Pas de plus-value imposable avec ces montants.'
+      : total <= 0 ? `Exonération totale après ${r.annees} ans de détention.`
+      : `Soit ${(total / pvBrute * 100).toFixed(1).replace('.0', '').replace('.', ',')} % de la plus-value brute, après ${r.annees} an${r.annees > 1 ? 's' : ''} de détention.`);
     set('pv-annees', `${r.annees} an${r.annees > 1 ? 's' : ''}`);
     set('pv-brute', eur.format(Math.round(r.actuel.pvBrute)));
     set('pv-ir', eur.format(Math.round(r.actuel.ir)));
     set('pv-ps', eur.format(Math.round(r.actuel.ps)));
     set('pv-surtaxe', eur.format(Math.round(r.actuel.surtaxe)));
     set('pv-actuel', eur.format(Math.round(r.actuel.total)));
-    set('pv-reforme', `${eur.format(Math.round(r.reforme.total))} (${r.reforme.taux === 0.2 ? '20' : '32'} %)`);
   });
 
   // ---------- 2. Plafond de loyer à Paris
