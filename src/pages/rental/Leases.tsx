@@ -8,7 +8,8 @@ import { segmentFor, type MarketRentSnapshot } from '../../domain/marketRent.ts'
 import { MarketRentPanel } from '../../ui/MarketRentPanel.tsx';
 import { RentComplementFields } from '../../ui/RentComplement.tsx';
 import { date, money, money2, todayParis } from '../../domain/format.ts';
-import { LEASE_BACKLOG_WARN, leaseLedger, leaseStartIssue, leaseState, leaseTenants, monthLabel, pastChargeCount, startChangeImpact, tenantName, type StartChangeImpact } from '../../domain/rental.ts';
+import { LEASE_BACKLOG_WARN, leaseLedger, leaseStartIssue, leaseState, leaseTenants, monthLabel, pastChargeCount, purchaseRentStart, startChangeImpact, tenantName, type StartChangeImpact } from '../../domain/rental.ts';
+import { ledgerSettings, ledgerStart } from '../../domain/ledger.ts';
 import { syncLedgerWith } from './ledgerSync.ts';
 import { round2 } from '../../domain/simulator.ts';
 import { DataTable, type Column } from '../../ui/DataTable.tsx';
@@ -180,7 +181,7 @@ export function TenantDialog({ tenant, onClose, onCreated }: { tenant: Tenant | 
 // Formulaire de bail
 /** Assistant de création d'un bail : étapes et champs contrôlés à chacune. */
 const LEASE_STEPS = ['Bien et locataires', 'Loyer et durée', 'Révision IRL', 'Quittances et automatisations'] as const;
-const STEP_FIELDS: string[][] = [['property_id', 'tenants'], ['start_date', 'end_date', 'rent_hc', 'charges_amount', 'deposit_amount', 'payment_day', 'charges_mode'], [], ['reminder_delay_days']];
+const STEP_FIELDS: string[][] = [['property_id', 'tenants'], ['start_date', 'acquired_at', 'end_date', 'rent_hc', 'charges_amount', 'deposit_amount', 'payment_day', 'charges_mode'], [], ['reminder_delay_days']];
 
 // ---------------------------------------------------------------------
 export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: string }) {
@@ -214,6 +215,12 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
   if (!owned.length) return <EmptyState title="Aucun bien détenu" action={<Button onClick={() => navigate('/bien/nouveau?mode=owned')}>Ajouter un bien détenu</Button>}>Un bail ne peut concerner qu’un bien de la rubrique Mes biens.</EmptyState>;
   const hasCharges = existing ? data.charges.some((c) => c.lease_id === existing.id) : false;
   const selected = data.properties.find((p) => p.id === d.property_id);
+  // logement acheté occupé : les loyers ne sont suivis qu'à partir du premier mois plein après l'achat ; la date
+  // d'achat, souvent posée par défaut au jour de l'ajout du bien, se corrige ici
+  const [acquiredEdit, setAcquiredEdit] = useState<string | null>(null);
+  const acquiredAt = acquiredEdit ?? selected?.acquired_at ?? null;
+  const boughtOccupied = !!purchaseRentStart(d.start_date ?? '', selected?.acquired_at);
+  const rentsFrom = purchaseRentStart(d.start_date ?? '', acquiredAt);
   const [relocSnap, setRelocSnap] = useState<MarketRentSnapshot | null>(null);
   const capSnap = relocSnap ?? selected?.market_rent ?? null;
   const contract: Partial<LeaseContract> = d.contract ?? {};
@@ -234,6 +241,7 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
     if (!d.property_id) e.property_id = 'Choisissez le bien.';
     const startIssue = leaseStartIssue(d.start_date, todayParis());
     if (startIssue) e.start_date = startIssue;
+    if (boughtOccupied && leaseStartIssue(acquiredAt, todayParis())) e.acquired_at = 'Indiquez la date d’achat du bien (année à vérifier).';
     if (d.end_date && d.start_date && d.end_date < d.start_date) e.end_date = 'La fin précède le début.';
     for (const k of ['rent_hc', 'charges_amount', 'deposit_amount'] as const) if (!(Number.isFinite(d[k]) && (d[k] as number) >= 0)) e[k] = 'Montant positif attendu.';
     if (!(Number.isInteger(d.payment_day) && d.payment_day! >= 1 && d.payment_day! <= 28)) e.payment_day = 'Jour entre 1 et 28.';
@@ -279,8 +287,9 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
         `Supprimer ${imp.remove.length} échéance${imp.remove.length > 1 ? 's' : ''} et enregistrer`))) return false;
     }
     // échéancier ancien : une erreur d'année (ex. 1990 au lieu de 2024) créerait des centaines d'échéances
-    const before = existing ? pastChargeCount(existing, today) : 0;
-    const after = pastChargeCount({ ...(d as Lease) }, today);
+    const settings = ledgerSettings(data.settings?.rental_settings);
+    const before = existing ? pastChargeCount(existing, today, ledgerStart(existing, settings, selected?.acquired_at)) : 0;
+    const after = pastChargeCount({ ...(d as Lease) }, today, ledgerStart(d as Lease, settings, acquiredAt));
     if (after > LEASE_BACKLOG_WARN && after > before) {
       const ok = await ask('Vérifiez la date de début', <>
         <p>Le bail commence le <strong>{date(start)}</strong> : <strong>{after} échéances mensuelles</strong> seront créées jusqu’à aujourd’hui
@@ -297,6 +306,8 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
     if (!(await confirmDates())) return;
     setBusy(true);
     try {
+      if (boughtOccupied && selected && acquiredAt !== selected.acquired_at
+        && !(await store.update('properties', selected, { acquired_at: acquiredAt }, `Le bien « ${selected.title} »`))) return;
       const { id: _i, user_id: _u, version: _v, created_at: _c, updated_at: _up, ...rest } = d as Partial<Lease>;
       const payload: Insert<Lease> = { ...rest, label: d.label?.trim() || null, landlord_name: d.landlord_name?.trim() || null, landlord_address: d.landlord_address?.trim() || null, notes: d.notes || null };
       let lease: Lease | null;
@@ -340,6 +351,7 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
           <Select label="Bien" wide value={d.property_id ?? null} error={errors.property_id} allowEmpty="Choisir…"
             onChange={(v) => {
               const p = data.properties.find((x) => x.id === v);
+              setAcquiredEdit(null);
               setD((x) => ({ ...x, property_id: v ?? '', ...(existing || !p ? {} : { rent_hc: p.estimated_rent ?? x.rent_hc, charges_amount: p.charges_provision ?? x.charges_amount, deposit_amount: p.estimated_rent ?? x.deposit_amount }) }));
             }}
             hint={hasCharges ? 'Le bien ne peut plus être changé : des échéances existent.' : undefined}
@@ -363,9 +375,14 @@ export function LeaseFormPage({ id, propertyId }: { id?: string; propertyId?: st
       </Section>}
 
       {show(1) && <Section title="Durée et loyer">
+        {boughtOccupied && <p className="note" role="status">{rentsFrom
+          ? <>Bail antérieur à l’achat du bien ({date(acquiredAt)}) : les loyers et quittances commencent en <strong>{monthLabel(rentsFrom)}</strong>, premier mois plein après l’achat.
+            {existing ? ' Les lignes antérieures sans paiement ni quittance sont retirées.' : ''} Corrigez la date d’achat si elle est inexacte.</>
+          : <>Le bail commence à l’achat du bien ou après : les loyers sont suivis depuis le début du bail.</>}</p>}
         <div className="grid">
           <Select label="Location" value={d.furnished ? 'meuble' : 'vide'} onChange={(v) => setD((x) => ({ ...x, furnished: v === 'meuble', ...(x.contract && (x.contract.kind === 'vide' || x.contract.kind === 'meuble') ? { contract: { ...x.contract, kind: v === 'meuble' ? 'meuble' : 'vide' } } : {}) }))} options={[['vide', 'Vide'], ['meuble', 'Meublée']] as const} />
           <TextInput label="Début du bail" type="date" required value={d.start_date} onChange={(v) => set('start_date', v)} error={errors.start_date} />
+          {boughtOccupied && <TextInput label="Date d’achat du bien" type="date" required value={acquiredAt} onChange={(v) => setAcquiredEdit(v)} error={errors.acquired_at} />}
           <TextInput label="Fin du bail (facultatif)" type="date" value={d.end_date} onChange={(v) => set('end_date', v || null)} error={errors.end_date}
             hint="À renseigner au départ du locataire. Les échéances suivantes non réglées sont annulées." />
           <NumberInput label="Loyer hors charges" suffix="€/mois" value={d.rent_hc} onChange={(v) => set('rent_hc', v ?? 0)} error={errors.rent_hc}

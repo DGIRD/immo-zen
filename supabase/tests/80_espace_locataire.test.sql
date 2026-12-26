@@ -12,7 +12,7 @@ insert into auth.users (id, email, created_at) values
 begin;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"f0000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
-insert into public.properties (id, title, status, address, zip, city) values ('f1000000-0000-0000-0000-000000000001', 'T2 Lumière', 'acquis', '3 rue des Lilas', '69003', 'Lyon');
+insert into public.properties (id, title, status, address, zip, city, acquired_at) values ('f1000000-0000-0000-0000-000000000001', 'T2 Lumière', 'acquis', '3 rue des Lilas', '69003', 'Lyon', '1989-01-01');
 insert into public.tenants (id, first_name, last_name) values ('f2000000-0000-0000-0000-000000000001', 'Léa', 'Martin');
 insert into public.leases (id, property_id, start_date, rent_hc, charges_amount, landlord_name)
   values ('f3000000-0000-0000-0000-000000000001', 'f1000000-0000-0000-0000-000000000001', '2026-01-01', 700, 50, 'Paul Bailleur');

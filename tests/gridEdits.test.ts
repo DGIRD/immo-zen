@@ -94,7 +94,7 @@ test('origine du défaut : traiter le mois récent avant l’ancien, sans recalc
 
 async function demoLease() {
   const repo = createDemoRepo(memStorage());
-  const prop = await repo.insert('properties', { title: 'T2 test', status: 'acquis' } as never);
+  const prop = await repo.insert('properties', { title: 'T2 test', status: 'acquis', acquired_at: '2020-01-01' } as never);
   const lease = await repo.insert('leases', { property_id: prop.id, start_date: `${m1}-01`, rent_hc: 900, charges_amount: 100, charges_mode: 'provision',
     deposit_amount: 900, payment_day: 5, furnished: false } as never) as Lease;
   await repo.generateCharges(lease.id);
@@ -129,4 +129,20 @@ test('enregistrement : une ligne en erreur n’empêche pas le recalcul des lign
   assert.equal(rows.find((r) => r.month === m1)!.status, 'reglee');
   assert.equal(rows.find((r) => r.month === m1)!.carriedOut, 0, 'plus de reste dû reporté après recalcul');
   assert.equal(rows.find((r) => r.month === m3)!.paid, 0, 'ligne suivante non tentée');
+});
+
+test('date d’achat corrigée : lignes d’avant l’achat retirées, puis rétablies si elle est avancée', async () => {
+  const repo = createDemoRepo(memStorage());
+  const months = async () => (await repo.loadAll()).charges.filter((c) => c.kind === 'loyer').map((c) => c.period_start.slice(0, 7)).sort();
+  const prop = await repo.insert('properties', { title: 'T2 occupé', status: 'acquis', acquired_at: `${m2}-15` } as never) as { id: string; version: number };
+  const lease = await repo.insert('leases', { property_id: prop.id, start_date: '2020-01-01', rent_hc: 900, charges_amount: 100, charges_mode: 'provision',
+    deposit_amount: 900, payment_day: 5, furnished: false } as never) as Lease;
+  await repo.generateCharges(lease.id);
+  assert.deepEqual(await months(), [m3, cur], 'achat au milieu du mois précédent : première ligne le mois suivant');
+  const r = await repo.update('properties', prop.id, prop.version, { acquired_at: `${m1}-01` });
+  await syncLedgerWith(repo, { leaseIds: [lease.id] });
+  assert.deepEqual(await months(), [m1, m2, m3, cur]);
+  await repo.update('properties', prop.id, (r as { row: { version: number } }).row.version, { acquired_at: `${m2}-01` });
+  await syncLedgerWith(repo, { leaseIds: [lease.id] });
+  assert.deepEqual(await months(), [m2, m3, cur]);
 });

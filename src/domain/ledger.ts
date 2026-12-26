@@ -19,7 +19,7 @@
  * écriture quand tout est déjà conforme) ; `ledgerRows` construit les lignes affichées.
  */
 import type { Allocation, Insert, Lease, Payment, Receipt, RentalSettings, RentCharge } from '../data/types.ts';
-import { chargeTotal, monthOf, periodFix } from './rental.ts';
+import { chargeTotal, monthOf, periodFix, purchaseRentStart } from './rental.ts';
 import { round2 } from './simulator.ts';
 
 // ---------- Mois (AAAA-MM) ----------
@@ -62,9 +62,14 @@ export function ledgerSettings(rs: RentalSettings | null | undefined): LedgerSet
 }
 /** Le mois est-il concerné par les quittances proposées (mois antérieurs écartés sur demande) ? */
 export const receiptsProposed = (s: LedgerSettings, month: string) => !s.receiptsFrom || month >= s.receiptsFrom;
-/** Première date couverte par les lignes d'un bail (début du bail, ou date choisie si elle est postérieure). */
-export function ledgerStart(lease: Pick<Lease, 'start_date'>, s: LedgerSettings): string {
-  return s.startMode === 'date' && s.startDate && s.startDate > lease.start_date ? s.startDate : lease.start_date;
+/**
+ * Première date couverte par les lignes d'un bail : début du bail, ou, si elle est postérieure, date choisie dans les
+ * réglages ou premier mois plein suivant l'achat d'un logement occupé.
+ */
+export function ledgerStart(lease: Pick<Lease, 'start_date'>, s: LedgerSettings, acquiredAt?: string | null): string {
+  const base = s.startMode === 'date' && s.startDate && s.startDate > lease.start_date ? s.startDate : lease.start_date;
+  const purchase = purchaseRentStart(lease.start_date, acquiredAt);
+  return purchase && purchase > base ? purchase : base;
 }
 
 // ---------- Documents ----------
@@ -90,6 +95,8 @@ export interface LedgerInput {
   receipts: (ReceiptLike & { id?: string })[];
   settings: LedgerSettings;
   today: string;
+  /** Date d'achat du bien : pas de loyer suivi avant le premier mois plein qui la suit. */
+  acquiredAt?: string | null;
   /** Reprise : rétablir les loyers annulés sans motif dans la période du bail. */
   restoreCancelled?: boolean;
 }
@@ -109,7 +116,8 @@ export const planSize = (p: LedgerPlan) => p.deleteAllocations.length + p.delete
 export function ledgerPlan(input: LedgerInput): LedgerPlan {
   const { lease, settings, today } = input;
   const cur = monthOf(today);
-  const startMonth = monthOf(ledgerStart(lease, settings));
+  const startMonth = monthOf(ledgerStart(lease, settings, input.acquiredAt));
+  const settingsMonth = monthOf(ledgerStart(lease, settings));
   const endMonth = lease.end_date ? monthOf(lease.end_date) : null;
   const charges = input.charges.filter((c) => c.lease_id === lease.id);
   const ids = new Set(charges.map((c) => c.id));
@@ -126,9 +134,13 @@ export function ledgerPlan(input: LedgerInput): LedgerPlan {
 
   // 1. loyers hors période (avant le point de départ, après la fin du bail) : supprimés s'ils n'ont aucun document
   const inRange = (m: string) => m >= startMonth && (!endMonth || m <= endMonth);
+  // mois écarté par la seule date d'achat : conservé s'il a reçu un paiement (date d'achat souvent approximative)
+  const beforePurchase = (m: string) => m >= settingsMonth && m < startMonth;
+  const paidMonths = new Set([...payments.map(paymentMonth), ...charges.filter((c) => allocations.some((a) => a.charge_id === c.id && a.amount > 0)).map(chargeMonth)]);
   const removed = new Set<string>();
   for (const c of charges) {
     if (c.kind !== 'loyer' || inRange(monthOf(c.period_start)) || quittanced.has(c.id) || withReceipt.has(c.id)) continue;
+    if (beforePurchase(monthOf(c.period_start)) && paidMonths.has(monthOf(c.period_start))) continue;
     removed.add(c.id);
     plan.deleteCharges.push(c);
   }
@@ -244,7 +256,7 @@ export function ledgerPlan(input: LedgerInput): LedgerPlan {
     const remaining = round2(slots.reduce((s, x) => s + x.room, 0));
     const next = addMonths(m, 1);
     // report : mois échu, et un loyer existe le mois suivant (sinon, dernier mois du bail : reste dû sur sa ligne)
-    const canCarry = m < cur && hasLoyer(next) && inRange(next) && remaining > 0;
+    const canCarry = m < cur && !beforePurchase(m) && hasLoyer(next) && inRange(next) && remaining > 0;
     const nextExisting = reportOf.get(next);
     const nextRef = canCarry ? (nextExisting && !removed.has(nextExisting.id) ? nextExisting.id : `new:${next}`) : null;
     for (const s of slots) carriedTo.set(s.charge ? s.charge.id : s.ref, canCarry && s.room > 0 ? nextRef : null);

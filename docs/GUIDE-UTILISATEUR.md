@@ -83,6 +83,8 @@ Les résultats sont avant impôts et ne constituent pas un conseil financier.
 
 **Nouveau bail** : choisissez un bien détenu, cochez le ou les locataires (ou créez-les), indiquez les dates, le loyer hors charges, la provision ou le forfait de charges, le jour de paiement et le dépôt de garantie. Une ligne mensuelle est créée pour chaque mois passé (depuis le début du bail, ou depuis la date choisie dans **Paramètres → Gestion locative**), puis une nouvelle ligne le 1er de chaque mois.
 
+**Logement acheté occupé** : gardez la vraie date de début du bail. Si elle est antérieure à l'achat, les lignes et les quittances commencent au premier mois plein après la date d'achat du bien (achat le 12 mars : première ligne en avril ; achat un 1er : ce mois-là). Le formulaire du bail affiche cette date d'achat et permet de la corriger. Le loyer du mois de l'achat, partagé au prorata avec le vendeur, n'a pas de ligne.
+
 Colocation : **bail solidaire** (plusieurs locataires sur un même bail, une seule ligne par mois, les virements des colocataires s'additionnent) ou **baux distincts** (un bail par colocataire, une ligne par mois et par bail) ; un logement peut porter plusieurs baux en même temps. Au départ d'un colocataire, indiquez sa date de départ dans l'onglet Locataires. Au départ du locataire, renseignez la fin du bail : les échéances suivantes non réglées sont annulées. Un nouveau bail peut ensuite être créé pour le même bien ; l'historique des anciens baux reste consultable.
 
 La fiche du bail regroupe ses lignes mensuelles (paiements, quittances et reçus), relances, dépôt de garantie, locataires et documents. Pour un bail terminé, le **solde de sortie** rapproche le reste dû du dépôt de garantie détenu.

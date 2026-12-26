@@ -4,9 +4,9 @@
  */
 import type { Repo, Snapshot } from '../../data/repo.ts';
 import { RepoError } from '../../data/repo.ts';
-import type { Receipt, RentCharge } from '../../data/types.ts';
+import type { Lease, Receipt, RentCharge } from '../../data/types.ts';
 import { todayParis } from '../../domain/format.ts';
-import { emptyPlan, ledgerPlan, ledgerRows, ledgerSettings, monthQuittance, planSize, type LedgerPlan } from '../../domain/ledger.ts';
+import { emptyPlan, ledgerPlan, ledgerRows, ledgerSettings, ledgerStart, monthQuittance, planSize, type LedgerPlan } from '../../domain/ledger.ts';
 import { round2 } from '../../domain/simulator.ts';
 import { leaseState, monthOf } from '../../domain/rental.ts';
 
@@ -20,9 +20,10 @@ export interface SyncOptions {
 /** Plans de tous les baux à partir d'un instantané (sans rien écrire). */
 export function ledgerPlans(snap: Snapshot, opts: SyncOptions = {}, today = todayParis()): { leaseId: string; plan: LedgerPlan }[] {
   const settings = ledgerSettings(snap.settings?.rental_settings);
+  const acquired = new Map(snap.properties.map((p) => [p.id, p.acquired_at]));
   return snap.leases.filter((l) => !opts.leaseIds || opts.leaseIds.includes(l.id)).map((l) => ({
     leaseId: l.id,
-    plan: ledgerPlan({ lease: l, charges: snap.charges, payments: snap.payments, allocations: snap.allocations, receipts: snap.receipts, settings, today, restoreCancelled: opts.restoreCancelled }),
+    plan: ledgerPlan({ lease: l, charges: snap.charges, payments: snap.payments, allocations: snap.allocations, receipts: snap.receipts, settings, today, acquiredAt: acquired.get(l.property_id), restoreCancelled: opts.restoreCancelled }),
   })).filter((x) => !emptyPlan(x.plan));
 }
 
@@ -76,9 +77,19 @@ export async function syncLedgerSnapshot(repo: Repo, opts: SyncOptions & { snaps
   const today = todayParis();
   let snap = opts.snapshot ?? await repo.loadAll();
   let n = 0;
-  const missing = snap.leases.filter((l) => (!opts.leaseIds || opts.leaseIds.includes(l.id)) && leaseState(l, today) !== 'a_venir'
-    && (leaseState(l, today) === 'actif' || !snap.charges.some((c) => c.lease_id === l.id && c.kind === 'loyer'))
-    && !snap.charges.some((c) => c.lease_id === l.id && c.kind === 'loyer' && monthOf(c.period_start) === monthOf(l.end_date && l.end_date < today ? l.end_date : today)));
+  const settings = ledgerSettings(snap.settings?.rental_settings);
+  const loyers = new Set(snap.charges.filter((c) => c.kind === 'loyer').map((c) => `${c.lease_id}|${monthOf(c.period_start)}`));
+  // premier mois attendu absent : la date d'achat (ou le point de départ des lignes) a été avancée
+  const lateStart = (l: Lease) => {
+    const from = ledgerStart(l, settings, snap.properties.find((p) => p.id === l.property_id)?.acquired_at);
+    return from <= (l.end_date && l.end_date < today ? l.end_date : today) && !loyers.has(`${l.id}|${monthOf(from)}`);
+  };
+  const missing = snap.leases.filter((l) => {
+    if ((opts.leaseIds && !opts.leaseIds.includes(l.id)) || leaseState(l, today) === 'a_venir') return false;
+    if (lateStart(l)) return true;
+    const last = monthOf(l.end_date && l.end_date < today ? l.end_date : today);
+    return (leaseState(l, today) === 'actif' || !snap.charges.some((c) => c.lease_id === l.id && c.kind === 'loyer')) && !loyers.has(`${l.id}|${last}`);
+  });
   for (const l of missing) n += await repo.generateCharges(l.id);
   if (n) snap = await repo.loadAll();
   for (let pass = 0; pass < 2; pass++) {

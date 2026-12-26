@@ -20,7 +20,7 @@ insert into auth.users (id, email, created_at) values ('f9000000-0000-0000-0000-
 begin;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"f9000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
-insert into public.properties (id, title, status) values ('f9100000-0000-0000-0000-000000000001', 'Studio motif', 'acquis');
+insert into public.properties (id, title, status, acquired_at) values ('f9100000-0000-0000-0000-000000000001', 'Studio motif', 'acquis', '1989-01-01');
 insert into public.leases (id, property_id, start_date, rent_hc, charges_amount) values ('f9300000-0000-0000-0000-000000000001', 'f9100000-0000-0000-0000-000000000001', '2026-01-01', 500, 20);
 select public.iz_generate_rent_charges('f9300000-0000-0000-0000-000000000001', '2026-02-28');
 update public.rent_charges set cancelled_at = now(), cancel_reason = 'Mois offert (travaux)' where lease_id = 'f9300000-0000-0000-0000-000000000001' and period_start = '2026-02-01';

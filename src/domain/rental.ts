@@ -35,6 +35,18 @@ export function monthLabel(date: string): string {
 }
 
 // ---------- Échéancier ----------
+/**
+ * Logement acheté occupé (bail commencé avant l'achat) : premier jour des loyers suivis, le 1er du premier mois
+ * plein suivant l'achat (le mois même si l'achat a lieu un 1er). Null si le bail commence à l'achat ou après.
+ * Même règle que iz_rent_start_after_purchase.
+ */
+export function purchaseRentStart(leaseStart: string, acquiredAt: string | null | undefined): string | null {
+  if (!leaseStart || !acquiredAt || leaseStart >= acquiredAt) return null;
+  const [y, m, d] = parts(acquiredAt);
+  if (d === 1) return iso(y, m, 1);
+  return m === 12 ? iso(y + 1, 1, 1) : iso(y, m + 1, 1);
+}
+
 export interface PlannedCharge {
   period_start: string;
   period_end: string;
@@ -51,7 +63,7 @@ export interface PlannedCharge {
 export function planCharges(lease: Pick<Lease, 'start_date' | 'end_date' | 'rent_hc' | 'charges_amount' | 'payment_day'>, until: string, from?: string | null): PlannedCharge[] {
   const out: PlannedCharge[] = [];
   const last = lease.end_date ? minDate(until, lease.end_date) : until;
-  // point de départ des lignes (réglage général) : début du bail, ou date choisie si elle est postérieure
+  // point de départ des lignes (ledgerStart) : début du bail, ou date postérieure (réglage général, achat du bien occupé)
   let [y, m] = parts(from && from > lease.start_date ? from : lease.start_date);
   for (;;) {
     const ms = iso(y, m, 1);
@@ -117,8 +129,8 @@ export function leaseStartIssue(start: string | null | undefined, today: string)
 }
 
 /** Nombre d'échéances mensuelles qu'un bail aura de sa date de début jusqu'à aujourd'hui. */
-export function pastChargeCount(lease: Pick<Lease, 'start_date' | 'end_date' | 'rent_hc' | 'charges_amount' | 'payment_day'>, today: string): number {
-  return lease.start_date && lease.start_date <= today ? planCharges(lease, today).length : 0;
+export function pastChargeCount(lease: Pick<Lease, 'start_date' | 'end_date' | 'rent_hc' | 'charges_amount' | 'payment_day'>, today: string, from?: string | null): number {
+  return lease.start_date && lease.start_date <= today ? planCharges(lease, today, from).length : 0;
 }
 
 export interface StartChangeImpact {

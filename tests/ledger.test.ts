@@ -350,3 +350,17 @@ test('compteurs : Loyers et tableau de bord comptent pareil (échéance du jour,
   assert.deepEqual(todo('2026-12-06').toReceipt.map((r) => r.month), ['2026-09'], 'seul le mois intégralement réglé');
   assert.equal(ledgerTodo(rows(d, '2026-12-06'), d.allocations, d.receipts, { ...S, receiptsFrom: '2026-10' }).toReceipt.length, 0, 'mois écartés dans les réglages');
 });
+
+test('logement acheté occupé : lignes antérieures à l’achat retirées, sauf mois payés ou quittancés', () => {
+  const today = '2026-10-10';
+  const d = db(lease(), today); // bail depuis le 01/07, achat le 12/09 : premier mois plein en octobre
+  pay(d, 600, '2026-07-04');
+  sync(d, today);
+  const input = (acquiredAt: string | null) => ({ lease: d.leases[0]!, charges: d.charges, payments: d.payments, allocations: d.allocations, receipts: d.receipts, settings: S, today, acquiredAt });
+  for (let i = 0; i < 2; i++) apply(d, ledgerPlan(input('2026-09-12')));
+  assert.ok(emptyPlan(ledgerPlan(input('2026-09-12'))), 'plan stable');
+  assert.deepEqual(d.charges.filter((c) => c.kind === 'loyer').map((c) => c.period_start.slice(0, 7)).sort(), ['2026-07', '2026-10'], 'juillet payé en partie : conservé');
+  assert.ok(!d.charges.some((c) => c.kind === 'report'), 'aucune dette d’avant l’achat reportée');
+  assert.equal(row(d, today, '2026-10').due, 1000);
+  assert.equal(d.payments.length, 1, 'paiement conservé');
+});

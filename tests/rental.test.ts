@@ -4,7 +4,7 @@ import * as pdfLib from 'pdf-lib';
 import type { Allocation, Expense, Lease, Payment, RentCharge } from '../src/data/types.ts';
 import {
   alignToPaid, autoAllocate, chargeStatus, chargeViews, daysInMonth, eur, expenseTotals, leaseLedger, leaseState, planCharges,
-  propertyRentalSummary, renderTemplate, DEFAULT_REMINDER_TEMPLATES,
+  propertyRentalSummary, purchaseRentStart, renderTemplate, DEFAULT_REMINDER_TEMPLATES,
 } from '../src/domain/rental.ts';
 import { buildReceiptPdf, pdfSafe, receiptLines, type ReceiptData } from '../supabase/functions/_shared/receiptPdf.ts';
 
@@ -162,4 +162,15 @@ test('date de début : contrôle de l’année et échéances à supprimer', asy
 test('aligner une ligne sur le montant payé : charges conservées, loyer = différence', () => {
   assert.deepEqual(alignToPaid({ rent_amount: 1555, charges_amount: 60 }, 1600), { rent_amount: 1540, charges_amount: 60 });
   assert.deepEqual(alignToPaid({ rent_amount: 900, charges_amount: 60 }, 40), { rent_amount: 0, charges_amount: 40 });
+});
+
+test('logement acheté occupé : loyers à partir du premier mois plein suivant l’achat', () => {
+  assert.equal(purchaseRentStart('2020-05-01', '2026-03-12'), '2026-04-01');
+  assert.equal(purchaseRentStart('2020-05-01', '2026-12-31'), '2027-01-01', 'passage d’année');
+  assert.equal(purchaseRentStart('2020-05-01', '2026-03-01'), '2026-03-01', 'achat un 1er : mois déjà plein');
+  assert.equal(purchaseRentStart('2026-03-20', '2026-03-12'), null, 'bail signé après l’achat');
+  assert.equal(purchaseRentStart('2026-03-12', '2026-03-12'), null, 'bail et achat le même jour');
+  assert.equal(purchaseRentStart('2020-05-01', null), null, 'date d’achat inconnue');
+  const p = planCharges(lease({ start_date: '2020-05-10' }), '2026-05-20', purchaseRentStart('2020-05-10', '2026-03-12'));
+  assert.deepEqual(p.map((c) => [c.period_start, c.rent_amount]), [['2026-04-01', 900], ['2026-05-01', 900]]);
 });

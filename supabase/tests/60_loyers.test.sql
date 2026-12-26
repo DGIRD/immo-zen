@@ -7,9 +7,9 @@ begin;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
 
-insert into public.properties (id, title, status, city, dpe) values
-  ('aaaaaaaa-6666-0000-0000-000000000001', 'T2 révision', 'acquis', 'Paris', 'D'),
-  ('aaaaaaaa-6666-0000-0000-000000000002', 'Studio classé G', 'acquis', 'Paris', 'G');
+insert into public.properties (id, title, status, city, dpe, acquired_at) values
+  ('aaaaaaaa-6666-0000-0000-000000000001', 'T2 révision', 'acquis', 'Paris', 'D', '1989-01-01'),
+  ('aaaaaaaa-6666-0000-0000-000000000002', 'Studio classé G', 'acquis', 'Paris', 'G', '1989-01-01');
 insert into public.tenants (id, last_name) values ('bbbbbbbb-6666-0000-0000-000000000001', 'Durand');
 insert into public.leases (id, property_id, start_date, rent_hc, charges_amount, payment_day) values
   ('cccccccc-6666-0000-0000-000000000001', 'aaaaaaaa-6666-0000-0000-000000000001', '2024-02-01', 700, 50, 5),

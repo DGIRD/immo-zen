@@ -77,7 +77,7 @@ select tests.ok(not public.iz_take_mail_quota('e6000000-0000-0000-0000-000000000
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"e6000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
-insert into public.properties (id, title, status) values ('e6100000-0000-0000-0000-000000000001', 'T2 relance', 'acquis');
+insert into public.properties (id, title, status, acquired_at) values ('e6100000-0000-0000-0000-000000000001', 'T2 relance', 'acquis', '1989-01-01');
 insert into public.leases (id, property_id, start_date, rent_hc, charges_amount) values ('e6200000-0000-0000-0000-000000000001', 'e6100000-0000-0000-0000-000000000001', '2026-01-01', 800, 0);
 insert into public.tenants (id, first_name, last_name, email) values ('e6300000-0000-0000-0000-000000000001', 'Léa', 'Martin', 'Lea.Mfa@example.test');
 insert into public.lease_tenants (lease_id, tenant_id) values ('e6200000-0000-0000-0000-000000000001', 'e6300000-0000-0000-0000-000000000001');
