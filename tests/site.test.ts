@@ -171,12 +171,14 @@ test('outils 2027 : plafonnement LMNP et plus-value (exemples des pages)', async
   assert.equal(stock.impot, 0);
   assert.equal(stock.concerne, true);
   const pv = g.ImmoZenPlusValue;
-  const r = pv.calcul({ prixAchat: 150000, prixVente: 250000, achat: '2012-06-01', vente: '2027-06-01', inflation: 0 });
+  const r = pv.calcul({ prixAchat: 150000, prixVente: 250000, achat: '2012-06-01', vente: '2027-06-01' });
   assert.equal(r.annees, 15);
   assert.equal(Math.round(r.actuel.total), 14550);
-  const ex = pv.calcul({ prixAchat: 150000, prixVente: 250000, achat: '2011-06-01', vente: '2026-06-02', inflation: 0 });
+  const ex = pv.calcul({ prixAchat: 150000, prixVente: 250000, achat: '2011-06-01', vente: '2026-06-02' });
   assert.equal(Math.round(ex.actuel.total), 14550);
-  assert.equal(ex.reforme.total, 13250);
+  // La réforme du Sénat (20 % sans abattement) n'a pas été retenue dans le budget 2027 : plus de comparaison.
+  assert.equal('reforme' in ex, false);
+  assert.equal(pv.calcul({ prixAchat: 150000, prixVente: 250000, achat: '1996-06-01', vente: '2027-06-01' }).actuel.total, 0);
   assert.equal(pv.surtaxe(55000), 850);
   assert.equal(pv.abattementPS(22), 0.28);
   assert.equal(pv.abattementIR(22), 1);
