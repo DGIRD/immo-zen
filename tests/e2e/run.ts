@@ -2930,16 +2930,40 @@ async function main() {
     await q.getByLabel('Ville').fill('Orléans');
     await q.getByLabel('Surface', { exact: true }).fill('62');
     await q.getByLabel('Prix demandé').fill('168000');
-    await q.getByLabel('Loyer possible').fill('820');
+    const lev = q.locator('.levers');
+    await lev.getByLabel('Loyer possible', { exact: true }).fill('820');
     const res = q.locator('.sim-results');
     await res.getByText('Est-ce une bonne affaire ?').waitFor();
     await res.getByText(/achetez autour de/).waitFor();
+    // tableau : une case applique son prix et son loyer ; objectif : prix maximum ; « Annuler » absent d'un nouveau bien
+    await lev.getByRole('button', { name: 'Tableau' }).click();
+    assert.equal(await lev.locator('.lever-grid td button[aria-pressed=true]').count(), 1, 'combinaison actuelle repérée');
+    await lev.locator('.lever-grid tbody tr').first().locator('td button').last().click();
+    assert.match(await lev.locator('.lever-grid [aria-pressed=true]').innerText(), /€/);
+    await lev.getByRole('button', { name: 'Objectif' }).click();
+    await lev.getByLabel('Loyer possible', { exact: true }).fill('820');
+    await lev.getByRole('button', { name: 'Simuler ce prix' }).click();
+    await res.getByText('Il vous reste').waitFor();
+    assert.equal(await lev.getByRole('button', { name: 'Annuler mes essais' }).count(), 0);
+    await lev.getByRole('button', { name: /^Demandé/ }).click();
+    await res.getByText('Il vous manque').waitFor();
     await q.screenshot({ path: join(out, '70-ajouter-un-bien-essentiel.png'), fullPage: true });
     await q.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await q.getByRole('heading', { name: 'Modifier « Appartement 62 m², Orléans »' }).waitFor();
     // les rubriques repliées s'ouvrent au besoin
     await q.locator('details', { has: q.getByRole('heading', { name: 'Financement' }) }).locator('summary').first().click();
     await q.getByLabel('Taux du crédit').waitFor();
+    // projet rouvert : curseurs en premier, essais annulables
+    await q.reload();
+    const slider = q.getByRole('slider', { name: 'Régler le prix au curseur' });
+    await slider.waitFor();
+    assert.ok(!(await q.getByLabel('Prix demandé').isVisible()), 'fiche repliée');
+    await slider.focus();
+    await q.keyboard.press('ArrowLeft');
+    assert.match((await q.getByLabel('Prix d’achat', { exact: true }).inputValue()).replace(/\s/g, ''), /^167000$/);
+    await q.getByRole('button', { name: 'Annuler mes essais' }).click();
+    await q.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await q.getByText('Bien et simulation enregistrés.').first().waitFor();
     const stored = await q.evaluate(() => { const d = JSON.parse(localStorage.getItem('immozen:demo:v1')!); const p = d.properties[0]; return { n: d.properties.length, price: p.asking_price, offer: p.offer_price, rent: p.estimated_rent, s: p.surface }; });
     assert.deepEqual(stored, { n: 1, price: 168000, offer: 168000, rent: 820, s: 62 });
     // bien déjà détenu : même principe
