@@ -106,7 +106,7 @@ export function PaymentDialog({ open, onClose, leaseId, month, mode = 'saisie', 
   const after = round2(before + (amount ?? 0));
   const due = row?.due ?? 0;
   const over = row && row.loyer ? round2(after - due) : 0;
-  const settles = !!row?.loyer && after >= due && due > 0 && !row.quittance;
+  const settles = !!row?.loyer && after >= due && due > 0 && !row.quittance && !row.loyer.purchase_prorata;
 
   async function save() {
     setError(null);
@@ -179,7 +179,7 @@ export function PaymentDialog({ open, onClose, leaseId, month, mode = 'saisie', 
           {over > 0 && row && <ExcessFields value={excess} onChange={setExcess} excess={over} month={effMonth} allowLater />}
         </div>
       )}
-      {row?.loyer && (settles || over > 0) && !row.quittance && (
+      {row?.loyer && !row.loyer.purchase_prorata && (settles || over > 0) && !row.quittance && (
         <Checkbox label={`Émettre la quittance de ${monthLabel(`${effMonth}-01`)} si le mois est intégralement réglé`} checked={issue} onChange={setIssue} />
       )}
       {dups && (
@@ -339,10 +339,10 @@ export function ChargeActions({ v, onPay, onConfirm, onReceipt, hideIssued = fal
         <Help>Le rappel figure sur la quittance comme une ligne distincte, après le loyer et les charges du mois.</Help>
       </Modal>
       {v.remaining > 0 && <Button size="sm" onClick={() => (v.charge.due_date <= todayParis() ? onConfirm(v) : onPay(v))}>{v.charge.due_date <= todayParis() ? 'Confirmer le paiement' : 'Paiement anticipé'}</Button>}
-      {v.status === 'payee' && (q
+      {v.status === 'payee' && !v.charge.purchase_prorata && (q
         ? (hideIssued ? null : <Button size="sm" variant="ghost" onClick={() => onReceipt(q)}>Quittance {q.number}</Button>)
         : <Button size="sm" variant="primary" onClick={() => (pending.length ? setExtras(pending.map((x) => x.charge.id)) : void issueQuittance([]))}>Émettre la quittance</Button>)}
-      {v.status === 'partielle' && (
+      {v.status === 'partielle' && !v.charge.purchase_prorata && (
         <Button size="sm" variant="ghost" onClick={async () => { const r = await store.call((repo) => repo.issueReceipt(v.charge.id, 'recu'), 'Reçu émis.'); if (r) onReceipt(r); }}>Reçu partiel</Button>
       )}
     </div>

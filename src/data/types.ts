@@ -473,6 +473,8 @@ export interface RentCharge extends Versioned {
   excess_mode?: 'trop_percu' | 'avance' | null;
   /** Loyer : réception confirmée par l'utilisateur (colonne « Reçu » en mode confirmation). */
   received_at?: string | null;
+  /** Loyer du mois de l'achat d'un logement occupé, au prorata : souvent versé par le vendeur, ni quittance, ni relance, ni report. */
+  purchase_prorata?: boolean;
 }
 
 export type PaymentMethod = 'virement' | 'prelevement' | 'cheque' | 'especes' | 'caf' | 'autre';

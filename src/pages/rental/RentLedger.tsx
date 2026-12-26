@@ -35,8 +35,9 @@ const RECEIVED_LABELS = { oui: 'Oui', partiel: 'Partiel', non: 'Non' } as const;
 const STATUS_OPTIONS = (['reglee', 'impayee', 'annulee', 'partielle', 'reportee', 'a_venir', 'hors_periode'] as const).map((k) => [k, ROW_STATUS_LABELS[k]] as const);
 
 export function RowBadge({ r }: { r: LedgerRow }) {
-  const title = r.status === 'reportee' ? `${money2(r.carriedOut)} reportés sur ${mmYYYY(addMonth(r.month))}` : r.status === 'hors_periode' ? 'Paiement daté d’un mois sans loyer (avant le point de départ ou hors du bail)' : undefined;
-  const label = r.status === 'reportee' && r.allocated === 0 ? 'Impayé reporté' : ROW_STATUS_LABELS[r.status];
+  const purchase = !!r.loyer?.purchase_prorata && r.status === 'a_venir';
+  const title = purchase ? 'Part du loyer du mois de l’achat, souvent versée par le vendeur chez le notaire : ni relance ni quittance au locataire' : r.status === 'reportee' ? `${money2(r.carriedOut)} reportés sur ${mmYYYY(addMonth(r.month))}` : r.status === 'hors_periode' ? 'Paiement daté d’un mois sans loyer (avant le point de départ ou hors du bail)' : undefined;
+  const label = r.status === 'reportee' && r.allocated === 0 ? 'Impayé reporté' : purchase ? 'À encaisser' : ROW_STATUS_LABELS[r.status];
   return <span className={`status status-${TONE[r.status]}`} title={title}>{label}</span>;
 }
 const addMonth = (m: string) => { const y = Number(m.slice(0, 4)); const n = Number(m.slice(5, 7)); return n === 12 ? `${y + 1}-01` : `${y}-${String(n + 1).padStart(2, '0')}`; };
@@ -193,7 +194,7 @@ export function RentLedger({ leaseFilter = '', onLeaseFilter, fixedLease = false
     { id: 'lease', label: 'Bail', value: (r) => labelOfLease(r.lease_id), primary: true,
       render: (r) => <span title={labelOfLease(r.lease_id)}>{shortLease(r.lease_id)}</span> },
     { id: 'period', label: 'Période', value: (r) => r.month, mobile: true, summary: true,
-      render: (r) => <>{monthLabel(`${r.month}-01`)}{r.loyer && !r.loyer.period_start.endsWith('-01') && <small className="muted block">à partir du {date(r.loyer.period_start)}</small>}
+      render: (r) => <>{monthLabel(`${r.month}-01`)}{r.loyer && !r.loyer.period_start.endsWith('-01') && <small className="muted block">à partir du {date(r.loyer.period_start)}{r.loyer.purchase_prorata ? ', mois de l’achat au prorata' : ''}</small>}
         {r.loyer?.cancelled_at && r.loyer.cancel_reason ? <small className="muted block">Annulé : {r.loyer.cancel_reason}</small> : null}</> },
     { id: 'due', label: 'Dû', value: (r) => r.due, kind: 'money', align: 'right', mobile: true, summary: true,
       render: (r) => r.carryIn > 0
@@ -254,7 +255,7 @@ export function RentLedger({ leaseFilter = '', onLeaseFilter, fixedLease = false
     const out: RowAction<LedgerRow>[] = [];
     if (r.loyer && !r.loyer.cancelled_at) out.push({ label: 'Enregistrer un paiement pour ce mois', onSelect: () => setPay({ leaseId: r.lease_id, month: r.month, mode: 'saisie' }) });
     if (canQuittance(r)) out.push({ label: propose(r) ? 'Émettre la quittance' : 'Émettre la quittance (mois antérieur aux quittances proposées)', onSelect: () => void issueQuittances([r]) });
-    if (r.loyer && !r.quittance && r.allocated > 0 && r.status !== 'reglee') out.push({ label: 'Émettre un reçu partiel', onSelect: () => void issueRecu(r) });
+    if (r.loyer && !r.loyer.purchase_prorata && !r.quittance && r.allocated > 0 && r.status !== 'reglee') out.push({ label: 'Émettre un reçu partiel', onSelect: () => void issueRecu(r) });
     if (r.excessToQualify || (r.gap > 0 && r.loyer?.excess_mode)) out.push({ label: 'Qualifier l’écart', onSelect: () => excess.open(r) });
     if (r.toConfirm) out.push({ label: 'Confirmer la réception', onSelect: () => void confirmReceived([r]) });
     if (v) out.push(...chargeEdit.actionsFor(v));

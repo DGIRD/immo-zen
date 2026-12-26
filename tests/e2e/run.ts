@@ -3302,6 +3302,45 @@ async function main() {
     await a.close();
   });
 
+  await step('logement acheté occupé : mois de l’achat au prorata, à encaisser, sans relance ni quittance', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, locale: 'fr-FR' });
+    try {
+      const p = await ctx.newPage();
+      await p.goto(url + '#/parametres');
+      await p.getByRole('button', { name: 'Ajouter des données d’exemple' }).click();
+      await p.getByText('Données d’exemple ajoutées.').waitFor();
+      await p.evaluate(() => {
+        const k = 'immozen:demo:v1';
+        const d = JSON.parse(localStorage.getItem(k)!);
+        const t = new Date().toISOString();
+        const user_id = d.properties[0].user_id;
+        const base = { user_id, version: 1, created_at: t, updated_at: t };
+        const [y, m] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()).split('-').map(Number) as [number, number];
+        const bought = `${new Date(Date.UTC(y, m - 3, 1)).toISOString().slice(0, 7)}-12`;
+        d.properties.push({ ...d.properties[0], id: 'oc-b', title: 'T2 acheté occupé', status: 'acquis', usage: 'locatif', acquired_at: bought, follow_up_date: null, visit_at: null, next_action: null, primary_scenario_id: null });
+        d.leases.push({ ...base, id: 'oc-l', property_id: 'oc-b', label: null, furnished: false, start_date: '2019-05-01', end_date: null, rent_hc: 700, charges_amount: 50, charges_mode: 'provision', deposit_amount: 700, payment_day: 1,
+          landlord_name: 'Bailleur Exemple', landlord_address: null, owner_confirmation_email: false, receipt_auto_send: false, reminder_enabled: false, reminder_delay_days: 10, notes: null });
+        d.tenants.push({ ...base, id: 'oc-t', first_name: 'Marc', last_name: 'Exemple', email: null, phone: null, notes: null, archived_at: null });
+        d.lease_tenants.push({ lease_id: 'oc-l', tenant_id: 'oc-t', user_id, left_on: null, created_at: t });
+        localStorage.setItem(k, JSON.stringify(d));
+      });
+      await p.goto(url + '#/loyers');
+      await p.reload();
+      await p.waitForFunction(() => JSON.parse(localStorage.getItem('immozen:demo:v1')!).rent_charges.filter((c: { lease_id: string }) => c.lease_id === 'oc-l').length >= 3);
+      await p.goto(url + '#/baux/oc-l');
+      const row = p.locator('table.dt-table tbody tr', { hasText: 'mois de l’achat au prorata' });
+      await row.getByText('À encaisser', { exact: true }).waitFor();
+      assert.equal(await p.locator('table.dt-table tbody tr', { hasText: '2019' }).count(), 0, 'aucun mois d’avant l’achat');
+      await p.screenshot({ path: join(out, '99-mois-achat-prorata.png'), fullPage: true });
+      await row.getByRole('button', { name: 'Enregistrer un paiement' }).click();
+      const dlg = p.locator('dialog[open]');
+      assert.equal(await dlg.getByLabel(/Émettre la quittance/).count(), 0, 'pas de quittance proposée');
+      await dlg.getByRole('button', { name: 'Enregistrer le paiement' }).click();
+      await row.getByText('Réglé', { exact: true }).waitFor();
+      assert.equal(await row.getByRole('button', { name: /quittance/i }).count(), 0, 'réglé, toujours sans quittance');
+    } finally { await ctx.close(); }
+  });
+
   await step('déconnexion : purge des données locales privées', async () => {
     await page.goto(url);
     await page.evaluate(() => localStorage.setItem('immozen:cache:test', '{"x":1}'));

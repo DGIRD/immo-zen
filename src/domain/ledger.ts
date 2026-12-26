@@ -19,7 +19,7 @@
  * écriture quand tout est déjà conforme) ; `ledgerRows` construit les lignes affichées.
  */
 import type { Allocation, Insert, Lease, Payment, Receipt, RentalSettings, RentCharge } from '../data/types.ts';
-import { chargeTotal, monthOf, periodFix, purchaseRentStart } from './rental.ts';
+import { chargeTotal, monthOf, periodFix, purchaseProrataDay, purchaseRentStart } from './rental.ts';
 import { round2 } from './simulator.ts';
 
 // ---------- Mois (AAAA-MM) ----------
@@ -70,6 +70,19 @@ export function ledgerStart(lease: Pick<Lease, 'start_date'>, s: LedgerSettings,
   const base = s.startMode === 'date' && s.startDate && s.startDate > lease.start_date ? s.startDate : lease.start_date;
   const purchase = purchaseRentStart(lease.start_date, acquiredAt);
   return purchase && purchase > base ? purchase : base;
+}
+
+/** Jour de départ de la ligne « mois de l'achat, au prorata » attendue pour ce bail (null : aucune). */
+export function prorataDay(lease: Pick<Lease, 'start_date' | 'end_date'>, s: LedgerSettings, acquiredAt?: string | null): string | null {
+  const day = purchaseProrataDay(lease, acquiredAt);
+  return day && monthOf(day) >= monthOf(ledgerStart(lease, s)) ? day : null;
+}
+/** Lignes au prorata d'une ancienne date d'achat, sans paiement ni document : remplacées à la génération. */
+export function staleProrata(lease: Pick<Lease, 'id' | 'start_date' | 'end_date'>, s: LedgerSettings, acquiredAt: string | null | undefined,
+  charges: RentCharge[], allocations: Allocation[], receipts: Pick<Receipt, 'charge_id'>[]): RentCharge[] {
+  const day = prorataDay(lease, s, acquiredAt);
+  return charges.filter((c) => c.lease_id === lease.id && c.purchase_prorata && c.period_start !== day
+    && !allocations.some((a) => a.charge_id === c.id) && !receipts.some((r) => r.charge_id === c.id));
 }
 
 // ---------- Documents ----------
@@ -137,8 +150,10 @@ export function ledgerPlan(input: LedgerInput): LedgerPlan {
   // mois écarté par la seule date d'achat : conservé s'il a reçu un paiement (date d'achat souvent approximative)
   const beforePurchase = (m: string) => m >= settingsMonth && m < startMonth;
   const paidMonths = new Set([...payments.map(paymentMonth), ...charges.filter((c) => allocations.some((a) => a.charge_id === c.id && a.amount > 0)).map(chargeMonth)]);
+  const prorataMonth = prorataDay(lease, settings, input.acquiredAt)?.slice(0, 7) ?? null;
   const removed = new Set<string>();
   for (const c of charges) {
+    if (c.purchase_prorata && monthOf(c.period_start) === prorataMonth) continue;
     if (c.kind !== 'loyer' || inRange(monthOf(c.period_start)) || quittanced.has(c.id) || withReceipt.has(c.id)) continue;
     if (beforePurchase(monthOf(c.period_start)) && paidMonths.has(monthOf(c.period_start))) continue;
     removed.add(c.id);
@@ -382,7 +397,7 @@ export function ledgerRows(d: { charges: RentCharge[]; payments: Payment[]; allo
     const advanceOut = round2(monthPays.flatMap((p) => allocByPay.get(p.id) ?? []).filter((a) => { const c = chargeById.get(a.charge_id); return c && !ids.has(c.id) && chargeMonth(c) !== month; }).reduce((s, a) => s + a.amount, 0));
     const carried = activeCharges.filter((c) => c.carried_to);
     const carriedOut = round2(carried.reduce((s, c) => s + Math.max(0, chargeTotal(c) - (allocByCharge.get(c.id) ?? []).reduce((x, a) => x + a.amount, 0)), 0));
-    const overdueRest = round2(activeCharges.filter((c) => !c.carried_to && c.due_date < today)
+    const overdueRest = round2(activeCharges.filter((c) => !c.carried_to && !c.purchase_prorata && c.due_date < today)
       .reduce((s, c) => s + Math.max(0, chargeTotal(c) - (allocByCharge.get(c.id) ?? []).reduce((x, a) => x + a.amount, 0)), 0));
     const gap = round2(paid + advanceIn - advanceOut - due);
     const lease = d.leases.find((l) => l.id === lease_id);
@@ -391,7 +406,7 @@ export function ledgerRows(d: { charges: RentCharge[]; payments: Payment[]; allo
     else if (due > 0 && allocated >= due) status = 'reglee';
     else if (due <= 0) status = 'reglee';
     // rien reçu et rien d'échu (exigible aujourd'hui ou plus tard, loyer à terme échu compris) : pas encore un impayé
-    else if (month > cur || (allocated === 0 && !carried.length && activeCharges.every((c) => c.due_date >= today))) status = 'a_venir';
+    else if (month > cur || (allocated === 0 && !carried.length && activeCharges.every((c) => c.purchase_prorata || c.due_date >= today))) status = 'a_venir';
     else if (carried.length) status = 'reportee';
     else if (allocated > 0) status = 'partielle';
     else status = 'impayee';
@@ -421,7 +436,8 @@ export function ledgerRows(d: { charges: RentCharge[]; payments: Payment[]; allo
  * sont intégralement réglés. Les autres sommes figurent en lignes distinctes (« Reste dû MM/AAAA réglé »).
  */
 export function monthQuittance(row: LedgerRow, allocations: Allocation[], receipts: ReceiptLike[]): { chargeId: string; extras: string[] } | null {
-  if (!row.loyer || row.loyer.cancelled_at || row.quittance || row.status !== 'reglee') return null;
+  // mois de l'achat au prorata : le locataire a en général payé le vendeur, pas de quittance de l'acheteur
+  if (!row.loyer || row.loyer.purchase_prorata || row.loyer.cancelled_at || row.quittance || row.status !== 'reglee') return null;
   const q = quittancedIds(receipts);
   if (q.has(row.loyer.id)) return null;
   const paidOf = (c: RentCharge) => round2(allocations.filter((a) => a.charge_id === c.id).reduce((s, a) => s + a.amount, 0));
