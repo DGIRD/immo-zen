@@ -9,6 +9,7 @@ import { matchProperty } from '../../../supabase/functions/_shared/receipt.ts';
 import { Button, Modal } from '../../ui/components.tsx';
 import { checkFile, fileType, size, useUpload } from './Documents.tsx';
 import { readReceiptFile } from './receiptRead.ts';
+import { LateChoice, useLate, type LateAnswer } from '../../ui/LateChoice.tsx';
 
 const CATS = [...MAIN_EXPENSE_CATEGORIES, ...OTHER_EXPENSE_CATEGORIES].map((k) => [k, EXPENSE_CATEGORY_LABELS[k]] as [ExpenseCategory, string]);
 /** Nombre de justificatifs lus en même temps (la lecture assistée prend quelques secondes chacune). */
@@ -74,6 +75,8 @@ export function ReceiptImportDialog({ open, onClose, propertyId, initialFiles }:
   const fallback = propertyId || (owned.length === 1 ? owned[0]!.id : '');
   const [defaultProp, setDefaultProp] = useState(fallback);
   const [rows, setRows] = useState<ReceiptRow[]>([]);
+  const late = useLate();
+  const [answers, setAnswers] = useState<Record<number, LateAnswer>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
@@ -150,7 +153,14 @@ export function ReceiptImportDialog({ open, onClose, propertyId, initialFiles }:
   const dupCount = pending.filter((r) => r.state === 'pret' && (inBatch.has(r.key) || dupOf(r).length > 0)).length;
   const total = round2(ready.reduce((a, r) => a + toNumber(r.amount), 0));
 
+  // lignes d'une année déjà déclarée : une réponse par année pour tout le lot
+  const lateOf = (r: ReceiptRow) => late.question({ property_id: r.property_id, category: r.category, expense_date: r.expense_date, payment_status: r.paid ? 'paye' : 'a_payer', paid_on: r.paid ? r.expense_date : null });
+  const lateCounts = new Map<number, number>();
+  for (const r of ready) { const y = lateOf(r); if (y) lateCounts.set(y, (lateCounts.get(y) ?? 0) + 1); }
+  const unanswered = [...lateCounts.keys()].some((y) => !answers[y]);
+
   async function create() {
+    const forgotten: Expense[] = [];
     setBusy(true);
     let n = 0;
     try {
@@ -160,8 +170,13 @@ export function ReceiptImportDialog({ open, onClose, propertyId, initialFiles }:
         const payload: Insert<Expense> = { property_id: r.property_id, expense_date: r.expense_date, category: r.category, nature: defaultNature(r.category),
           amount: round2(toNumber(r.amount)), recoverable_amount: 0, payment_status: r.paid ? 'paye' : 'a_payer', paid_on: r.paid ? r.expense_date : null,
           supplier: r.supplier.trim() || null, label: r.label.trim() || null, document_id: doc.id };
-        if (await store.create('expenses', payload)) { n++; patch(r.key, { state: 'cree' }); }
+        const row = await store.create('expenses', payload);
+        if (!row) continue;
+        n++; patch(r.key, { state: 'cree' });
+        const y = lateOf(r);
+        if (y && answers[y] === 'oubliee') forgotten.push(row);
       }
+      if (forgotten.length) await late.mark(forgotten);
     } finally { setBusy(false); }
     if (n) {
       store.notify(`${n} dépense${n > 1 ? 's' : ''} créée${n > 1 ? 's' : ''}, justificatif${n > 1 ? 's' : ''} rangé${n > 1 ? 's' : ''} dans Documents.`);
@@ -169,7 +184,7 @@ export function ReceiptImportDialog({ open, onClose, propertyId, initialFiles }:
     }
   }
 
-  const close = () => { if (busy) return; queue.current = []; rowsRef.current = []; setRows([]); setError(null); onClose(); };
+  const close = () => { if (busy) return; queue.current = []; rowsRef.current = []; setRows([]); setAnswers({}); setError(null); onClose(); };
 
   const pick = (capture: boolean) => (
     <input type="file" multiple={!capture} accept={capture ? 'image/*' : 'application/pdf,image/*,.heic'} {...(capture ? { capture: 'environment' } : {})}
@@ -181,7 +196,7 @@ export function ReceiptImportDialog({ open, onClose, propertyId, initialFiles }:
     <Modal open={open} wide title="Scanner des tickets et factures" onClose={close}
       footer={<>
         <Button onClick={close} disabled={busy}>{pending.length ? 'Annuler' : 'Fermer'}</Button>
-        <Button variant="primary" disabled={busy || !ready.length || reading > 0} onClick={() => void create()}>
+        <Button variant="primary" disabled={busy || !ready.length || reading > 0 || unanswered} onClick={() => void create()}>
           {busy ? 'Création…' : reading ? `Lecture en cours (${reading})…` : `Créer ${ready.length} dépense${ready.length > 1 ? 's' : ''}${ready.length ? ` (${money2(total)})` : ''}`}
         </Button>
       </>}>
@@ -244,6 +259,7 @@ export function ReceiptImportDialog({ open, onClose, propertyId, initialFiles }:
             })}
           </ul>
         )}
+        {!reading && [...lateCounts].sort(([a], [b]) => a - b).map(([y, n]) => <LateChoice key={y} year={y} many={n > 1} value={answers[y] ?? null} onChange={(v) => setAnswers((x) => ({ ...x, [y]: v }))} />)}
       </>}
     </Modal>
   );

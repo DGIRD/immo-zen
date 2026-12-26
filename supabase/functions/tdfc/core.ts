@@ -14,6 +14,7 @@ import {
   type EdiPartner, type PostalAddress, type TdfcCheck, type TdfcDeclarant, type TdfcItem, type TdfcRequest,
 } from '../../../src/domain/edi/tdfc.ts';
 import { fiscalSummary } from '../../../src/domain/fiscal.ts';
+import { declaredExpenses } from '../../../src/domain/regularisation.ts';
 
 export { parseAccreditation };
 
@@ -102,7 +103,9 @@ function itemValue(i: TdfcItem): string {
 /** Construit la demande (sans numéro séquentiel ni horodatage définitifs) et la contrôle. */
 export function buildRequest(year: number, snap: TdfcSnapshot, declarant: DeclarantRow | null, cfg: PartnerConfig, preparedAt: Date, sequence = 1, documentRef = `IZ${year}`) {
   const inputs = inputsGetter(snap.taxInputs);
-  const data = { properties: snap.properties, leases: snap.leases, charges: snap.charges, payments: snap.payments, allocations: snap.allocations, expenses: snap.expenses };
+  const data = { properties: snap.properties, leases: snap.leases, charges: snap.charges, payments: snap.payments, allocations: snap.allocations,
+    // dépenses oubliées d'une année déclarée : exclues tant que leur rectification n'est pas déposée, comme dans la page Déclaration
+    expenses: declaredExpenses(snap.expenses, snap.taxInputs) };
   const fiscal = fiscalSummary(year, data, inputs);
   const checks: TdfcCheck[] = [];
   if (!fiscal.reelBic) return { request: null, review: null, propertyCount: 0, checks: [{ level: 'bloquant', message: `Aucun bien au régime réel BIC (LMNP) pour ${year}.` } as TdfcCheck] };

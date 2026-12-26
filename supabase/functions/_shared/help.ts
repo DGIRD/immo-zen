@@ -254,6 +254,14 @@ Chaque ligne a un bouton 🗑 ; cochez plusieurs lignes pour les supprimer ensem
     questions: ['Comment scanner un ticket de caisse ?', 'Comment importer mon relevé bancaire ?', 'Comment supprimer plusieurs dépenses ?', 'Comment amortir un meuble ?'],
   },
   {
+    id: 'depenses-oubliees', title: 'Dépense oubliée d’une année déjà déclarée', pages: ['depenses', 'fiscal'],
+    keywords: ['oubliee', 'oublie', 'oubli', 'anterieure', 'anterieur', 'precedente', 'regulariser', 'rectificative', 'rectifier', 'reclamation'],
+    body: `Une dépense compte dans l'année où elle est payée. Pour un bien au régime réel, si l'année est déjà déclarée, Immo-Zen demande si la dépense y figurait. **Oubliée** : elle est mise de côté sans changer vos déclarations, dans **Déclaration fiscale → À régulariser** (effet chiffré, dossier et lettre, liasse corrigée). Après l'envoi à l'administration, cliquez sur **Rectification déposée** : elle entre dans son année et le stock d'amortissements est mis à jour.
+Une charge oubliée ne se déduit pas simplement l'année suivante : elle se corrige par une déclaration rectificative ou une réclamation, en principe jusqu'au 31 décembre de la troisième année suivant celle des revenus. Pour une ligne importée d'un relevé : menu « ⋯ » → **Oubliée de la déclaration**.`,
+    actions: [{ label: 'Déclaration fiscale', path: '/declaration' }],
+    questions: ['Que faire d’une dépense oubliée d’une année précédente ?'],
+  },
+  {
     id: 'import-depenses', title: 'Importer un relevé de dépenses (Excel)', pages: ['depenses'],
     keywords: ['importer', 'import', 'releve', 'banque', 'bancaire', 'excel', 'xlsx', 'csv', 'coller', 'masse'],
     body: `Dépenses → **Importer (Excel, CSV)** : fichier ou lignes collées, colonnes *Date · Libellé · Compte du mouvement · Montant (EUROS) · Catégorie · Commentaires · Appartement* (+ facultatif « Durée d'amortissement »). Montants négatifs = dépenses, positifs = recettes (catégorie Loyer). Les catégories et le logement (d'après l'adresse) sont reconnus ; le reste se choisit ligne par ligne ou une fois par adresse. Un relevé réimporté ne crée pas de doublon.`,

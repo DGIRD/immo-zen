@@ -4,7 +4,7 @@ import { AutosaveStatus, useAutosave } from '../ui/autosave.tsx';
 import type { BilanCorrection, MeubleKind, TaxInputs, TaxPropertyInputs, TaxRegime } from '../data/types.ts';
 import { downloadBlob, stamp, toXlsx } from '../domain/exporting.ts';
 import { money2, todayParis } from '../domain/format.ts';
-import { DEFAULT_TAX_INPUTS, depreciationItems, FONCIER_DEFICIT_LIMIT, fiscalSummary, MEUBLE_KIND_LABELS, MICRO_BIC_LIMIT, MICRO_FONCIER_LIMIT, type FiscalSummary } from '../domain/fiscal.ts';
+import { DEFAULT_TAX_INPUTS, depreciationItems, FONCIER_DEFICIT_LIMIT, fiscalSummary, isDepreciable, MEUBLE_KIND_LABELS, MICRO_BIC_LIMIT, MICRO_FONCIER_LIMIT, type FiscalSummary } from '../domain/fiscal.ts';
 import { declarationGuide, guideSections } from '../domain/taxGuide.ts';
 import { buildDocPdf } from '../domain/docPdf.ts';
 import { liasseDoc } from '../domain/liassePdf.ts';
@@ -21,6 +21,10 @@ import { AssetsDetail, DeferredTracking, LmnpCapPanel, recapFromFoncier, recapFr
 import { LiasseImportModal, type LiasseImportResult } from './FiscalLiasseImport.tsx';
 import { applyLiasse } from '../domain/liasseImport.ts';
 import { lmnpCapEffect } from '../domain/lmnpCap.ts';
+import { declaredExpenses, isDeclaredYear, lateYears, setRectified, unmarkLate, type LateYear } from '../domain/regularisation.ts';
+import { regularisationDoc } from '../domain/regularisationPdf.ts';
+import { borrowerNames } from '../domain/personalInfo.ts';
+import { RegularisationPanel } from './FiscalRegularisation.tsx';
 import { tdfcVisible } from '../data/tdfc.ts';
 import { ENTITY_KIND_LABELS, entityDeclarations } from '../domain/entities.ts';
 
@@ -28,7 +32,7 @@ interface Box { form: string; code: string; label: string; amount: number; prope
 
 const PARAMS = 'params';
 const FOYER = 'foyer';
-type NumKey = Exclude<keyof TaxPropertyInputs, 'meuble_kind' | 'bilan_corrections'>;
+type NumKey = Exclude<keyof TaxPropertyInputs, 'meuble_kind' | 'bilan_corrections' | 'late_expenses'>;
 
 export function FiscalPage() {
   const { repo, data, update, saveSettings, notify } = useStore();
@@ -50,6 +54,8 @@ export function FiscalPage() {
   // saisies fiscales enregistrées automatiquement après une pause
   const auto = useAutosave({ dirty: draft !== null, ready: true, snapshot: draft, save: () => saveInputs(true) });
   const inputs = draft ?? saved;
+  // dépenses oubliées d'une année déclarée : hors des calculs jusqu'au dépôt de leur rectification
+  const expenses = useMemo(() => declaredExpenses(data.expenses, inputs), [data.expenses, inputs]);
   const get = (pid: string, y: number): TaxPropertyInputs => ({ ...(inputs[PARAMS]?.[pid] ?? {}), ...(inputs[String(y)]?.[pid] ?? {}) });
   const setInput = (scope: string, pid: string, k: NumKey | 'meuble_kind' | 'bilan_corrections', v: number | MeubleKind | BilanCorrection[] | null) => setDraft((d) => {
     const base = structuredClone(d ?? saved);
@@ -60,7 +66,7 @@ export function FiscalPage() {
   });
 
   const fiscal = useMemo(() => fiscalSummary(year, {
-    properties: data.properties, leases: data.leases, charges: data.charges, payments: data.payments, allocations: data.allocations, expenses: data.expenses, entities: data.entities,
+    properties: data.properties, leases: data.leases, charges: data.charges, payments: data.payments, allocations: data.allocations, expenses, entities: data.entities,
   }, get), // eslint-disable-next-line react-hooks/exhaustive-deps
   [year, data, inputs]);
   const title = (id: string) => data.properties.find((p) => p.id === id)?.title ?? '—';
@@ -74,7 +80,7 @@ export function FiscalPage() {
       onOpenProperty={() => navigate(`/bien/${pid}/modifier`)} />;
   };
   // amortissements de l'année pour chaque bien (bâti seulement pour les régimes qui l'amortissent)
-  const fiscalData = { properties: data.properties, leases: data.leases, charges: data.charges, payments: data.payments, allocations: data.allocations, expenses: data.expenses, entities: data.entities };
+  const fiscalData = { properties: data.properties, leases: data.leases, charges: data.charges, payments: data.payments, allocations: data.allocations, expenses, entities: data.entities };
   const amort = [...fiscal.amounts.keys()].map((pid) => {
     const p = data.properties.find((x) => x.id === pid)!;
     const withBuilding = p.tax_regime === 'reel_bic' || p.tax_regime === 'is';
@@ -105,18 +111,55 @@ export function FiscalPage() {
     downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), `immo-zen-dossier-declaration-${year}.pdf`);
   }
 
-  /** Liasse LMNP en document de travail (forme des liasses des services en ligne). */
-  async function exportLiasse() {
-    if (!fiscal.reelBic) return;
-    let declarant: Parameters<typeof liasseDoc>[0]['declarant'] = null;
+  // dépenses oubliées : effet calculé sur toutes les dépenses, marquées ou non
+  const allData = { ...fiscalData, expenses: data.expenses };
+  const late = useMemo(() => lateYears(inputs, allData, todayParis(), isDepreciable),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, inputs]);
+  const info = data.settings?.personal_info ?? {};
+  const landlord = data.settings?.rental_settings;
+  const identity = { name: borrowerNames(info) || landlord?.landlord_name || '', address: landlord?.landlord_address };
+  async function exportRegularisation(y: LateYear) {
+    const lib = await import('pdf-lib');
+    const siren = y.corrected.reelBic ? (await declarantIdentity())?.siren : null;
+    const bytes = await buildDocPdf(lib as never, regularisationDoc({ y, ...identity, siren, today: todayParis(), properties: data.properties }));
+    downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), `immo-zen-regularisation-${y.year}.pdf`);
+  }
+  async function saveRegularisation(next: TaxInputs, message: string): Promise<boolean> {
+    if (!(await saveSettings({ tax_inputs: next }))) return false;
+    setDraft(null);
+    notify(message);
+    return true;
+  }
+  const rectified = (y: LateYear, filedOn: string | null) => saveRegularisation(
+    setRectified(inputs, allData, y.year, (filedOn ? y.pending : y.filed).map((e) => e.id), filedOn, Math.max(thisYear + 1, ...years)),
+    filedOn ? `Rectification ${y.year} enregistrée : les dépenses sont comptées dans ${y.year}.` : `Dépôt annulé : les dépenses ${y.year} sont de nouveau à régulariser.`);
+
+  /** Identité fiscale enregistrée pour la télétransmission, facultative. */
+  async function declarantIdentity(): Promise<Parameters<typeof liasseDoc>[0]['declarant']> {
     try {
       const api = repo.platform.tdfc;
       if (await api.ready()) {
         const d = await api.declarant();
         const addr = (a: { street: string; zip: string; city: string } | null | undefined) => (a ? `${a.street}, ${a.zip} ${a.city}` : null);
-        if (d) declarant = { name: d.name, siren: d.siren, address: addr(d.address), home: addr(d.home) };
+        if (d) return { name: d.name, siren: d.siren, address: addr(d.address), home: addr(d.home) };
       }
     } catch { /* identité facultative : la liasse reste éditable sans elle */ }
+    return null;
+  }
+
+  /** Liasse LMNP en document de travail (forme des liasses des services en ligne) ; `y` : liasse corrigée d'une année à régulariser. */
+  async function exportLiasse(y?: LateYear) {
+    const reel = y ? y.corrected.reelBic : fiscal.reelBic;
+    if (!reel) return;
+    const of = y?.year ?? year;
+    let bilan = bilanReview?.bilan ?? null;
+    if (y) {
+      const pending = new Set(y.pending.map((e) => e.id));
+      const props = reel.perProperty.map((r) => data.properties.find((p) => p.id === r.propertyId)!).filter(Boolean);
+      bilan = reviewBilan(of, { ...fiscalData, expenses: data.expenses.filter((e) => pending.has(e.id) || expenses.includes(e)), deposits: data.deposits }, props, reel.liasse, get, inputs[String(of)]?.[FOYER] ?? {}).bilan;
+    }
+    const declarant = await declarantIdentity();
     const lib = await import('pdf-lib');
     // imprimés officiels livrés avec l'application ; à défaut, formulaires redessinés
     let cerfa = null;
@@ -124,8 +167,8 @@ export function FiscalPage() {
       const get = async (f: string) => { const r = await fetch(f); if (!r.ok) throw new Error(f); return new Uint8Array(await r.arrayBuffer()); };
       cerfa = { f2031: await get(CERFA_FILES.f2031), f2033: await get(CERFA_FILES.f2033) };
     } catch { cerfa = null; }
-    const bytes = await buildDocPdf(lib as never, liasseDoc({ year, reel: fiscal.reelBic, properties: data.properties, bilan: bilanReview?.bilan ?? null, declarant, editedOn: todayParis(), cerfa }));
-    downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), `immo-zen-liasse-lmnp-${year}.pdf`);
+    const bytes = await buildDocPdf(lib as never, liasseDoc({ year: of, reel, properties: data.properties, bilan, declarant, editedOn: todayParis(), cerfa, rectificative: !!y }));
+    downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), `immo-zen-liasse-lmnp-${of}${y ? '-rectificative' : ''}.pdf`);
   }
 
   async function saveInputs(silent = false): Promise<boolean> {
@@ -197,6 +240,9 @@ export function FiscalPage() {
             </section>
           )}
           <TodoCard year={year} guide={guide} checks={checks} unsaved={!!draft} notify={notify} onTab={setTab} />
+          <RegularisationPanel years={late} properties={data.properties} identity={identity} declared={(y) => isDeclaredYear(y, inputs, todayParis())} notify={notify}
+            onDossier={(y) => void exportRegularisation(y)} onLiasse={(y) => void exportLiasse(y)} onRectified={rectified}
+            onUnmark={(id) => void saveRegularisation(unmarkLate(inputs, [id]), 'Dépense comptée dans son année.')} />
           <Tabs tabs={tabs} value={tab} onChange={setTab} />
 
           {tab === 'verifier' && (

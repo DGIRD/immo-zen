@@ -160,6 +160,15 @@ Envoi automatique (option du bail) : la quittance part seule quand un paiement q
 
 Par bien : date, fournisseur, montant, catégorie, **nature** (charge, immobilisation, remboursement de capital, trésorerie), part récupérable sur le locataire, statut (payée ou à payer) et justificatif. Les totaux par nature et l'export Excel facilitent la préparation de la déclaration ; ils ne constituent pas une attestation fiscale.
 
+### Dépense oubliée d'une année déjà déclarée
+
+Une dépense compte dans l'année où elle est **payée**. Si cette année est déjà déclarée (liasse reprise, montants déposés saisis, ou après le 15 juin de l'année suivante) et que le bien est au régime réel, Immo-Zen demande si la dépense y figurait :
+
+- **Oui, déjà dans la déclaration** : elle est comptée dans son année.
+- **Non, oubliée** : elle est mise de côté et ne change ni la déclaration de l'année ni les suivantes. **Déclaration fiscale → À régulariser** montre son effet (résultat, déficit, stock d'amortissements reportables), la date limite habituelle, et prépare le dossier, la lettre et la liasse corrigée. Après l'envoi à l'administration, **Rectification déposée** fait entrer la dépense dans son année et met à jour le stock des années suivantes.
+
+Pour une dépense déjà enregistrée ou importée d'un relevé : menu « ⋯ » de la ligne → **Oubliée de la déclaration**, ou cochez plusieurs lignes.
+
 ### Scanner un ticket ou une facture
 
 **Dépenses → Scanner un ticket ou une facture** (ou la barre du haut, **Ticket ou facture à scanner**) : sur téléphone, **Prendre une photo** ouvre l'appareil photo (recommencez pour plusieurs tickets) ; **Choisir des fichiers** accepte plusieurs photos et PDF à la fois (jusqu'à 30, ou glissés dans la fenêtre sur ordinateur). Chaque document devient une ligne de dépense : montant TTC, date, fournisseur, objet, catégorie, payée ou à payer, et le bien quand son adresse figure sur le document. Les PDF contenant du texte sont lus sur place ; les photos et les PDF scannés sont lus automatiquement par le serveur (le fichier n'y est pas conservé ; chaque lecture compte dans le quota quotidien de l'assistant). Vérifiez ou complétez chaque ligne, puis **Créer N dépenses**. Une ligne qui ressemble à une dépense déjà enregistrée (« doublon possible ») ou à un autre document du même lot (même fichier ou même dépense, « en double dans le lot ») est décochée d’office : recochez-la s’il s’agit bien d’une autre dépense. Chaque justificatif est rangé dans Documents (catégorie Facture) et joint à sa dépense. Les photos sont réduites (2 000 px) avant envoi et rangement.

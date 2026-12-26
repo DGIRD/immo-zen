@@ -18,6 +18,7 @@ import { ReceiptImportDialog } from '../pages/rental/ReceiptImport.tsx';
 import { PaymentDialog, ReceiptDialog, useRental } from '../pages/rental/common.tsx';
 import { issueMonthDocs } from '../pages/rental/ledgerSync.ts';
 import { href, navigate } from './router.ts';
+import { LATE_REQUIRED, LateChoice, useLate, type LateAnswer } from './LateChoice.tsx';
 
 /** Proposition affichée : état (à valider, ajoutée, écartée) et identifiant de la ligne créée. */
 interface Card { p: Proposal; state: 'propose' | 'ajoute' | 'ecarte'; createdId?: string }
@@ -271,13 +272,18 @@ function ExpenseCard({ card, onChange }: { card: Card & { p: ExpenseProposal }; 
   const owned = useMemo(() => store.data.properties.filter((x) => x.status === 'acquis' && (x.usage ?? 'locatif') === 'locatif'), [store.data.properties]);
   const [p, setP] = useState<ExpenseProposal>(() => ({ ...card.p, property_id: card.p.property_id && owned.some((o) => o.id === card.p.property_id) ? card.p.property_id : owned.length === 1 ? owned[0]!.id : null }));
   const [busy, setBusy] = useState(false);
-  const problem = expenseProblem(p);
+  const late = useLate();
+  const [answer, setAnswer] = useState<LateAnswer | null>(null);
+  const draft = expenseProblem(p) ? null : expenseFromProposal(p);
+  const lateYear = draft ? late.question({ property_id: draft.property_id!, category: draft.category!, expense_date: draft.expense_date!, payment_status: draft.payment_status!, paid_on: draft.paid_on ?? null }) : null;
+  const problem = expenseProblem(p) ?? (lateYear && !answer ? LATE_REQUIRED : null);
   const set = (patch: Partial<ExpenseProposal>) => setP((x) => ({ ...x, ...patch }));
   async function add() {
     setBusy(true);
     try {
       const row = await store.create('expenses', expenseFromProposal(p));
       if (row) {
+        if (lateYear && answer === 'oubliee') await late.mark([row]);
         const what = `${money2(row.amount)} (${EXPENSE_CATEGORY_LABELS[row.category]})`;
         store.notify(`Dépense de ${what} ajoutée.`);
         onChange({ state: 'ajoute', p }, `Dépense de ${what} du ${row.expense_date} ajoutée par l’utilisateur.`);
@@ -304,6 +310,7 @@ function ExpenseCard({ card, onChange }: { card: Card & { p: ExpenseProposal }; 
         <label>Catégorie<select value={p.category} onChange={(e) => set({ category: e.target.value as ExpenseProposal['category'] })}>{CATS.map((k) => <option key={k} value={k}>{EXPENSE_CATEGORY_LABELS[k as ExpenseCategory]}</option>)}</select></label>
         <label>Paiement<select value={p.paid ? 'paye' : 'a_payer'} onChange={(e) => set({ paid: e.target.value === 'paye' })}><option value="paye">Payée</option><option value="a_payer">À payer</option></select></label>
       </div>
+      {lateYear && <LateChoice year={lateYear} value={answer} onChange={setAnswer} />}
       {problem && <p className="small form-error">{problem}</p>}
       <div className="assistant-chips">
         <button type="button" className="btn btn-primary btn-sm" disabled={busy || !!problem} onClick={() => void add()}>{busy ? 'Ajout…' : 'Ajouter la dépense'}</button>
