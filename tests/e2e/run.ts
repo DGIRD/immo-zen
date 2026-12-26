@@ -1050,6 +1050,10 @@ async function main() {
     const mo = (k: number) => { const d = new Date(Date.UTC(y, m - 1 - k, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`; };
     months = [mo(2), mo(1), mo(0)];
     await page.getByLabel('Début du bail *').fill(`${months[0]}-01`);
+    // bien ajouté sans date d'achat (posée au jour de l'ajout) : signalé, puis corrigé dans le formulaire
+    await page.getByText(/Bail antérieur à l’achat du bien .* : les loyers et quittances commencent en/).waitFor();
+    await page.screenshot({ path: join(out, '62b-bail-logement-occupe.png'), fullPage: true });
+    await page.getByLabel('Date d’achat du bien *').fill(`${months[0]}-01`);
     await page.getByLabel('Jour de paiement').fill('1');
     assert.match((await page.locator('output.computed').innerText()).replace(/[  ]/g, ' '), /825,50 €/, 'loyer CC repris du bien');
     await page.screenshot({ path: join(out, '62-bail-assistant.png'), fullPage: true });
@@ -2760,6 +2764,7 @@ async function main() {
     await leaseNext();
     await page.getByText(/Date improbable/).waitFor();
     await page.getByLabel('Début du bail *').fill('1990-03-01');
+    await page.getByLabel('Date d’achat du bien *').fill('1990-03-01');
     await leaseFinish();
     let dlg = page.locator('dialog[open]');
     await dlg.getByRole('heading', { name: 'Vérifiez la date de début' }).waitFor();

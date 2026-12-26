@@ -9,7 +9,7 @@
  *
  * Les lignes sont toujours traitées du mois le plus ancien au plus récent, bail par bail (`sortEdits`).
  */
-import type { Allocation, Lease, Payment, Receipt, RentCharge } from '../data/types.ts';
+import type { Allocation, Lease, Payment, Property, Receipt, RentCharge } from '../data/types.ts';
 import { ledgerPlan, ledgerRows, type LedgerPlan, type LedgerRow, type LedgerSettings } from './ledger.ts';
 import { round2 } from './simulator.ts';
 
@@ -17,7 +17,7 @@ export type GridValue = string | number | null;
 export interface LineEdit { key: string; lease_id: string; month: string; values: Record<string, GridValue> }
 
 /** Données de gestion locative nécessaires au calcul des lignes. */
-export interface LedgerData { leases: Lease[]; charges: RentCharge[]; payments: Payment[]; allocations: Allocation[]; receipts: Receipt[] }
+export interface LedgerData { leases: Lease[]; charges: RentCharge[]; payments: Payment[]; allocations: Allocation[]; receipts: Receipt[]; properties?: Pick<Property, 'id' | 'acquired_at'>[] }
 
 export type GridOp =
   | { op: 'cancelReceipt'; id: string; reason: string; lease_id: string; month: string; kind: Receipt['kind'] }
@@ -181,7 +181,8 @@ export function simulateLedger(d: LedgerData, leaseIds: string[], settings: Ledg
   for (let pass = 0; pass < 2; pass++) {
     let changed = false;
     for (const lease of cur.leases.filter((l) => leaseIds.includes(l.id))) {
-      const plan = ledgerPlan({ lease, charges: cur.charges, payments: cur.payments, allocations: cur.allocations, receipts: cur.receipts, settings, today });
+      const plan = ledgerPlan({ lease, charges: cur.charges, payments: cur.payments, allocations: cur.allocations, receipts: cur.receipts, settings, today,
+        acquiredAt: cur.properties?.find((p) => p.id === lease.property_id)?.acquired_at });
       if (plan.deleteAllocations.length || plan.deleteCharges.length || plan.createCharges.length || plan.updateCharges.length || plan.createAllocations.length) {
         cur = applyPlanInMemory(cur, plan);
         changed = true;

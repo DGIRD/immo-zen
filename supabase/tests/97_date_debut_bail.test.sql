@@ -7,7 +7,7 @@ insert into auth.users (id, email, created_at) values ('f9700000-0000-0000-0000-
 begin;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"f9700000-0000-0000-0000-000000000001","role":"authenticated"}', true);
-insert into public.properties (id, title, status) values ('f9710000-0000-0000-0000-000000000001', 'F3 Paris 19', 'acquis');
+insert into public.properties (id, title, status, acquired_at) values ('f9710000-0000-0000-0000-000000000001', 'F3 Paris 19', 'acquis', '1989-01-01');
 
 -- année improbable refusée
 select tests.fails($q$ insert into public.leases (property_id, start_date, rent_hc, charges_amount) values ('f9710000-0000-0000-0000-000000000001', '0090-03-01', 900, 50) $q$, 'date de début : année improbable refusée à la création');

@@ -9,7 +9,7 @@ import { createDemoPlatform } from './platform.ts';
 import { applyStatusRules, statusEventSummary } from '../domain/property.ts';
 import { allocatedByCharge, chargeTotal, LEASE_START_MIN, leaseTenants, planCharges, startChangeImpact, tenantName } from '../domain/rental.ts';
 import { round2 } from '../domain/simulator.ts';
-import { ledgerSettings } from '../domain/ledger.ts';
+import { ledgerSettings, ledgerStart } from '../domain/ledger.ts';
 import { todayParis } from '../domain/format.ts';
 import { EMPTY_SNAPSHOT, RepoError, type Repo, type SessionInfo, type Snapshot, type UpdateResult } from './repo.ts';
 import type { LeaseRevision, TenantAccount } from './types.ts';
@@ -414,7 +414,7 @@ export function createDemoRepo(storage: Storage = localStorage): Repo {
       const l = db.leases.find((x) => x.id === leaseId) ?? fail('Bail introuvable.');
       let n = 0;
       const ls = ledgerSettings(db.user_settings.rental_settings);
-      for (const c of planCharges(l, until ?? today(), ls.startMode === 'date' ? ls.startDate : null)) {
+      for (const c of planCharges(l, until ?? today(), ledgerStart(l, ls, db.properties.find((p) => p.id === l.property_id)?.acquired_at))) {
         if (db.rent_charges.some((x) => x.lease_id === l.id && x.kind === 'loyer' && x.period_start === c.period_start)) continue;
         insertOne(db, 'rent_charges', { lease_id: l.id, kind: 'loyer', ...c });
         n++;

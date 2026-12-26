@@ -4,9 +4,9 @@
 \pset tuples_only on
 
 -- Bien détenu et bien en prospection pour Alice
-insert into public.properties (id, user_id, title, status, city) values
-  ('aaaaaaaa-1111-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'Studio loué', 'acquis', 'Lyon'),
-  ('aaaaaaaa-1111-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'Bien en prospection', 'repere', 'Lyon');
+insert into public.properties (id, user_id, title, status, city, acquired_at) values
+  ('aaaaaaaa-1111-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'Studio loué', 'acquis', 'Lyon', '1989-01-01'),
+  ('aaaaaaaa-1111-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'Bien en prospection', 'repere', 'Lyon', null);
 
 begin;
 set local role authenticated;

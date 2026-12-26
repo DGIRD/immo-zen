@@ -3,7 +3,7 @@ import { useStore } from '../../data/store.tsx';
 import type { DepositMovement, Lease, Receipt, Reminder, RentCharge } from '../../data/types.ts';
 import { date, dateTime, money2, todayParis } from '../../domain/format.ts';
 import {
-  chargeTotal, DEFAULT_REMINDER_TEMPLATES, leaseLedger, leaseState, leaseTenants, renderTemplate, tenantName,
+  purchaseRentStart, monthLabel, chargeTotal, DEFAULT_REMINDER_TEMPLATES, leaseLedger, leaseState, leaseTenants, renderTemplate, tenantName,
   type ChargeView,
 } from '../../domain/rental.ts';
 import { round2 } from '../../domain/simulator.ts';
@@ -57,13 +57,14 @@ export function LeaseDetailPage({ id }: { id: string }) {
   const names = leaseTenants(lease.id, data.leaseTenants, data.tenants).map(tenantName).join(', ');
   const drafts = reminders.filter((r) => r.status === 'brouillon').length;
   const ended = leaseState(lease, today) === 'termine';
+  const rentsFrom = purchaseRentStart(lease.start_date, property?.acquired_at);
   // solde de sortie : reste dû (ou avance) du locataire, puis dépôt de garantie détenu
   const exitBalance = round2(ledger.balance + depositHeld);
   return (
     <>
       <p className="crumbs"><a href={href('/baux')}>Locataires et baux</a>{property && <>, <a href={href(`/bien/${property.id}`)}>{property.title}</a></>}</p>
       <PageHeader title={`Bail ${property?.title ?? ''}${lease.label ? ` – ${lease.label}` : ''}`}
-        subtitle={<>{names || 'Aucun locataire'}, location {lease.furnished ? 'meublée' : 'vide'} du {date(lease.start_date)}{lease.end_date ? ` au ${date(lease.end_date)}` : ', sans date de fin'}</>}
+        subtitle={<>{names || 'Aucun locataire'}, location {lease.furnished ? 'meublée' : 'vide'} du {date(lease.start_date)}{lease.end_date ? ` au ${date(lease.end_date)}` : ', sans date de fin'}{rentsFrom && <>. Bien acheté le {date(property?.acquired_at)} : loyers suivis depuis {monthLabel(rentsFrom)}</>}</>}
         actions={<>
           <Button onClick={() => navigate(`/baux/${lease.id}/modifier`)}>Modifier</Button>
           <Button onClick={() => navigate(`/baux/${lease.id}/contrat`)}>Contrat de bail</Button>
