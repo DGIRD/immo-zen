@@ -1,6 +1,4 @@
-/* Immo-Zen — plus-value immobilière d'un bien locatif : régime actuel et réforme votée par le Sénat
-   le 24 novembre 2026 (taux global de 20 % après 2 ans, 32 % avant, sans abattement ni surtaxe,
-   prix d'achat revalorisé de l'inflation, ventes à partir du 1er janvier 2028). Testé dans tests/site.test.ts. */
+/* Immo-Zen — impôt sur la plus-value immobilière d'un bien locatif détenu en direct (règles en vigueur). Testé dans tests/site.test.ts. */
 (function (root) {
   const IR = 0.19, PS = 0.172;
   // Abattements pour durée de détention (CGI, art. 150 VC), n = années pleines de détention
@@ -30,7 +28,7 @@
     if (v.getMonth() < a.getMonth() || (v.getMonth() === a.getMonth() && v.getDate() < a.getDate())) n -= 1;
     return Math.max(0, n);
   }
-  /** p : prixAchat, prixVente, fraisReels, travauxReels, amortissements (LMNP, réintégrés), achat, vente (dates ISO), inflation (taux annuel, hypothèse) */
+  /** p : prixAchat, prixVente, fraisReels, travauxReels, amortissements (LMNP, réintégrés), achat, vente (dates ISO) */
   function calcul(p) {
     const n = anneesPleines(p.achat, p.vente);
     const frais = Math.max(p.fraisReels || 0, p.prixAchat * 0.075);
@@ -41,11 +39,7 @@
     const pvPS = pvBrute * (1 - abattementPS(n));
     const sur = surtaxe(pvIR);
     const actuel = { pvBrute, pvIR, pvPS, ir: pvIR * IR, ps: pvPS * PS, surtaxe: sur, total: pvIR * IR + pvPS * PS + sur };
-    const coef = Math.pow(1 + (p.inflation || 0), n);
-    const pvReforme = Math.max(0, p.prixVente - p.prixAchat * coef - frais - travaux + amort);
-    const taux = n >= 2 ? 0.2 : 0.32;
-    const reforme = { pv: pvReforme, taux, total: pvReforme * taux, coef };
-    return { annees: n, frais, travaux, actuel: Object.fromEntries(Object.entries(actuel).map(([k, v]) => [k, r100(v)])), reforme: { ...reforme, pv: r100(reforme.pv), total: r100(reforme.total) }, ecart: r100(reforme.total - actuel.total) };
+    return { annees: n, frais, travaux, actuel: Object.fromEntries(Object.entries(actuel).map(([k, v]) => [k, r100(v)])) };
   }
   const api = { calcul, abattementIR, abattementPS, surtaxe, anneesPleines };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

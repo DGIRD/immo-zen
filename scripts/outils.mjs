@@ -511,13 +511,13 @@ ${faq([
   },
   {
     slug: 'calcul-plus-value-immobiliere',
-    short: 'Plus-value immobilière avant et après 2028',
-    title: 'Calcul plus-value immobilière : avant et après la réforme 2028',
-    updated: '2026-12-16',
-    h1: 'Calcul de la plus-value immobilière : régime actuel et réforme 2028',
-    description: 'Calculez gratuitement l’impôt sur la plus-value d’un bien locatif avec les abattements actuels, et comparez avec la réforme votée par le Sénat (20 % après 2 ans, sans abattement), écartée du budget 2027. Sans inscription.',
-    pitch: 'L’impôt sur la plus-value de votre bien locatif avec les règles actuelles, et le même calcul avec la réforme votée par le Sénat, écartée du budget 2027.',
-    card: 'Impôt sur la plus-value aujourd’hui et avec la réforme votée par le Sénat, écartée du budget 2027.',
+    short: 'Plus-value immobilière',
+    title: 'Calcul de plus-value immobilière : impôt sur un bien locatif',
+    updated: '2026-12-26',
+    h1: 'Calcul de l’impôt sur la plus-value immobilière',
+    description: 'Calculez gratuitement l’impôt sur la plus-value d’un bien locatif selon la durée de détention : abattements, prélèvements sociaux, surtaxe et amortissements LMNP. Exemple chiffré, sans inscription.',
+    pitch: 'L’impôt sur la plus-value de votre bien locatif selon la durée de détention, abattements et surtaxe compris.',
+    card: 'Impôt à la revente selon la durée de détention, avec abattements, surtaxe et amortissements LMNP.',
     script: 'plus-value.js',
     guides: [['rentabilite-patrimoine-projet-de-vie', 'Rentabilité, patrimoine et projet de vie'], ['location-nue-ou-meublee-lmnp', 'Location nue ou meublée : quel régime fiscal ?']],
     form: `<form class="calc tool-form" id="calc-plusvalue" aria-labelledby="form-title">
@@ -534,12 +534,10 @@ ${faq([
             ${field('Prix de vente', 'vente', '250000', '€')}
             <label>Date de vente<span class="in"><input type="date" name="date_vente" value="2027-06-01"></span></label>
             ${field('Amortissements déduits en LMNP', 'amort', '0', '€')}
-            ${field('Inflation annuelle retenue (réforme)', 'inflation', '1,5', '% / an')}
           </div>
-          <p class="small">La réforme revaloriserait le prix d’achat de l’inflation, mais l’indice n’est pas fixé : l’inflation saisie est une hypothèse. Mettez 0 pour le cas le plus défavorable.</p>
         </form>`,
     out: `<div class="tool-out" aria-live="polite">
-          <p class="calc-label">Écart d’impôt avec la réforme</p>
+          <p class="calc-label">Impôt estimé sur la plus-value</p>
           <p class="calc-figure" id="pv-result">—</p>
           <p class="calc-verdict" id="pv-verdict"></p>
           <dl class="tool-dl">
@@ -548,8 +546,7 @@ ${faq([
             ${row('Impôt sur le revenu (19 %)', 'pv-ir')}
             ${row('Prélèvements sociaux (17,2 %)', 'pv-ps')}
             ${row('Surtaxe (plus de 50 000 €)', 'pv-surtaxe')}
-            ${row('Total aujourd’hui', 'pv-actuel')}
-            ${row('Total avec la réforme', 'pv-reforme')}
+            ${row('Total', 'pv-actuel')}
           </dl>
           <div class="calc-cta">
             <p>Dans Immo-Zen, chaque bien garde son prix, ses frais et ses travaux : votre plus-value se calcule le jour où vous y pensez.</p>
@@ -564,8 +561,7 @@ ${faq([
 <li><strong>Abattements pour durée de détention</strong> à partir de la 6e année : 6 % par an pour l’impôt (exonération après 22 ans), 1,65 % puis 9 % par an pour les prélèvements sociaux (exonération après 30 ans).</li>
 <li><strong>Surtaxe</strong> de 2 % à 6 % quand la plus-value imposable dépasse 50 000 €.</li>
 </ul>
-<h2 id="reforme">La réforme votée par le Sénat</h2>
-<p>Le 24 novembre 2026, le Sénat a voté pour les ventes à partir du 1er janvier 2028 : un taux global de 20 % après deux ans de détention (32 % avant), la suppression des abattements et de la surtaxe, et un prix d’achat revalorisé de l’inflation. Cette réforme n’a pas été retenue dans le budget 2027, adopté définitivement le 18 décembre 2026 : les règles actuelles restent en place, et la comparaison n’a plus qu’une valeur d’illustration. Le simulateur suppose que les forfaits de frais et de travaux sont conservés. Le détail est dans notre article <a href="../actualites/plus-value-immobiliere-reforme-senat-2028.html">sur la réforme des plus-values</a>.</p>
+<p>Ces règles restent en place : la réforme votée par le Sénat en novembre 2026 a été écartée du budget 2027. Voir <a href="../actualites/plus-value-immobiliere-reforme-senat-2028.html">notre article sur les plus-values</a>.</p>
 <h2 id="exemple">Exemple chiffré</h2>
 <p>Un appartement acheté 150 000 € en juin 2012 et vendu 250 000 € en juin 2027 (15 ans de détention, forfaits de 7,5 % et 15 %, hypothèses d’illustration) :</p>
 <table>
@@ -574,15 +570,14 @@ ${faq([
     <tr><td>Plus-value brute : 250 000 − 150 000 − 11 250 − 22 500</td><td class="num">66 250 €</td></tr>
     <tr><td>Impôt sur le revenu, après 60 % d’abattement</td><td class="num">5 035 €</td></tr>
     <tr><td>Prélèvements sociaux, après 16,5 % d’abattement</td><td class="num">9 515 €</td></tr>
-    <tr><td><strong>Total aujourd’hui</strong></td><td class="num"><strong>14 550 €</strong></td></tr>
-    <tr><td><strong>Avec la réforme</strong>, sans revalorisation : 66 250 × 20 %</td><td class="num"><strong>13 250 €</strong></td></tr>
+    <tr><td><strong>Total</strong></td><td class="num"><strong>14 550 €</strong></td></tr>
   </tbody>
 </table>
-<p>Après 15 ans, les deux régimes sont proches. Plus la détention est courte, plus la réforme est favorable ; au-delà de 22 ans, elle coûte plus cher.</p>
+<p>Soit 22 % de la plus-value brute. Le même bien vendu après 22 ans de détention ne supporterait plus que les prélèvements sociaux, et plus aucun impôt après 30 ans.</p>
 <h2 id="faq">Questions fréquentes</h2>
 ${faq([
-  ['La résidence principale est-elle concernée ?', 'Non. Sa vente reste exonérée dans les deux régimes.'],
-  ['Faut-il vendre avant 2028 ?', 'Pas à cause de cette réforme : elle n’a pas été retenue dans le budget 2027, adopté définitivement le 18 décembre 2026. Les abattements pour durée de détention restent en place.'],
+  ['La résidence principale est-elle concernée ?', 'Non. Sa vente reste exonérée.'],
+  ['Les règles changent-elles en 2028 ?', 'Non, pas à ce jour. Le Sénat avait voté un taux de 20 % sans abattement pour les ventes à partir de 2028, mais le budget 2027 adopté le 18 décembre 2026 ne reprend pas cette réforme.'],
   ['Pourquoi ajouter les amortissements LMNP ?', 'Depuis la loi de finances pour 2025, les amortissements déduits pendant la location meublée sont réintégrés dans la plus-value lors de la revente, sauf exceptions (résidences services notamment).'],
   ['Je vends un meublé en 2027 : l’impôt peut-il être reporté ?', 'Le budget 2027 le prévoit pour un loueur non professionnel qui réinvestit tout le prix de vente, dans les neuf mois, dans un logement neuf loué nu sous le statut du bailleur privé. La loi n’est pas encore promulguée, et ce calculateur n’en tient pas compte.'],
   ['Le calcul est-il exact pour ma vente ?', 'C’est une estimation : il ne gère ni les exonérations particulières (première cession d’un logement, faibles revenus), ni les biens détenus en SCI, ni le calcul exact des années de détention par le notaire.'],
@@ -644,5 +639,5 @@ export function toolsIndex({ site }) {
       </ul>
     </div>`;
   const jsonld = { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Outils gratuits Immo-Zen', url: canonical, inLanguage: 'fr-FR' };
-  return { canonical, body, title: 'Outils gratuits pour investir dans le locatif | Immo-Zen', description: 'Calculettes gratuites et sans inscription pour l’investissement locatif : calcul de rentabilité locative, simulateur de cash-flow, plafond de loyer à Paris, révision de loyer avec l’IRL, plafonnement LMNP 2027 et plus-value immobilière avant et après 2028.', jsonld };
+  return { canonical, body, title: 'Outils gratuits pour investir dans le locatif | Immo-Zen', description: 'Calculettes gratuites et sans inscription pour l’investissement locatif : calcul de rentabilité locative, simulateur de cash-flow, plafond de loyer à Paris, révision de loyer avec l’IRL, plafonnement LMNP 2027 et impôt sur la plus-value immobilière.', jsonld };
 }
