@@ -79,7 +79,7 @@ async function main() {
   const url = siteUrl + 'app/';
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const ctx = await browser.newContext({ locale: 'fr-FR', timezoneId: 'Europe/Paris', viewport: { width: 1360, height: 900 }, acceptDownloads: true });
-  // tests écrits pour la saisie complète du simulateur (la saisie essentielle est testée à part)
+  // tests écrits pour la saisie complète des biens détenus et des baux (la saisie essentielle est testée à part)
   await ctx.addInitScript(() => { try { if (!localStorage.getItem('immozen:saisie-simple')) localStorage.setItem('immozen:saisie-simple', '0'); if (!localStorage.getItem('immozen:accueil-chiffres')) localStorage.setItem('immozen:accueil-chiffres', '1'); } catch { /* page sans stockage */ } });
   // services d'adresses publics simulés (aucun appel réseau pendant les tests)
   await ctx.route('https://data.geopf.fr/geocodage/**', (r) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ features: [
@@ -105,6 +105,9 @@ async function main() {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+
+  /** Simulation : ouvre toutes les rubriques repliées, pour atteindre les réglages précis. */
+  const openAll = (p = page) => p.evaluate(() => document.querySelectorAll('main details.section-collapsible, main details.more-fields').forEach((d) => { (d as HTMLDetailsElement).open = true; }));
 
   await step('site vitrine : raison d’être, calculateur, contact, lien vers l’espace client', async () => {
     await page.goto(siteUrl);
@@ -245,10 +248,11 @@ async function main() {
   await step('prospection et simulation en une seule saisie : fiche, suivi, estimation DVF', async () => {
     await page.goto(url + '#/prospection');
     await page.getByRole('button', { name: 'Ajouter un premier bien' }).click();
-    await page.getByRole('heading', { name: 'Le bien' }).waitFor();
+    await page.getByRole('heading', { name: 'L’essentiel' }).waitFor();
+    await openAll();
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await page.getByText('Donnez un titre au bien, ou indiquez sa ville.').waitFor();
-    await page.getByLabel('Titre du bien *').fill('T3 test balcon');
+    await page.getByLabel('Titre du bien').fill('T3 test balcon');
     await page.getByRole('combobox', { name: 'Adresse' }).fill('12 rue de Par');
     await page.getByRole('option', { name: '12 Rue de Paris 93100 Montreuil' }).click();
     assert.equal(await page.getByLabel('Code postal').inputValue(), '93100', 'code postal rempli par la saisie automatique');
@@ -258,11 +262,12 @@ async function main() {
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await page.getByText(/Le lien de l’annonce doit commencer/).waitFor();
     await page.getByLabel('Lien de l’annonce').fill('');
-    await page.getByLabel('Prix affiché, frais d’agence inclus').fill('320 000');
-    await page.getByLabel('Surface du logement').fill('62,5');
+    await page.getByLabel('Prix demandé').fill('320 000');
+    await page.getByLabel('Surface', { exact: true }).fill('62,5');
+    await page.getByLabel('Le prix proposé est').selectOption('hors_honoraires');
+    await page.getByLabel('Frais d’agence', { exact: true }).fill('10000');
     await page.getByLabel('Prix proposé', { exact: true }).fill('300000');
-    await page.getByRole('radio', { name: 'Saisie libre' }).click();
-    await page.getByLabel('Loyer hors charges', { exact: true }).fill('1350');
+    await page.getByLabel('Loyer possible', { exact: true }).fill('1350');
     // estimation par les ventes publiques DVF
     await page.getByRole('button', { name: 'Estimer avec les ventes DVF' }).click();
     await page.getByText(/DVF 2025–2025, 18 ventes d'appartements à moins de 300 m/).waitFor();
@@ -291,7 +296,8 @@ async function main() {
     assert.equal(await page.getByRole('button', { name: 'Modifier', exact: true }).count(), 0, 'plus de formulaire séparé pour un bien en prospection');
     await page.getByRole('button', { name: 'Modifier la fiche et la simulation' }).click();
     await page.getByRole('heading', { name: 'Le bien' }).waitFor();
-    assert.equal(await page.getByLabel('Titre du bien *').inputValue(), 'T3 test balcon');
+    await openAll();
+    assert.equal(await page.getByLabel('Titre du bien').inputValue(), 'T3 test balcon');
     assert.equal(await page.getByLabel('Date de relance').inputValue(), '2020-01-01');
     assert.equal(await page.getByLabel('Agence', { exact: true }).locator('option:checked').innerText(), 'Agence Test');
     await page.goto(url + '#/bien/' + (await page.evaluate(() => JSON.parse(localStorage.getItem('immozen:demo:v1')!).properties.find((p: { title: string }) => p.title === 'T3 test balcon').id)));
@@ -301,10 +307,11 @@ async function main() {
 
   await step('annonce : surface dans la fiche, caractéristiques reprises depuis le texte de l’annonce', async () => {
     await page.goto(url + '#/bien/nouveau');
-    await page.getByRole('heading', { name: 'Le bien' }).waitFor();
-    const bien = page.locator('section', { has: page.getByRole('heading', { name: 'Le bien' }) });
-    await bien.getByLabel('Surface du logement').waitFor();
-    await bien.getByLabel('Prix affiché, frais d’agence inclus').waitFor();
+    await page.getByRole('heading', { name: 'Ajouter un projet d’achat' }).waitFor();
+    await openAll();
+    const bien = page.locator('section', { has: page.getByRole('heading', { name: 'L’essentiel' }) });
+    await bien.getByLabel('Surface', { exact: true }).waitFor();
+    await bien.getByLabel('Prix demandé').waitFor();
     const order = await page.locator('h2').allInnerTexts();
     assert.ok(order.indexOf('Suivi des actions') > order.indexOf('Loyers et charges'), `suivi après la simulation : ${order.join(' > ')}`);
     await page.getByLabel('Lien de l’annonce').fill('https://www.exemple-annonces.fr/annonce/123');
@@ -324,12 +331,12 @@ async function main() {
     assert.match((await box.innerText()).replace(/[\u202f\u00a0]/g, ' '), /1 800/, 'charges mensuelles converties en annuel');
     await box.getByRole('button', { name: /^Reprendre dans la fiche \(\d+\)$/ }).click();
     await page.getByText(/reprises? de l’annonce/).first().waitFor();
-    assert.equal(await page.getByLabel('Titre du bien *').inputValue(), 'Appartement 3 pièces 62 m²');
-    assert.equal(await bien.getByLabel('Surface du logement').inputValue(), '62');
+    assert.equal(await page.getByLabel('Titre du bien').inputValue(), 'Appartement 3 pièces 62 m²');
+    assert.equal(await bien.getByLabel('Surface', { exact: true }).inputValue(), '62');
     assert.equal(await page.getByLabel('Pièces').inputValue(), '3');
     assert.equal(await page.getByLabel('Code postal').inputValue(), '69007');
     assert.equal(await page.getByLabel('DPE').inputValue(), 'C');
-    assert.match((await page.getByLabel('Prix affiché, frais d’agence inclus').inputValue()).replace(/\s/g, ''), /^285000/);
+    assert.match((await page.getByLabel('Prix demandé').inputValue()).replace(/\s/g, ''), /^285000/);
     assert.match((await page.getByLabel('Taxe foncière', { exact: true }).inputValue()).replace(/\s/g, ''), /^1100/);
     assert.match(await page.getByLabel('Commentaires').inputValue(), /2 chambres, 3e étage/);
     await page.screenshot({ path: join(out, '37-annonce.png'), fullPage: true });
@@ -355,12 +362,13 @@ async function main() {
     await page.goto(url + '?favori=1#/bien/nouveau?annonce=' + encodeURIComponent('https://www.exemple-annonces.fr/annonce/789') + '&page=' + encodeURIComponent(html));
     await page.getByText(/reprises? de l’annonce/).first().waitFor();
     assert.ok(!(await page.evaluate(() => location.hash)).includes('page='), 'extrait retiré de l’adresse');
-    assert.equal(await page.getByLabel('Titre du bien *').inputValue(), 'Maison 5 pièces avec jardin');
+    await openAll();
+    assert.equal(await page.getByLabel('Titre du bien').inputValue(), 'Maison 5 pièces avec jardin');
     assert.equal(await page.getByLabel('Lien de l’annonce').inputValue(), 'https://www.exemple-annonces.fr/annonce/789');
     assert.equal(await page.getByLabel('Code postal').inputValue(), '72400');
     assert.equal(await page.getByLabel('Pièces').inputValue(), '5');
     assert.equal(await page.getByLabel('DPE').inputValue(), 'D');
-    assert.match((await page.getByLabel('Prix affiché, frais d’agence inclus').inputValue()).replace(/\s/g, ''), /^189000/);
+    assert.match((await page.getByLabel('Prix demandé').inputValue()).replace(/\s/g, ''), /^189000/);
     assert.equal(await page.getByLabel('Type', { exact: true }).inputValue(), 'maison');
     await page.screenshot({ path: join(out, '37b-annonce-favori.png'), fullPage: true });
     await page.locator('.autosave', { hasText: /Enregistré à/ }).first().waitFor();
@@ -370,7 +378,8 @@ async function main() {
     await page.goto(url + '#/prospection');
     await page.getByRole('button', { name: 'T3 test balcon' }).first().click();
     await page.getByRole('button', { name: 'Modifier la fiche et la simulation' }).click();
-    await page.getByLabel('Apport').fill('40000');
+    await page.getByLabel('Apport', { exact: true }).fill('40000');
+    await openAll();
     await page.getByLabel('Taxe foncière').fill('1100');
     const cash = await page.locator('.cashflow strong').innerText();
     assert.match(cash, /€/);
@@ -393,6 +402,7 @@ async function main() {
   });
 
   await step('valeurs invalides bloquent l’enregistrement', async () => {
+    await openAll();
     await page.getByLabel('Durée').fill('0');
     await page.getByText('Durée entière entre 1 et 40 ans.').first().waitFor();
     assert.ok(await page.getByRole('button', { name: 'Enregistrer', exact: true }).isDisabled());
@@ -451,6 +461,8 @@ async function main() {
 
   await step('simulation : négociation, loyer au m² bas/haut, charges de copropriété à 80 %', async () => {
     await page.goto(url + '#/bien/nouveau');
+    await page.getByRole('heading', { name: 'Ajouter un projet d’achat' }).waitFor();
+    await openAll();
     const val = async (label: string, expected?: string) => {
       // attend que la valeur proposée soit affichée (machines lentes)
       const field = page.getByLabel(label, { exact: true });
@@ -459,13 +471,15 @@ async function main() {
     };
     const shown = async (id: string) => (await page.locator(`output[aria-labelledby="${id}"]`).innerText()).replace(/[\u202f\u00a0]/g, ' ');
     assert.equal(await val('Assurance du propriétaire'), '99', 'PNO à 99 € par défaut');
-    await page.getByLabel('Prix affiché, frais d’agence inclus').fill('250000');
-    await page.getByLabel('Surface du logement').fill('40');
+    await page.getByLabel('Prix demandé').fill('250000');
+    await page.getByLabel('Surface', { exact: true }).fill('40');
+    await page.getByLabel('Le prix proposé est').selectOption('hors_honoraires');
+    await page.getByLabel('Frais d’agence', { exact: true }).fill('10000');
     await page.getByLabel('Prix proposé', { exact: true }).fill('220000');
     const nego = await shown('nego');
     assert.match(nego, /20 000 €\s*soit 8,00 %/, `négociation en montant et en % : ${nego}`);
     // pas de cash-flow négatif « charges seules » tant que le loyer au m² n'est pas saisi
-    await page.locator('.cashflow.pending').getByText(/Renseignez le loyer au m² bas/).waitFor();
+    await page.locator('.cashflow.pending').getByText(/réglez le loyer possible/).waitFor();
     assert.equal(await page.locator('.sim-results').getByText('Rendement brut').count(), 0, 'rendements masqués sans loyer');
     await page.getByLabel('Loyer au m² bas').fill('20');
     await page.getByLabel('Loyer au m² haut').fill('25');
@@ -510,7 +524,7 @@ async function main() {
     // la simulation alimente la prospection
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await page.getByText('Donnez un titre au bien').last().waitFor();
-    await page.getByLabel('Titre du bien *').fill('Studio simulé');
+    await page.getByLabel('Titre du bien').fill('Studio simulé');
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await page.getByText('ajouté à vos projets d’achat').first().waitFor();
     await page.goto(url + '#/prospection');
@@ -521,12 +535,14 @@ async function main() {
 
   await step('loyer de marché et taux : fourchette automatique, zone encadrée, plafond légal, reprise dans la simulation, taux de référence et usure', async () => {
     await page.goto(url + '#/bien/nouveau');
+    await page.getByRole('heading', { name: 'Ajouter un projet d’achat' }).waitFor();
+    await openAll();
     const panel = page.locator('.market-rent');
     const txt = async (l = panel) => (await l.innerText()).replace(/[  ]/g, ' ');
-    await page.getByLabel('Titre du bien *').fill('T2 Montreuil encadré');
+    await page.getByLabel('Titre du bien').fill('T2 Montreuil encadré');
     await page.getByRole('combobox', { name: 'Adresse' }).fill('12 rue de Par');
     await page.getByRole('option', { name: '12 Rue de Paris 93100 Montreuil' }).click();
-    await page.getByLabel('Surface du logement').fill('45');
+    await page.getByLabel('Surface', { exact: true }).fill('45');
     await page.getByLabel('Pièces').fill('2');
     await page.getByLabel('Provision sur charges').fill('50');
     // calcul automatique dès que commune et surface sont connues ; deux zones d'encadrement à Montreuil (démonstration)
@@ -550,14 +566,14 @@ async function main() {
     assert.equal(await page.getByLabel('Loyer au m² bas').inputValue(), '17,89');
     assert.equal(await page.getByLabel('Loyer au m² haut').inputValue(), '28');
     await panel.getByRole('button', { name: 'Utiliser le loyer central' }).click();
-    assert.equal(await page.getByLabel('Loyer hors charges', { exact: true }).inputValue(), '994');
+    assert.equal(await page.getByLabel('Loyer possible', { exact: true }).inputValue(), '994');
     await panel.getByText('Loyer de la simulation dans la fourchette de marché.').waitFor();
-    await page.getByLabel('Loyer hors charges', { exact: true }).fill('1300');
+    await page.getByLabel('Loyer possible', { exact: true }).fill('1300');
     await panel.getByText(/Loyer de la simulation au-dessus du plafond légal/).waitFor();
     // meublé : coefficient 1,15 par défaut
     await panel.getByLabel('Location envisagée').selectOption('meuble');
     assert.equal(await panel.getByLabel('Coefficient meublé').inputValue(), '1,15');
-    await page.getByLabel('Loyer hors charges', { exact: true }).fill('900');
+    await page.getByLabel('Loyer possible', { exact: true }).fill('900');
     // taux de référence selon la durée, contrôle du taux d'usure
     await page.getByLabel('Durée', { exact: true }).fill('22');
     const hint = page.locator('.loan-hint');
@@ -2923,23 +2939,28 @@ async function main() {
     await m.close();
   });
 
-  await step('ergonomie : saisie essentielle, sommaire de la fiche, étapes de la déclaration, graphique du tableau de bord', async () => {
+  await step('ergonomie : simulation sur un seul écran, réglages précis repliés, étapes de la déclaration, graphique du tableau de bord', async () => {
     await page.goto(url + '#/bien/nouveau');
-    await page.getByRole('button', { name: 'Saisie essentielle' }).click();
-    assert.equal(await page.getByLabel('Frais de dossier').count(), 0, 'hypothèse avancée à zéro masquée');
-    assert.equal(await page.getByLabel('Vacance locative').count(), 0);
-    // l'essentiel visible, le reste replié : on ouvre les rubriques au besoin
-    const openFold = (name: string) => page.locator('details', { has: page.getByRole('heading', { name }) }).locator('summary').first().click();
-    assert.ok(!(await page.getByLabel('Prix proposé', { exact: true }).isVisible()), 'prix proposé replié avec le coût du projet');
-    await openFold('Acquisition');
+    await page.getByRole('heading', { name: 'Ajouter un projet d’achat' }).waitFor();
+    // un seul écran, sans choix de mode : l'essentiel visible, les réglages précis repliés avec leurs montants
+    assert.equal(await page.getByRole('button', { name: /^Saisie (essentielle|complète)$/ }).count(), 0, 'plus de modes dans la simulation');
+    const fold = (name: string) => page.locator('details.section-collapsible', { has: page.getByRole('heading', { name }) });
+    for (const name of ['Estimation du prix', 'Loyer de marché', 'Acquisition', 'Financement', 'Loyers et charges', 'Suivi des actions']) {
+      assert.equal(await fold(name).evaluate((d) => (d as HTMLDetailsElement).open), false, `${name} replié`);
+      assert.ok((await fold(name).locator('.section-summary').innerText()).trim(), `${name} : résumé affiché`);
+    }
+    assert.match(await fold('Loyers et charges').locator('.section-summary').innerText(), /€/);
+    assert.ok(!(await page.getByLabel('Prix proposé', { exact: true }).isVisible()), 'prix proposé replié');
+    // chaque hypothèse reste accessible, à deux clics au plus
+    await fold('Acquisition').locator('summary').first().click();
     await page.getByLabel('Prix proposé', { exact: true }).waitFor();
-    await openFold('Loyers et charges');
-    await page.getByRole('button', { name: 'Afficher toutes les hypothèses' }).click();
-    await page.getByLabel('Frais de dossier').waitFor();
-    assert.equal(await page.getByRole('button', { name: 'Saisie complète' }).getAttribute('aria-pressed'), 'true');
-    // sommaire : chaque rubrique à un clic
-    await page.getByRole('navigation', { name: 'Rubriques de la fiche' }).getByRole('button', { name: 'Financement' }).click();
-    await page.waitForFunction(() => { const r = document.getElementById('sim-financement')!.getBoundingClientRect(); return r.top >= 0 && r.top < 300; });
+    await fold('Acquisition').getByText('Autres frais').click();
+    await page.getByLabel('Frais de dossier').fill('900');
+    await fold('Acquisition').locator('.more-fields summary', { hasText: '900 €' }).waitFor();
+    await page.getByLabel('Frais de dossier').fill('0');
+    await fold('Loyers et charges').locator('summary').first().click();
+    await fold('Loyers et charges').locator('summary', { hasText: 'Autres charges' }).click();
+    await page.getByLabel('Vacance locative').waitFor();
     // erreur sous le champ : titre manquant
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await page.locator('.field.has-error', { hasText: 'Titre du bien' }).getByText('Donnez un titre au bien, ou indiquez sa ville.').waitFor();
@@ -2992,7 +3013,7 @@ async function main() {
     await q.goto(url + '#/bien/nouveau');
     await q.getByRole('heading', { name: 'Ajouter un projet d’achat' }).waitFor();
     const visible = await q.locator('main input:visible, main select:visible, main textarea:visible').count();
-    assert.ok(visible <= 7, `champs visibles à l'ouverture : ${visible}`);
+    assert.ok(visible <= 8, `champs visibles à l'ouverture : ${visible}`);
     assert.ok(!(await q.getByLabel('Taux du crédit').isVisible()), 'financement replié');
     await q.getByLabel('Ville').fill('Orléans');
     await q.getByLabel('Surface', { exact: true }).fill('62');
@@ -3285,7 +3306,6 @@ async function main() {
     await share({ title: 'Annonce', text: ['Maison 4 pièces 95 m²', 'Nantes (44000)', '310 000 €', 'DPE : D'].join('\n'), url: '' });
     await ap.waitForURL(/depuis=partage/);
     await ap.getByText(/reprises? de l’annonce/).first().waitFor();
-    // saisie essentielle (réglage par défaut d'un nouveau navigateur)
     assert.equal(await ap.getByLabel(/^Titre du bien/).first().inputValue(), 'Maison 4 pièces 95 m²');
     assert.equal(await ap.getByLabel('Surface', { exact: true }).first().inputValue(), '95');
     assert.equal(await ap.getByLabel('Code postal').first().inputValue(), '44000');

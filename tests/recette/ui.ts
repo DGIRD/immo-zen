@@ -37,7 +37,7 @@ async function main() {
   const site = `http://127.0.0.1:${port}/`; const url = site + 'app/';
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium' });
   const ctx = await browser.newContext({ locale: 'fr-FR', timezoneId: 'Europe/Paris', viewport: { width: 1360, height: 900 }, acceptDownloads: true });
-  // tests écrits pour la saisie complète du simulateur (la saisie essentielle est testée à part)
+  // tests écrits pour la saisie complète des biens détenus et des baux (la saisie essentielle est testée à part)
   await ctx.addInitScript(() => { try { if (!localStorage.getItem('immozen:saisie-simple')) localStorage.setItem('immozen:saisie-simple', '0'); if (!localStorage.getItem('immozen:accueil-chiffres')) localStorage.setItem('immozen:accueil-chiffres', '1'); } catch { /* page sans stockage */ } });
   await ctx.route(/data\.geopf\.fr|files\.data\.gouv\.fr|geo\.api\.gouv\.fr/, (r) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"features":[]}' }));
   const page = await ctx.newPage();
@@ -48,7 +48,7 @@ async function main() {
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|ERR_FILE_NOT_FOUND|Failed to load resource/.test(m.text())) errors.push(m.text()); });
   const confirm = async (name: RegExp | string) => page.locator('dialog[open]').getByRole('button', { name }).click();
   /** Rubriques repliables (depuis l'évolution ergonomie du 13/11) : tout déplier pour les contrôles. */
-  const openAll = () => page.evaluate(() => document.querySelectorAll('details.section-collapsible').forEach((d) => { (d as HTMLDetailsElement).open = true; }));
+  const openAll = () => page.evaluate(() => document.querySelectorAll('details.section-collapsible, main details.more-fields').forEach((d) => { (d as HTMLDetailsElement).open = true; }));
   /** Assistant de création du bail : étape suivante, puis « Créer le bail ». */
   const leaseNext = () => page.getByRole('button', { name: 'Suivant' }).click();
   const leaseFinish = async () => { while (await page.getByRole('button', { name: 'Suivant' }).count()) await leaseNext(); await page.getByRole('button', { name: 'Créer le bail' }).click(); };
@@ -196,6 +196,7 @@ async function main() {
 
   await c('FIC-04', async () => {
     await page.goto(url + '#/bien/' + pid + '/modifier');
+    await page.locator('main h1').waitFor(); await openAll();
     await page.getByLabel('DPE', { exact: true }).selectOption('F');
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await page.getByText(/enregistr/).first().waitFor();
@@ -234,6 +235,7 @@ async function main() {
 
   await c('SIM-04', async () => {
     await page.goto(url + '#/bien/nouveau');
+    await page.locator('main h1').waitFor(); await openAll();
     await page.getByLabel('Prix proposé', { exact: true }).fill('150000');
     await page.getByRole('button', { name: 'Par année' }).click().catch(() => undefined);
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Excel|xlsx/ }).first().click()]);
