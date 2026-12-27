@@ -51,7 +51,7 @@ async function main() {
   const url = `http://127.0.0.1:${port}/app/`;
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium' });
   const ctx = await browser.newContext({ locale: 'fr-FR', timezoneId: 'Europe/Paris', viewport: { width: 1360, height: 900 }, acceptDownloads: true });
-  // tests écrits pour la saisie complète du simulateur (la saisie essentielle est testée à part)
+  // tests écrits pour la saisie complète des biens détenus et des baux (la saisie essentielle est testée à part)
   await ctx.addInitScript(() => { try { if (!localStorage.getItem('immozen:saisie-simple')) localStorage.setItem('immozen:saisie-simple', '0'); if (!localStorage.getItem('immozen:accueil-chiffres')) localStorage.setItem('immozen:accueil-chiffres', '1'); } catch { /* page sans stockage */ } });
   await ctx.route(/data\.geopf\.fr|files\.data\.gouv\.fr|geo\.api\.gouv\.fr/, (r) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"features":[]}' }));
   const page = await ctx.newPage();
@@ -359,8 +359,10 @@ async function main() {
   // ---------- dossier banque
   await c('SIM-10', async () => {
     await page.goto(url + '#/bien/nouveau');
-    await page.getByLabel('Prix affiché, frais d’agence inclus').fill('250000');
-    await page.getByLabel('Surface du logement').fill('40');
+    await page.getByRole('heading', { name: 'L’essentiel' }).waitFor();
+    await page.evaluate(() => document.querySelectorAll('main details').forEach((d) => { (d as HTMLDetailsElement).open = true; }));
+    await page.getByLabel('Prix demandé').fill('250000');
+    await page.getByLabel('Surface', { exact: true }).fill('40');
     await page.getByLabel('Prix proposé', { exact: true }).fill('220000');
     await page.getByLabel('Loyer au m² bas').fill('20');
     await page.getByLabel('Loyer au m² haut').fill('25');

@@ -44,7 +44,8 @@ export function SimLevers({ inputs, market, start, onChange }: {
   };
   const lever = (k: LeverKey) => <Lever key={k} name={k} value={now[k]} range={leverRange(k, ref, now[k], market)} chips={chips[k]} onChange={(v) => set({ [k]: v })} />;
 
-  if (!ref) return <p className="muted">Indiquez le prix du bien : vous pourrez ensuite régler le prix, le loyer et l’apport au curseur.</p>;
+  // sans prix : le loyer se règle déjà, le reste attend le prix demandé
+  if (!ref) return <div className="levers"><p className="muted">Indiquez le prix du bien pour faire aussi varier le prix et l’apport.</p>{lever('rent')}</div>;
   return (
     <div className="levers">
       <div className="levers-head">

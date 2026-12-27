@@ -36,7 +36,7 @@ Le menu de votre nom, en haut à droite, ouvre Mon compte, l'abonnement, les Con
 
 ## Projets d'achat (prospection)
 
-**Quatre informations suffisent** : « Ajouter un bien » demande si vous pensez l'acheter ou s'il est déjà à vous, puis où il se trouve, sa surface, son prix et le loyer possible (ou le lien de l'annonce, qui remplit la fiche). « Est-ce une bonne affaire ? » montre aussitôt ce qui reste chaque mois et le prix à partir duquel le bien s'autofinance. Le titre est proposé (« Appartement 62 m², Orléans »). Les autres rubriques sont repliées avec leur résumé ; **Saisie complète** les affiche toutes, et ce choix est mémorisé sur l'appareil.
+**Quatre informations suffisent** : « Ajouter un bien » demande si vous pensez l'acheter ou s'il est déjà à vous, puis où il se trouve, sa surface, son prix et le loyer possible (ou le lien de l'annonce, qui remplit la fiche). « Est-ce une bonne affaire ? » montre aussitôt ce qui reste chaque mois et le prix à partir duquel le bien s'autofinance. Le titre est proposé (« Appartement 62 m², Orléans »). Un seul écran pour tous les projets : en haut, le résultat et les curseurs ; dessous, les réglages précis (estimation, acquisition, financement, loyers et charges) dans des rubriques repliées qui affichent leurs montants. On n'ouvre que ce qu'on veut corriger.
 
 **Une seule fiche, un seul écran** : la même fiche regroupe tout : le bien (titre, statut, adresse, type, pièces, DPE, lien de l'annonce), l'**estimation du prix** (ventes DVF), le **suivi** (agence, agent — créables sur place —, prochaine action, date de relance, visite, commentaires, points de vigilance) et la simulation (prix, surface, travaux, loyer, financement, charges). Enregistrer crée le bien en prospection et son scénario. Sur la fiche, **Modifier la fiche et la simulation** rouvre ce même écran : il n'existe plus de second formulaire. Un titre ou une ville suffit pour enregistrer, le reste au fil de l'eau.
 
@@ -77,7 +77,7 @@ Accessible seul ou depuis un bien en prospection ; seuls les biens en prospectio
 
 Le **prix affiché, frais d'agence inclus**, permet de calculer la négociation (en euros et en %) par rapport au prix proposé, frais d'agence compris. Le **loyer hors charges** se calcule à partir de la surface et d'un loyer au m² **bas** ou **haut** (sélecteur), ou se saisit librement ; le **loyer charges comprises** y ajoute la provision. En saisissant les charges de copropriété, la part récupérable et la provision sont proposées à 80 % (arrondies à l'euro supérieur) et restent modifiables. L'assurance PNO est proposée à 99 € par an. Le **cash-flow** n'est simulé qu'une fois le loyer connu (loyer au m² et surface, ou loyer saisi) : sans loyer, il s'affiche « — » au lieu d'un montant négatif fait des seules charges.
 
-**Faire varier le prix et le loyer** : trois vues, en tête d'un projet déjà chiffré (en saisie complète, bouton « Ouvrir les curseurs »).
+**Faire varier le prix et le loyer** : trois vues, en tête d'un projet déjà chiffré.
 - **Curseurs** : prix d'achat (frais d'agence inclus), loyer possible et apport, avec des raccourcis (prix demandé, −5 à −15 %, prix d'équilibre, loyers de marché). Un loyer réglé ainsi remplace le loyer calculé au m².
 - **Tableau** : ce qui reste chaque mois pour plusieurs prix et plusieurs loyers ; une case cliquée s'applique à la simulation.
 - **Objectif** : le montant à garder chaque mois donne le prix à ne pas dépasser, et le loyer qu'il faudrait au prix demandé.
