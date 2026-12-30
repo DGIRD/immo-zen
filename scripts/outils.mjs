@@ -93,7 +93,7 @@ ${faq([
   ['Faut-il passer ses biens LMNP actuels en société ?', 'Rarement : l’apport ou la vente à une société coûte des droits de mutation (environ 6 % à 6,5 % du prix) et déclenche la plus-value. Les amortissements accumulés avant 2027 restent en outre déductibles jusqu’en 2036. La question se pose surtout pour les biens suivants.'],
   ['Une SCI peut-elle louer en meublé ?', 'Oui, si elle opte pour l’impôt sur les sociétés : la location meublée est une activité commerciale. Une SCI à l’IR qui loue en meublé de façon habituelle risque d’être soumise à l’IS d’office.'],
   ['Le résultat vaut-il conseil ?', 'Non. C’est une simulation à partir d’hypothèses générales. Le choix d’une structure dépend de toute votre situation : faites-le valider par un expert-comptable ou un avocat fiscaliste.'],
-  ['Le plafonnement LMNP est-il définitif ?', 'Il figure dans le budget 2027 adopté définitivement le 18 décembre 2026, qui doit encore passer le Conseil constitutionnel avant la promulgation. Le comparateur sera mis à jour avec le texte publié.'],
+  ['Le plafonnement LMNP est-il définitif ?', 'Il figure dans le budget 2027, adopté définitivement le 18 décembre 2026, et le Conseil constitutionnel l’a validé le 30 décembre. Il ne manque plus que la promulgation. Le comparateur sera mis à jour avec le texte publié.'],
 ])}`,
   },
   {
@@ -473,14 +473,14 @@ ${faq([
           ${share}
         </div>`,
     body: `<h2 id="mesure">Ce que prévoit le budget 2027</h2>
-<p>La loi de finances pour 2027 limite l’amortissement des loueurs en meublé non professionnels (LMNP) au régime réel. Dans le texte adopté par l’Assemblée nationale en nouvelle lecture le 16 décembre 2026, après le recours au 49.3 :</p>
+<p>La loi de finances pour 2027 limite l’amortissement des loueurs en meublé non professionnels (LMNP) au régime réel. Dans le texte validé par le Conseil constitutionnel le 30 décembre 2026 :</p>
 <ul>
 <li><strong>Taux maximal</strong> : l’amortissement annuel d’un bien ne dépasse plus 2,5 % de sa valeur (1,5 % en meublé de tourisme).</li>
 <li><strong>Plafond par foyer</strong> : 10 000 € par an pour l’ensemble de vos meublés (5 000 € en meublé de tourisme, 10 000 € au total en cas de cumul).</li>
 <li><strong>Toutes les locations</strong> : l’exception votée par le Sénat pour les locations commencées au plus tard le 1er octobre 2026 n’a pas été retenue. Les bailleurs déjà installés sont concernés.</li>
 <li><strong>Fin du report</strong> : la part non déduite à partir de 2027 est perdue. Le stock d’amortissements non déduits avant 2027 reste déductible, hors plafond, jusqu’au 31 décembre 2036.</li>
 </ul>
-<p>Le budget 2027 a été adopté définitivement le 18 décembre 2026 ; le Conseil constitutionnel, saisi notamment sur cet article par des sénateurs, doit se prononcer avant la promulgation, attendue d’ici la fin de l’année. Les règles s’appliquent aux revenus de 2027. Suivez l’évolution dans notre article <a href="../actualites/budget-2027-lmnp-plafonnement-amortissements.html">sur le plafonnement des amortissements LMNP</a>.</p>
+<p>Le budget 2027 a été adopté définitivement le 18 décembre 2026 ; le Conseil constitutionnel a validé cet article le 30 décembre. Il ne manque plus que la promulgation. Les règles s’appliquent aux revenus de 2027. Suivez l’évolution dans notre article <a href="../actualites/budget-2027-lmnp-plafonnement-amortissements.html">sur le plafonnement des amortissements LMNP</a>.</p>
 <h2 id="methode">Comment le calcul est fait</h2>
 <ul>
 <li><strong>Amortissement actuel</strong> d’un bien = valeur du bâti ÷ durée d’amortissement.</li>
@@ -503,7 +503,7 @@ ${faq([
 <p>Le résultat est le même que le bien soit loué depuis 2025 ou depuis 2027 : le texte retenu ne fait plus de différence.</p>
 <h2 id="faq">Questions fréquentes</h2>
 ${faq([
-  ['Le plafonnement s’applique-t-il dès 2027 ?', 'Oui, sauf censure : il vise les revenus de 2027, déclarés au printemps 2028. Le budget a été adopté définitivement le 18 décembre 2026 ; le Conseil constitutionnel, saisi le 21 décembre, notamment sur cet article, doit encore se prononcer avant la promulgation.'],
+  ['Le plafonnement s’applique-t-il dès 2027 ?', 'Oui : il vise les revenus de 2027, déclarés au printemps 2028. Le Conseil constitutionnel l’a validé le 30 décembre 2026, y compris pour les locations déjà en cours. Il ne manque plus que la promulgation.'],
   ['Ma location a commencé avant le 1er octobre 2026 : suis-je protégé ?', 'Non. Le Sénat avait voté cette exception, mais le texte retenu par le gouvernement et adopté par l’Assemblée ne la reprend pas : toutes les locations meublées au réel sont concernées.'],
   ['Le micro-BIC est-il concerné ?', 'Non : au micro-BIC, il n’y a pas d’amortissement, seulement un abattement forfaitaire. Avec le plafonnement, l’écart entre micro-BIC et réel se réduit pour certains biens.'],
   ['Que deviennent les amortissements reportés ?', 'Le stock non déduit avant 2027 reste déductible, sans plafond, jusqu’au 31 décembre 2036 (pour les meublés de tourisme, dans la limite de la moitié du résultat). En revanche, la part plafonnée à partir de 2027 n’est plus reportable.'],
