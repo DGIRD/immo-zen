@@ -343,7 +343,7 @@ var ImmoZenStructures = (() => {
   var STRUCTURE_HYPOTHESES = [
     "Revente \xE0 la fin de la dur\xE9e de d\xE9tention, cr\xE9dit rembours\xE9 avec le prix de vente ; mobilier sans valeur de revente. En conservation : valeur estim\xE9e moins le cr\xE9dit restant, sans imp\xF4t sur la plus-value latente.",
     "Pr\xE9l\xE8vements sociaux de 17,2 % sur les revenus fonciers et les plus-values, 18,6 % sur les revenus de location meubl\xE9e ; dividendes au PFU de 31,4 %.",
-    "LMNP au r\xE9el : b\xE2ti amorti sur 30 ans, limit\xE9 \xE0 2,5 % de sa valeur et \xE0 10 000 \u20AC par foyer (budget 2027, \xE0 confirmer apr\xE8s promulgation) ; amortissements r\xE9int\xE9gr\xE9s dans la plus-value.",
+    "LMNP au r\xE9el : b\xE2ti amorti sur 30 ans, limit\xE9 \xE0 2,5 % de sa valeur et \xE0 10 000 \u20AC par foyer (budget 2027) ; mobilier et travaux compt\xE9s hors plafond, ce que l\u2019administration doit encore confirmer pour les travaux ; amortissements r\xE9int\xE9gr\xE9s dans la plus-value.",
     "Jeanbrun : 3,5 % de 80 % du prix par an, plafonn\xE9 \xE0 10 000 \u20AC, d\xE9ficit imputable sur le revenu global jusqu\u2019\xE0 10 700 \u20AC ; amortissements r\xE9int\xE9gr\xE9s \xE0 la revente par prudence.",
     "SCI \xE0 l\u2019IS : IS \xE0 15 % puis 25 %, plus-value calcul\xE9e sur la valeur nette comptable ; tr\xE9sorerie gard\xE9e dans la soci\xE9t\xE9, apports de l\u2019associ\xE9 rembours\xE9s sans imp\xF4t.",
     "Location nue au r\xE9el : la SCI \xE0 l\u2019IR donne le m\xEAme r\xE9sultat fiscal qu\u2019une d\xE9tention en nom propre."

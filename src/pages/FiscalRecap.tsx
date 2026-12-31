@@ -133,14 +133,14 @@ export function AssetsDetail({ liasse, properties, year }: { liasse: Liasse2033B
   );
 }
 
-/** Effet du plafonnement LMNP de 2027 (budget 2027, sous réserve du texte promulgué) : projection à partir de l'année affichée. */
+/** Effet du plafonnement LMNP de 2027 (budget 2027) : projection à partir de l'année affichée. */
 export function LmnpCapPanel({ effect, properties }: { effect: LmnpCapEffect; properties: Property[] }) {
   const e = effect;
   const projected = e.year !== e.baseYear;
   return (
     <div className="tax-recap lmnp-cap">
       <h3>{projected ? `Et en ${e.year} ? Effet du plafond LMNP` : `Effet du plafond LMNP ${e.year}`}</h3>
-      <p className="muted small">Budget 2027 (plafond validé par le Conseil constitutionnel le 30/12/2026, sous réserve de la promulgation) : l’amortissement du bien est limité à 2,5 % de sa valeur par an, puis à 10 000 € par foyer ; la part au-delà est perdue. Mobilier et travaux hors plafond. Le stock d’amortissements non déduits à fin 2026 reste déductible, hors plafond, jusqu’en {LMNP_STOCK_DEADLINE}.{projected ? ` Projection avec les montants ${e.baseYear} (mêmes loyers, charges et dotations).` : ' Le calcul de la déclaration ci-dessus n’applique pas encore le plafond.'}</p>
+      <p className="muted small">Budget 2027 (publié au Journal officiel le 31/12/2026) : l’amortissement du bien est limité à 2,5 % de sa valeur par an, puis à 10 000 € par foyer ; la part au-delà est perdue. Mobilier et travaux comptés hors plafond ; pour les travaux, l’administration doit encore le confirmer. Le stock d’amortissements non déduits à fin 2026 reste déductible, hors plafond, jusqu’en {LMNP_STOCK_DEADLINE}.{projected ? ` Projection avec les montants ${e.baseYear} (mêmes loyers, charges et dotations).` : ' Le calcul de la déclaration ci-dessus n’applique pas encore le plafond.'}</p>
       <div className="dt-scroll"><table className="dt-table compact tax-recap-table">
         <thead><tr><th>Bien</th><th className="num">Valeur amortissable</th><th className="num">Amortissement du bien</th><th className="num">Limité à 2,5 %</th><th className="num">Mobilier et travaux</th></tr></thead>
         <tbody>{e.rows.map((r) => (

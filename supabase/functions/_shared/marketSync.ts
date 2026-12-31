@@ -8,6 +8,7 @@
  */
 import { parseRentIndicatorsCsv, segmentFromFileName, type RentCap, type RentIndicator, type RentSegment } from './rentData.ts';
 import { parseRnlrCaps, parseRnlrPartial, parseRnlrShapes, parseRnlrZones, RNLR_BASE, RNLR_DATASET, RNLR_MIN_CAPS, type ZoneShape } from './rnlr.ts';
+import { GRENOBLE, withGrenoble2027 } from './capsGrenoble2027.ts';
 
 export type UsuryBracket = 'moins_10' | '10_20' | '20_plus' | 'variable' | 'relais';
 export interface UsuryRow { quarter: string; borrower: 'particulier' | 'personne_morale'; bracket: UsuryBracket; average: number | null; usury: number; valid_from: string; valid_to: string }
@@ -279,7 +280,7 @@ async function syncEncadrement(deps: SyncDeps, state: SyncState, status: MarketS
   const ds = await r.json() as { resources?: { url?: string; last_modified?: string; checksum?: { value?: string } | null }[] };
   const files = ['loyers-reference.csv', 'zones.csv', 'communes.csv', 'zonages.geojson'];
   const meta = (name: string) => (ds.resources ?? []).find((x) => (x.url ?? '').split('?')[0]!.endsWith(`/${name}`));
-  const version = [...files.map((f) => `${f}:${meta(f)?.checksum?.value || meta(f)?.last_modified || ''}`), `fin:${status.encadrementEnd ?? ''}`].join('|');
+  const version = [...files.map((f) => `${f}:${meta(f)?.checksum?.value || meta(f)?.last_modified || ''}`), `fin:${status.encadrementEnd ?? ''}`, 'grenoble:2027'].join('|');
   if (state.encadrement?.version === version) return;
   if (deps.elapsed() > deps.budgetMs) { res.pending.push('Plafonds des villes encadrées'); return; }
   const load = async (name: string) => {
@@ -295,6 +296,9 @@ async function syncEncadrement(deps: SyncDeps, state: SyncState, status: MarketS
   const parisLatest = paris.reduce((m, c) => (c.valid_from > m ? c.valid_from : m), '');
   caps.delete('Paris');
   const parisFromRnlr = paris.length >= RNLR_MIN_CAPS && parisLatest > `${villeYear}-07-01`;
+  // jeu ouvert figé depuis le 3 décembre 2026 : grille 2027 de Grenoble ajoutée d'après l'arrêté
+  caps.set(GRENOBLE, withGrenoble2027(caps.get(GRENOBLE) ?? []));
+  if (!caps.get(GRENOBLE)!.length) caps.delete(GRENOBLE);
   const total = [...caps.values()].reduce((s, l) => s + l.length, 0);
   if (total < RNLR_MIN_CAPS) throw new Error(`Plafonds des villes encadrées : ${total} plafonds lus seulement, fichier incomplet ou format modifié.`);
   const shapes = parseRnlrShapes(JSON.parse(geo!), parseRnlrPartial(communesCsv!), deps.today);
@@ -337,7 +341,7 @@ export function reminderLines(status: MarketStatus, today: string): string[] {
   }
   for (const [t, v] of byTerritory) {
     // chargement automatique : signalé seulement quand la grille la plus récente est terminée (nouvel arrêté pas encore en données ouvertes)
-    if (v.to && v.to < today) lines.push(`Plafonds de ${t} : grille terminée le ${frDate(v.to)}, nouvel arrêté pas encore publié en données ouvertes (chargé automatiquement dès sa parution ; en attendant, le loyer haut de la Carte des loyers s’applique).`);
+    if (v.to && v.to < today) lines.push(`Plafonds de ${t} : grille terminée le ${frDate(v.to)}, nouvel arrêté à saisir dans Administration → Réglages → Données de marché, car le jeu ouvert ne reçoit plus les nouveaux arrêtés depuis le 3 décembre 2026 (en attendant, le loyer haut de la Carte des loyers s’applique).`);
   }
   if (!byTerritory.size || [...byTerritory.keys()].every((t) => t === 'Paris')) lines.push('Plafonds des territoires encadrés hors Paris : aucun chargé, le chargement automatique n’a pas abouti (voir les échecs ci-dessous).');
   if (status.encadrementEnd && status.encadrementEnd >= today && status.encadrementEnd <= soon) {

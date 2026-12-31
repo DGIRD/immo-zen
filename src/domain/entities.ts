@@ -163,7 +163,7 @@ export interface HouseholdLmnp {
 }
 
 /**
- * LMNP au réel du foyer face au plafond 2027 (2,5 % de la valeur et 10 000 € par foyer, sous réserve du texte définitif).
+ * LMNP au réel du foyer face au plafond 2027 (2,5 % de la valeur et 10 000 € par foyer, budget 2027).
  * Les biens détenus par une société à l'IS, une SCI ou une SARL de famille n'entrent pas dans ce calcul.
  */
 export function householdLmnp(properties: Property[], entities: Entity[]): HouseholdLmnp {
@@ -173,7 +173,7 @@ export function householdLmnp(properties: Property[], entities: Entity[]): House
   const capBinding = value * 0.8 * 0.025 > LMNP_HOUSEHOLD_CAP;
   let message: string | null = null;
   if (capBinding) {
-    message = `Vos ${list.length} meublés au réel représentent environ ${Math.round(value / 1000).toLocaleString('fr-FR')} k€ : à partir de 2027, l’amortissement annuel du foyer serait plafonné à ${LMNP_HOUSEHOLD_CAP.toLocaleString('fr-FR')} €. Les biens actuels gardent leur stock d’amortissements ; pour les prochains achats, comparez avec une société à l’IS.`;
+    message = `Vos ${list.length} meublés au réel représentent environ ${Math.round(value / 1000).toLocaleString('fr-FR')} k€ : à partir de 2027, l’amortissement annuel du foyer est plafonné à ${LMNP_HOUSEHOLD_CAP.toLocaleString('fr-FR')} €. Les biens actuels gardent leur stock d’amortissements ; pour les prochains achats, comparez avec une société à l’IS.`;
   } else if (list.length >= 2) {
     message = `Le plafond de ${LMNP_HOUSEHOLD_CAP.toLocaleString('fr-FR')} € par an et par foyer (à partir de 2027) se partage entre vos ${list.length} meublés au réel. Le LMNP reste adapté tant que vous restez sous ce plafond.`;
   }

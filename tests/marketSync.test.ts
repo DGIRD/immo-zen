@@ -85,7 +85,7 @@ const carteCsv = (n: number) => [CSV_HEAD, ...Array.from({ length: n }, (_, i) =
 function fakeEnv(o: { today: string; usury?: Record<string, string>; carte?: Record<number, { title: string; last_modified: string; rows: number }[]>; paris?: Record<number, unknown[]>; state?: SyncState; status?: Partial<MarketStatus>; elapsed?: () => number }) {
   const calls: string[] = [];
   // jeu des villes encadrées : sans fichiers dans le test, déjà à jour (aucun chargement)
-  const rnlrVersion = `loyers-reference.csv:|zones.csv:|communes.csv:|zonages.geojson:|fin:${o.status?.encadrementEnd === undefined ? '2026-11-23' : o.status.encadrementEnd ?? ''}`;
+  const rnlrVersion = `loyers-reference.csv:|zones.csv:|communes.csv:|zonages.geojson:|fin:${o.status?.encadrementEnd === undefined ? '2026-11-23' : o.status.encadrementEnd ?? ''}|grenoble:2027`;
   const db = { indicators: [] as { vintage: number; segment: string; n: number }[], usury: [] as UsuryRow[], caps: [] as RentCap[], state: { encadrement: { version: rnlrVersion }, ...(o.state ?? {}) } as SyncState, mails: [] as { subject: string; body: string; dedupe: string }[] };
   const res = (status: number, body: string, type = 'application/json') => new Response(body, { status, headers: { 'content-type': type } });
   const fetchFake = (async (input: string | URL | Request) => {
@@ -201,7 +201,7 @@ test('rappel mensuel : barème, usure, millésime, arrêtés, fin de l’encadre
   const l = reminderLines(status, '2026-11-01').join('\n');
   assert.match(l, /à saisir pour novembre \(dernier barème : 1 octobre 2026\)/);
   assert.doesNotMatch(l, /Plafonds de Lille/, 'grille en cours : chargement automatique, rien à faire');
-  assert.match(l, /Plafonds de Bordeaux : grille terminée le 15 octobre 2026, nouvel arrêté pas encore publié/);
+  assert.match(l, /Plafonds de Bordeaux : grille terminée le 15 octobre 2026, nouvel arrêté à saisir/);
   assert.match(l, /Fin de l’encadrement des loyers prévue le 23 novembre 2026/);
   assert.doesNotMatch(l, /Plafonds de Paris/, 'Paris : automatique');
   assert.doesNotMatch(l, /Taux d’usure du trimestre en cours/, 'usure du trimestre chargée');
