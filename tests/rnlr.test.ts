@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { annualEnd, capEnd, contains, parseRnlrCaps, parseRnlrPartial, parseRnlrShapes, parseRnlrZones, zoneAt } from '../supabase/functions/_shared/rnlr.ts';
+import { GRENOBLE, GRENOBLE_2027, withGrenoble2027 } from '../supabase/functions/_shared/capsGrenoble2027.ts';
 import { syncMarket, type SyncDeps } from '../supabase/functions/_shared/marketSync.ts';
 import type { RentCap } from '../supabase/functions/_shared/rentData.ts';
 import { findCap, HORS_ZONE } from '../src/domain/marketRent.ts';
@@ -180,4 +181,19 @@ test('synchronisation : Paris depuis le jeu ouvert seulement s’il est plus ré
   assert.ok(a.r.loaded.some((l) => /Plafonds de Paris 2026 : 2100 plafonds \(arrêté préfectoral/.test(l)));
   const b = await run({ 'paris:2026': { version: '2026' }, 'carte:2026:appart': { version: 'x' } });
   assert.equal(b.caps.Paris, undefined, 'Ville à jour : priorité à la Ville');
+});
+
+test('Grenoble 2027 : grille ajoutée au jeu ouvert figé', () => {
+  const old: RentCap = { territory: GRENOBLE, insee: '38185', zone: 'Grenoble zone 1', zone_code: '1', kind: 'tous', rooms: 1, year_min: null, year_max: 1945, furnished: false, ref: 16.7, max: 20, min: 11.7, valid_from: '2026-01-20', valid_to: '2027-01-19' };
+  const caps = withGrenoble2027([old, { ...old, insee: '38057', zone: 'Zone A', zone_code: 'A' }]);
+  assert.equal(caps.length, 2 + 2 * 32);
+  const at = (today: string, furnished = false) => findCap(caps.filter((c) => c.insee === '38185'), { zone: null, rooms: 1, year: 1930, furnished, today }).cap!.max;
+  assert.equal(at('2026-12-31'), 20);
+  assert.deepEqual([at('2027-01-01'), at('2027-01-01', true)], [20.4, 22.1]);
+  // majoré = référence + 20 %, minoré = référence − 30 %, au dixième près
+  for (const r of Object.values(GRENOBLE_2027).flat(2)) for (const i of [0, 3]) {
+    assert.ok(Math.abs(r[i]! * 1.2 - r[i + 1]!) < 0.051 && Math.abs(r[i]! * 0.7 - r[i + 2]!) < 0.051, r.join(' '));
+  }
+  assert.equal(withGrenoble2027(caps), caps, 'pas ajoutée deux fois');
+  assert.deepEqual(withGrenoble2027([]), []);
 });

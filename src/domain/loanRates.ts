@@ -43,6 +43,16 @@ export const USURY_2026_Q4: UsuryRate[] = ([
   ['personne_morale', 'moins_10', 4.47, 5.96], ['personne_morale', '10_20', 4.45, 5.93], ['personne_morale', '20_plus', 4.37, 5.83],
 ] as const).map(([borrower, bracket, average, usury]) => ({ quarter: '2026-Q4', borrower, bracket, average, usury, valid_from: '2026-10-01', valid_to: '2026-12-31' }));
 
+/**
+ * Taux d'usure en vigueur du 1er janvier au 31 mars 2027 (avis publié au Journal officiel du 27/12/2026 ;
+ * taux effectifs moyens des trois mois précédents).
+ */
+export const USURY_2027_Q1: UsuryRate[] = ([
+  ['particulier', 'moins_10', 3.10, 4.13], ['particulier', '10_20', 3.55, 4.73], ['particulier', '20_plus', 4.15, 5.53],
+  ['particulier', 'variable', 4.32, 5.76], ['particulier', 'relais', 4.98, 6.64],
+  ['personne_morale', 'moins_10', 4.72, 6.29], ['personne_morale', '10_20', 4.57, 6.09], ['personne_morale', '20_plus', 4.49, 5.99],
+] as const).map(([borrower, bracket, average, usury]) => ({ quarter: '2027-Q1', borrower, bracket, average, usury, valid_from: '2027-01-01', valid_to: '2027-03-31' }));
+
 export function bracketFor(years: number): 'moins_10' | '10_20' | '20_plus' {
   return years < 10 ? 'moins_10' : years < 20 ? '10_20' : '20_plus';
 }

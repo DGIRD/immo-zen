@@ -60,7 +60,7 @@ export function EntitiesPage() {
         <div className={`note ${lmnp.capBinding ? 'note-warn' : 'note-info'}`}>
           <p>{lmnp.message}</p>
           <p className="small"><a href={href('/structures')}>Comparer LMNP, SCI à l’IS et Jeanbrun →</a> · <a href={href('/structures?onglet=transfert')}>Chiffrer le passage d’un bien en société →</a></p>
-          <p className="muted small">Plafond prévu par le budget 2027, sous réserve du texte définitif. Simulations indicatives, sans conseil personnalisé.</p>
+          <p className="muted small">Plafond du budget 2027, en vigueur pour les revenus 2027. Simulations indicatives, sans conseil personnalisé.</p>
         </div>
       )}
       {issues.length > 0 && <ul className="warnings">{issues.map((m) => <li key={m}>{m}</li>)}</ul>}

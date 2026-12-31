@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  bracketFor, currentBenchmarks, estimateTaeg, latestUsury, proposedRate, quarterOf, rateScenarios, remainingYears, renegotiation, USURY_2026_Q4,
+  bracketFor, currentBenchmarks, estimateTaeg, latestUsury, proposedRate, quarterOf, rateScenarios, remainingYears, renegotiation, USURY_2026_Q4, USURY_2027_Q1,
   usuryFor, usuryStatus, type RateBenchmark,
 } from '../src/domain/loanRates.ts';
 
@@ -41,6 +41,16 @@ test('taux : usure du 4e trimestre 2026 (Banque de France)', () => {
   // trimestre suivant non chargé : pas de valeur périmée
   assert.equal(usuryFor(USURY_2026_Q4, 'particulier', 22, '2027-01-02'), null);
   assert.equal(latestUsury(USURY_2026_Q4, 'particulier', '20_plus')!.quarter, '2026-Q4');
+});
+
+test('taux : usure du 1er trimestre 2027 (Journal officiel du 27/12/2026)', () => {
+  const list = [...USURY_2026_Q4, ...USURY_2027_Q1];
+  assert.equal(usuryFor(list, 'particulier', 22, '2026-12-31')!.usury, 5.4);
+  assert.equal(usuryFor(list, 'particulier', 22, '2027-01-01')!.usury, 5.53);
+  assert.equal(usuryFor(list, 'personne_morale', 25, '2027-03-31')!.usury, 5.99);
+  assert.equal(latestUsury(list, 'particulier', '20_plus')!.quarter, '2027-Q1');
+  // seuil = taux effectif moyen + un tiers, à l'arrondi près
+  for (const u of USURY_2027_Q1) assert.ok(Math.abs(u.usury - u.average! * 4 / 3) < 0.011, `${u.borrower} ${u.bracket}`);
 });
 
 test('taux : TAEG estimé (assurance et frais compris)', () => {

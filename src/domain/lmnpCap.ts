@@ -1,9 +1,9 @@
 /**
- * Effet du plafonnement des amortissements LMNP de la loi de finances pour 2027 (article 7, texte adopté en
- * nouvelle lecture le 16/12/2026, sous réserve du texte promulgué) sur la déclaration du foyer :
+ * Effet du plafonnement des amortissements LMNP de la loi de finances pour 2027 (article 17, publiée au
+ * Journal officiel le 31/12/2026) sur la déclaration du foyer :
  * - amortissement du bien (construction et frais d'acquisition amortis) limité à 2,5 % de sa valeur par an,
  *   puis à 10 000 € par foyer et par an ; la part au-delà n'est ni déduite ni reportée ;
- * - mobilier et travaux hors plafond (comme le comparateur de structures) ;
+ * - mobilier et travaux hors plafond (comme le comparateur de structures) ; pour les travaux, à confirmer par le BOFiP ;
  * - stock d'amortissements non déduits à fin 2026 : toujours déductible, hors plafond, jusqu'en 2036.
  * Estimation affichée à côté du calcul de la déclaration, qui n'applique pas encore le plafond. Testé dans tests/liasseImport.test.ts.
  */

@@ -82,7 +82,7 @@ export const TOOLS = [
 <li><strong>Enrichissement net</strong> = trésorerie cumulée après impôts pendant la détention + somme nette à la revente (prix − crédit restant − impôts) − apport.</li>
 <li><strong>Location nue au réel</strong> : revenus fonciers à votre tranche + 17,2 %, déficit imputable sur le revenu global jusqu’à 10 700 €. La SCI à l’IR donne le même résultat.</li>
 <li><strong>Micro-BIC</strong> : abattement de 50 % sur les loyers meublés, sans amortissement.</li>
-<li><strong>LMNP au réel</strong> : charges et intérêts déduits, bâti amorti sur 30 ans dans la limite de 2,5 % et 10 000 € par foyer, mobilier et travaux hors plafond. À la revente, les amortissements déduits augmentent la plus-value.</li>
+<li><strong>LMNP au réel</strong> : charges et intérêts déduits, bâti amorti sur 30 ans dans la limite de 2,5 % et 10 000 € par foyer, mobilier et travaux comptés hors plafond (l’administration doit encore le confirmer pour les travaux). À la revente, les amortissements déduits augmentent la plus-value.</li>
 <li><strong>Jeanbrun</strong> : loyer nu diminué de la décote, amortissement de 3,5 % de 80 % du prix (neuf, loyer intermédiaire), plafonné à 10 000 € par an.</li>
 <li><strong>SCI à l’IS</strong> : impôt de 15 % jusqu’à 42 500 € de bénéfice, 25 % au-delà, bâti amorti sur 30 ans sans plafond. À la revente, la plus-value est calculée sur la valeur nette comptable, puis le reste est versé en dividendes (PFU de 31,4 %), sauf si une holding le garde pour réinvestir.</li>
 </ul>
@@ -93,7 +93,7 @@ ${faq([
   ['Faut-il passer ses biens LMNP actuels en société ?', 'Rarement : l’apport ou la vente à une société coûte des droits de mutation (environ 6 % à 6,5 % du prix) et déclenche la plus-value. Les amortissements accumulés avant 2027 restent en outre déductibles jusqu’en 2036. La question se pose surtout pour les biens suivants.'],
   ['Une SCI peut-elle louer en meublé ?', 'Oui, si elle opte pour l’impôt sur les sociétés : la location meublée est une activité commerciale. Une SCI à l’IR qui loue en meublé de façon habituelle risque d’être soumise à l’IS d’office.'],
   ['Le résultat vaut-il conseil ?', 'Non. C’est une simulation à partir d’hypothèses générales. Le choix d’une structure dépend de toute votre situation : faites-le valider par un expert-comptable ou un avocat fiscaliste.'],
-  ['Le plafonnement LMNP est-il définitif ?', 'Il figure dans le budget 2027, adopté définitivement le 18 décembre 2026, et le Conseil constitutionnel l’a validé le 30 décembre. Il ne manque plus que la promulgation. Le comparateur sera mis à jour avec le texte publié.'],
+  ['Le plafonnement LMNP est-il définitif ?', 'Il figure dans le budget 2027, adopté définitivement le 18 décembre 2026, et le Conseil constitutionnel l’a validé le 30 décembre et la loi est parue au Journal officiel le 31 décembre. L’administration doit encore préciser certains points, comme le sort des travaux.'],
 ])}`,
   },
   {
@@ -425,7 +425,7 @@ ${faq([
     updated: '2026-12-18',
     h1: 'Plafonnement des amortissements LMNP en 2027 : êtes-vous concerné ?',
     description: 'Simulez l’effet du plafonnement des amortissements LMNP du budget 2027 (2,5 % par an, 10 000 € par foyer, pour toutes les locations, même commencées avant le 1er octobre 2026) : amortissement perdu et impôt en plus. Gratuit, sans inscription.',
-    pitch: 'L’amortissement que vous perdriez et l’impôt en plus chaque année, bien par bien, selon le texte du budget 2027 adopté par l’Assemblée nationale.',
+    pitch: 'L’amortissement que vous perdriez et l’impôt en plus chaque année, bien par bien, selon le budget 2027 en vigueur.',
     card: 'Amortissement perdu et impôt en plus avec le plafond de 2,5 % et 10 000 € par foyer.',
     script: 'lmnp-2027.js',
     guides: [['location-nue-ou-meublee-lmnp', 'Location nue ou meublée : quel régime fiscal ?'], ['declaration-lmnp-liasse-2031', 'Déclarer ses revenus LMNP : la liasse 2031']],
@@ -480,7 +480,7 @@ ${faq([
 <li><strong>Toutes les locations</strong> : l’exception votée par le Sénat pour les locations commencées au plus tard le 1er octobre 2026 n’a pas été retenue. Les bailleurs déjà installés sont concernés.</li>
 <li><strong>Fin du report</strong> : la part non déduite à partir de 2027 est perdue. Le stock d’amortissements non déduits avant 2027 reste déductible, hors plafond, jusqu’au 31 décembre 2036.</li>
 </ul>
-<p>Le budget 2027 a été adopté définitivement le 18 décembre 2026 ; le Conseil constitutionnel a validé cet article le 30 décembre. Il ne manque plus que la promulgation. Les règles s’appliquent aux revenus de 2027. Suivez l’évolution dans notre article <a href="../actualites/budget-2027-lmnp-plafonnement-amortissements.html">sur le plafonnement des amortissements LMNP</a>.</p>
+<p>Le budget 2027 a été adopté définitivement le 18 décembre 2026 ; le Conseil constitutionnel a validé cet article le 30 décembre et la loi est parue au Journal officiel le 31 décembre. Les règles s’appliquent aux revenus de 2027. Suivez l’évolution dans notre article <a href="../actualites/budget-2027-lmnp-plafonnement-amortissements.html">sur le plafonnement des amortissements LMNP</a>.</p>
 <h2 id="methode">Comment le calcul est fait</h2>
 <ul>
 <li><strong>Amortissement actuel</strong> d’un bien = valeur du bâti ÷ durée d’amortissement.</li>
@@ -488,7 +488,7 @@ ${faq([
 <li><strong>Stock reporté</strong> : s’il est renseigné, il réduit le revenu imposable dans les deux calculs, puisqu’il reste utilisable sans plafond jusqu’en 2036.</li>
 <li><strong>Impôt en plus</strong> : l’amortissement ne peut pas créer de déficit. Seule la part qui réduisait vraiment votre revenu imposable compte, multipliée par votre tranche et 18,6 % de prélèvements sociaux.</li>
 </ul>
-<p>Le mobilier et les travaux, amortis sur des durées plus courtes, ne sont pas pris en compte : le texte vise d’abord le bien lui-même. Le simulateur calcule l’effet sur une année.</p>
+<p>Le mobilier et les travaux, amortis sur des durées plus courtes, ne sont pas pris en compte : le texte vise d’abord le bien lui-même. Pour les travaux, l’administration doit encore dire s’ils entrent dans le plafond. Le simulateur calcule l’effet sur une année.</p>
 <h2 id="exemple">Exemple chiffré</h2>
 <p>Un T2 meublé, bâti de 200 000 € amorti sur 30 ans, 9 000 € de résultat avant amortissement, sans stock reporté, foyer imposé à 30 % (hypothèses d’illustration) :</p>
 <table>
@@ -503,7 +503,7 @@ ${faq([
 <p>Le résultat est le même que le bien soit loué depuis 2025 ou depuis 2027 : le texte retenu ne fait plus de différence.</p>
 <h2 id="faq">Questions fréquentes</h2>
 ${faq([
-  ['Le plafonnement s’applique-t-il dès 2027 ?', 'Oui : il vise les revenus de 2027, déclarés au printemps 2028. Le Conseil constitutionnel l’a validé le 30 décembre 2026, y compris pour les locations déjà en cours. Il ne manque plus que la promulgation.'],
+  ['Le plafonnement s’applique-t-il dès 2027 ?', 'Oui : il vise les revenus de 2027, déclarés au printemps 2028. Le Conseil constitutionnel l’a validé le 30 décembre 2026, y compris pour les locations déjà en cours, et la loi est parue au Journal officiel le 31 décembre.'],
   ['Ma location a commencé avant le 1er octobre 2026 : suis-je protégé ?', 'Non. Le Sénat avait voté cette exception, mais le texte retenu par le gouvernement et adopté par l’Assemblée ne la reprend pas : toutes les locations meublées au réel sont concernées.'],
   ['Le micro-BIC est-il concerné ?', 'Non : au micro-BIC, il n’y a pas d’amortissement, seulement un abattement forfaitaire. Avec le plafonnement, l’écart entre micro-BIC et réel se réduit pour certains biens.'],
   ['Que deviennent les amortissements reportés ?', 'Le stock non déduit avant 2027 reste déductible, sans plafond, jusqu’au 31 décembre 2036 (pour les meublés de tourisme, dans la limite de la moitié du résultat). En revanche, la part plafonnée à partir de 2027 n’est plus reportable.'],
@@ -579,7 +579,7 @@ ${faq([
   ['La résidence principale est-elle concernée ?', 'Non. Sa vente reste exonérée.'],
   ['Les règles changent-elles en 2028 ?', 'Non, pas à ce jour. Le Sénat avait voté un taux de 20 % sans abattement pour les ventes à partir de 2028, mais le budget 2027 adopté le 18 décembre 2026 ne reprend pas cette réforme.'],
   ['Pourquoi ajouter les amortissements LMNP ?', 'Depuis la loi de finances pour 2025, les amortissements déduits pendant la location meublée sont réintégrés dans la plus-value lors de la revente, sauf exceptions (résidences services notamment).'],
-  ['Je vends un meublé en 2027 : l’impôt peut-il être reporté ?', 'Le budget 2027 le prévoit pour un loueur non professionnel qui réinvestit tout le prix de vente, dans les neuf mois, dans un logement neuf loué nu sous le statut du bailleur privé. La loi n’est pas encore promulguée, et ce calculateur n’en tient pas compte.'],
+  ['Je vends un meublé en 2027 : l’impôt peut-il être reporté ?', 'Le budget 2027 le prévoit pour un loueur non professionnel qui réinvestit tout le prix de vente, dans les neuf mois, dans un logement neuf loué nu sous le statut du bailleur privé. Ce calculateur n’en tient pas compte.'],
   ['Le calcul est-il exact pour ma vente ?', 'C’est une estimation : il ne gère ni les exonérations particulières (première cession d’un logement, faibles revenus), ni les biens détenus en SCI, ni le calcul exact des années de détention par le notaire.'],
 ])}`,
   }

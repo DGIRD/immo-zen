@@ -7,7 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { RepoError } from './repo.ts';
 import { DEFAULT_FURNISHED_COEF, DEFAULT_WIDE_THRESHOLD, ENCADREMENT_END, type RentCap, type RentIndicator, type RentSegment } from '../domain/marketRent.ts';
 import type { ZoneShape } from '../../supabase/functions/_shared/rnlr.ts';
-import { DEFAULT_RENEGOTIATION_GAP, USURY_2026_Q4, type RateBenchmark, type UsuryRate } from '../domain/loanRates.ts';
+import { DEFAULT_RENEGOTIATION_GAP, USURY_2026_Q4, USURY_2027_Q1, type RateBenchmark, type UsuryRate } from '../domain/loanRates.ts';
 
 export interface MarketConfig { rent_wide_threshold: number; furnished_coef: number; renegotiation_gap: number; /** fin de l'encadrement des loyers (plafonds chargés automatiquement) */ encadrement_end?: string | null }
 /** Dernier chargement automatique d'une source (fonction serveur « marche »). */
@@ -186,7 +186,7 @@ function demoSeed(today: string): DemoMarket {
   cap('Est Ensemble (démonstration)', '93048', '1', 21); cap('Est Ensemble (démonstration)', '93048', '2', 19.5); cap('Paris (démonstration)', '75111', '5', 29);
   const month = `${today.slice(0, 7)}-01`;
   const benchmarks = ([[10, 3.2], [15, 3.4], [20, 3.55], [25, 3.7]] as const).map(([years, rate]) => ({ effective_on: month, years, rate, source: 'Démonstration' }));
-  return { indicators: ind, caps, benchmarks, usury: USURY_2026_Q4.map((u) => ({ ...u })), config: { ...DEFAULT_MARKET_CONFIG } };
+  return { indicators: ind, caps, benchmarks, usury: [...USURY_2026_Q4, ...USURY_2027_Q1].map((u) => ({ ...u })), config: { ...DEFAULT_MARKET_CONFIG } };
 }
 
 export function createDemoMarket(storage: Storage, today: () => string): MarketApi {

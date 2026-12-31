@@ -12,9 +12,9 @@
  *   revalorisés chaque année du taux saisi ; revente à la fin de l'horizon, crédit remboursé avec le prix ;
  * - prélèvements sociaux : 17,2 % sur les revenus fonciers et les plus-values immobilières, 18,6 % sur les revenus
  *   de location meublée non professionnelle (hausse de la CSG de la LFSS 2026), PFU de 31,4 % sur les dividendes ;
- * - LMNP : bâti amorti sur 30 ans, limité à 2,5 % de sa valeur et à 10 000 € par foyer (texte du budget 2027 adopté
- *   le 16/12/2026, à confirmer après promulgation), la part non déduite est perdue ; mobilier (7 ans) et travaux
- *   (10 ans) hors plafond ; amortissements déduits réintégrés dans la plus-value (loi de finances pour 2025) ;
+ * - LMNP : bâti amorti sur 30 ans, limité à 2,5 % de sa valeur et à 10 000 € par foyer (budget 2027, publié
+ *   au Journal officiel le 31/12/2026), la part non déduite est perdue ; mobilier (7 ans) et travaux (10 ans) hors
+ *   plafond, le sort des travaux restant à confirmer par l'administration ; amortissements déduits réintégrés dans la plus-value (loi de finances pour 2025) ;
  * - Jeanbrun : neuf, loyer intermédiaire (décote saisie), amortissement de 3,5 % de 80 % du prix, plafonné à
  *   10 000 € par an, déficit imputable sur le revenu global dans la limite de 10 700 € ; amortissements réintégrés
  *   dans la plus-value par prudence ; engagement de location de 9 ans ;
@@ -391,7 +391,7 @@ export function structureVerdict(results: StructureResult[]): string {
 export const STRUCTURE_HYPOTHESES = [
   'Revente à la fin de la durée de détention, crédit remboursé avec le prix de vente ; mobilier sans valeur de revente. En conservation : valeur estimée moins le crédit restant, sans impôt sur la plus-value latente.',
   'Prélèvements sociaux de 17,2 % sur les revenus fonciers et les plus-values, 18,6 % sur les revenus de location meublée ; dividendes au PFU de 31,4 %.',
-  'LMNP au réel : bâti amorti sur 30 ans, limité à 2,5 % de sa valeur et à 10 000 € par foyer (budget 2027, à confirmer après promulgation) ; amortissements réintégrés dans la plus-value.',
+  'LMNP au réel : bâti amorti sur 30 ans, limité à 2,5 % de sa valeur et à 10 000 € par foyer (budget 2027) ; mobilier et travaux comptés hors plafond, ce que l’administration doit encore confirmer pour les travaux ; amortissements réintégrés dans la plus-value.',
   'Jeanbrun : 3,5 % de 80 % du prix par an, plafonné à 10 000 €, déficit imputable sur le revenu global jusqu’à 10 700 € ; amortissements réintégrés à la revente par prudence.',
   'SCI à l’IS : IS à 15 % puis 25 %, plus-value calculée sur la valeur nette comptable ; trésorerie gardée dans la société, apports de l’associé remboursés sans impôt.',
   'Location nue au réel : la SCI à l’IR donne le même résultat fiscal qu’une détention en nom propre.',

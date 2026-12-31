@@ -582,11 +582,12 @@ async function main() {
     await hint.getByRole('button', { name: 'Utiliser ce taux' }).click();
     assert.equal(await page.getByLabel('Taux du crédit').inputValue(), '3,61');
     const today = await page.evaluate(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()));
-    if (today <= '2026-12-31') {
-      assert.match(await txt(hint), /TAEG estimé : \d,\d\d % · taux d’usure 5,40 %/, await txt(hint));
+    if (today <= '2027-03-31') {
+      const [pp, pm] = today <= '2026-12-31' ? ['5,40', '5,83'] : ['5,53', '5,99'];
+      assert.match(await txt(hint), new RegExp(`TAEG estimé : \\d,\\d\\d % · taux d’usure ${pp} %`), await txt(hint));
       await hint.getByText('sous le plafond').waitFor();
       await page.getByLabel('Emprunteur', { exact: true }).selectOption('personne_morale');
-      assert.match(await txt(hint), /taux d’usure 5,83 %/, 'tranche des personnes morales (SCI)');
+      assert.match(await txt(hint), new RegExp(`taux d’usure ${pm} %`), 'tranche des personnes morales (SCI)');
     } else await hint.getByText(/Plafond non à jour/).waitFor();
     // scénarios : loyer bas / central / haut de marché, taux bas / référence / haut
     const sens = page.locator('.sensitivity');

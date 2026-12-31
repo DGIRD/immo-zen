@@ -55,6 +55,7 @@ Expression de besoin des 29 et 30 octobre 2026. Calculs : `src/domain/marketRent
 ## Limites
 
 - Formats des sources lus d'après leur publication au 30/10/2026, sans accès réseau depuis l'environnement de développement : testés sur des réponses simulées. Un changement de format est détecté (rien n'est remplacé) et signalé.
+- Le jeu ouvert RNLR de data.gouv.fr est figé depuis le 3 décembre 2026 (seule l'API de Loyer Conforme reçoit les nouveaux arrêtés). La grille 2027 de Grenoble est ajoutée au chargement (`supabase/functions/_shared/capsGrenoble2027.ts`). Pays basque : grille de l'arrêté du 24 novembre 2026 à saisir dans Administration.
 - Zone d'encadrement non déduite de l'adresse à Grenoble-Alpes Métropole (contours non numérisés dans le jeu ouvert) ni pour une adresse sans numéro de rue : choix manuel.
 - Pas de tendance mensuelle des taux au tableau de bord (série MIR1 de la Banque de France non chargée).
 - La fourchette ne tient compte ni de l'étage, ni du DPE, ni de l'état, ni des extérieurs.
