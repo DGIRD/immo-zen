@@ -12,6 +12,7 @@ import JSZip from 'jszip';
 import { chromium, type Page } from 'playwright';
 import { csv, salesAround } from '../fixtures/dvf.ts';
 import { DECLA_2025 } from '../fixtures/liasseDecla.ts';
+import { TDFC_CAMPAIGNS } from '../../src/domain/edi/tdfc.ts';
 
 const root = join(import.meta.dirname, '..', '..');
 const dist = join(root, 'dist');
@@ -2066,8 +2067,9 @@ async function main() {
   });
 
   await step('télétransmission : identité fiscale, mandat, vérification, préparation', async () => {
-    // le bien de test passe en LMNP au réel pour les revenus 2025 le temps de l'étape
-    const lastYear = String(Number(new Date().toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' }).slice(0, 4)) - 1);
+    // le bien de test passe en LMNP au réel le temps de l'étape
+    // dernière campagne intégrée : en début d'année, le cahier des charges de la campagne qui s'ouvre n'est pas encore publié
+    const lastYear = String(Math.min(Number(new Date().toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' }).slice(0, 4)), Math.max(...Object.keys(TDFC_CAMPAIGNS).map(Number))) - 1);
     const setRegime = async (regime: string) => {
       await page.goto(url + '#/declaration');
       await page.getByLabel('Année des revenus').selectOption(lastYear);
@@ -2100,6 +2102,7 @@ async function main() {
     await page.getByRole('tab', { name: /Déclarer/ }).click();
     await page.getByRole('button', { name: 'Télétransmettre la liasse' }).click();
     await page.getByRole('heading', { name: 'Télétransmission de la liasse' }).waitFor();
+    await page.getByLabel('Revenus de l’année').selectOption(lastYear);
     for (const t of ['Identité fiscale', 'Mandat de télétransmission', 'Vérification de la déclaration', 'Préparation et signature']) await page.getByRole('heading', { name: new RegExp(t) }).waitFor();
     const prepareBtn = page.getByRole('button', { name: 'Préparer et signer la déclaration' });
     assert.ok(await prepareBtn.isDisabled(), 'préparation fermée tant que les étapes ne sont pas faites');
