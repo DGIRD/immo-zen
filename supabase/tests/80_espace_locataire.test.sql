@@ -118,7 +118,7 @@ select tests.fails(format('select public.iz_reissue_receipt(%L, %L)', :'old_rece
 select tests.fails(format('select public.iz_reissue_receipt(%L, %L)', :'old_receipt', '{"tenant_names":" "}'), 'réédition : locataire obligatoire');
 select (public.iz_reissue_receipt(:'old_receipt', '{"landlord_name":"Paul Bailleur-Martin","issued_on":"2026-02-02"}'::jsonb)).id as new_receipt \gset
 select tests.ok((select cancelled_at is not null and cancel_reason like 'Remplacé par la quittance n° Q-%' from public.receipts where id = :'old_receipt'), 'réédition : quittance d''origine annulée avec renvoi vers la nouvelle');
-select tests.ok((select landlord_name = 'Paul Bailleur-Martin' and issued_on = '2026-02-02' and cancelled_at is null and number like 'Q-2026-%' from public.receipts where id = :'new_receipt'), 'réédition : nouvelle quittance corrigée, numérotée à la suite');
+select tests.ok((select landlord_name = 'Paul Bailleur-Martin' and issued_on = '2026-02-02' and cancelled_at is null and number like 'Q-' || to_char(now() at time zone 'Europe/Paris', 'YYYY') || '-%' from public.receipts where id = :'new_receipt'), 'réédition : nouvelle quittance corrigée, numérotée à la suite');
 select tests.ok((select count(*) from public.receipts where charge_id = (select charge_id from public.receipts where id = :'new_receipt') and kind = 'quittance' and cancelled_at is null) = 1, 'réédition : une seule quittance valable pour la période');
 select tests.fails(format('select public.iz_reissue_receipt(%L)', :'old_receipt'), 'réédition : document annulé non modifiable');
 commit;
